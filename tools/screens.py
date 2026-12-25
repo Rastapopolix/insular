@@ -24,7 +24,7 @@ int main(void){
  ui_goto(2*16+6);ui_btn(B_ENV,1);ui_enc(K_1,3);calm();shot("screen-jf");ui_enc(K_1,-1);ui_enc(K_2,2);calm();shot("screen-crow");
  ui_btn(B_ENV,1);ui_goto(2*16+11);ui_btn(B_EDIT,1);ui_enc(K_ALGO,2);calm();shot("screen-carry");ui_btn(B_EDIT,1);
  ui_btn(B_GLO,1);calm();shot("screen-city");ui_btn(B_GLO,1);host_on=1;calm();shot("screen-setup");
- host_on=0;ui_btn(B_GLO,1);ui_map(0);ui_btn(B_PLAY,1);go(3350);shot("screen-shore");
+ host_on=0;ui_btn(B_GLO,1);ui_map(0);ui_btn(B_PLAY,1);go(30200);shot("screen-shore");
  return 0;}
 '''
 (B / "screens.c").write_text(C)
