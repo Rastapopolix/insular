@@ -36,6 +36,20 @@ X(keys) uint8_t *keys(void) { return led_key; }
 X(btns) uint8_t *btns(void) { return led_btn; }
 X(map) map_t *map(void) { return &M; }
 X(mapsize) uint32_t mapsize(void) { return sizeof(map_t); }
+/* the web editor's: the map in and out through map(), a cell put as REC puts it, what moves */
+int ui_take(const map_t *); void ui_place(int, int); void ui_goto(int); extern sig_t sig[]; extern uint32_t nsig; extern uint8_t ev_cell[], ev_die[];
+static map_t inbox;
+X(in_buf) map_t *in_buf(void) { return &inbox; }
+X(take) int take(void) { return ui_take(&inbox); }
+X(starter) void starter(int n) { ui_map(n); }
+__attribute__((export_name("place"), used)) void place_(int i, int type) { ui_place(i, type); }
+X(goto_) void goto_(int i) { ui_goto(i); }
+X(is_playing) int is_playing(void) { return playing; }
+X(phase) int phase(void) { return run_phase(); }
+X(sigs) sig_t *sigs(void) { return sig; }
+X(sig_n) uint32_t sig_n(void) { return nsig; }
+X(hits) uint8_t *hits(void) { return ev_cell; }
+X(ends) uint8_t *ends(void) { return ev_die; }
 X(carrying) int carrying(void) { return ui_carrying(); }
 X(crow_text) uint32_t crow_text(void) { return crow_take_(cb, 256); }
 X(crow_buf) uint8_t *crow_buf(void) { return cb; }

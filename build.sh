@@ -1,5 +1,5 @@
 #!/bin/sh
-# The FM-1 package, with Tessera's platform at the commit Soft Wax 1.1 uses: tessera/build/insula*.fwsc.
+# The FM-1 package, with Tessera's platform at the commit Soft Wax 1.1 uses: tessera/build/insular*.fwsc.
 #   JIELI_TOOLCHAIN (default ~/.jieli/toolchain) and AC79_SDK (default ~/fw-AC79_AIoT_SDK), as for Tessera and Soft Wax
 set -e
 cd "$(dirname "$0")"

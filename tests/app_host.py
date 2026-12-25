@@ -57,7 +57,7 @@ def main():
            "void sim_blit(unsigned, unsigned, unsigned, unsigned, const unsigned short *);\n")
     # (the preprocessed text has lost the macros: the app's own plain ones again, for the test)
     defs = {}
-    for f in ("src/insula.h", "src/out.h", "app/app.c"):
+    for f in ("src/insular.h", "src/out.h", "app/app.c"):
         for n, v in re.findall(r"^#define (\w+) ([^\n/]*)", (ROOT / f).read_text(), re.M):
             defs[n] = v.strip()
     rgb = re.search(r"^#define RGB\(.*$", (T / "firmware/src/gfx.c").read_text(), re.M).group(0)

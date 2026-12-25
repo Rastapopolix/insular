@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * One small voice for the prototype: two-operator FM, panned by the cell's column, into a ping-pong echo. */
-#include "insula.h"
+#include "insular.h"
 #ifndef INS_POOL
 #define INS_POOL
 #endif

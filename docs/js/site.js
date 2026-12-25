@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Every page's: the INK button (the FM-1's six inks, remembered) and the drawing of a map, as the firmware draws it. */
+export const INKS = [["YELLOW", "#ffd220"], ["WHITE", "#f0ece0"], ["GREEN", "#62ff83"], ["BLUE", "#8bc2ff"], ["LILAC", "#c595ff"], ["PINK", "#ff80b0"]];
+let ink = 0;
+try { ink = Math.max(0, INKS.findIndex((i) => i[0] === localStorage.getItem("insular-ink"))); } catch (e) {}
+const wear = () => {
+  document.documentElement.style.setProperty("--ink", INKS[ink][1]);
+  const b = document.getElementById("ink"); if (b) b.setAttribute("aria-label", `Ink: ${INKS[ink][0].toLowerCase()}. Change it`);
+};
+wear();
+document.getElementById("ink")?.addEventListener("click", () => {
+  ink = (ink + 1) % INKS.length; wear();
+  try { localStorage.setItem("insular-ink", INKS[ink][0]); } catch (e) {}
+});
+export const inkNow = () => INKS[ink][1];
+
+export const GLYPH = [[0, 0, 0, 0, 0], [21, 14, 27, 14, 21], [31, 21, 31, 21, 21], [4, 14, 14, 31, 4], [31, 17, 21, 17, 31], [14, 27, 17, 17, 17]];
+export const NAME = ["", "FOUNT", "GATE", "BELL", "COURT", "TUNNEL"];
+export const [N, E, S, W] = [1, 2, 4, 8];
+export const glyph = (t, ports = E | W) => `<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="${
+  [[N, "M3 0h1v1H3z"], [S, "M3 6h1v1H3z"], [W, "M0 3h1v1H0z"], [E, "M6 3h1v1H6z"]].filter(([b]) => ports & b).map((a) => a[1]).join("")}${
+  GLYPH[t].map((r, y) => [0, 1, 2, 3, 4].map((x) => (r & (16 >> x) ? `M${1 + x} ${1 + y}h1v1h-1z` : "")).join("")).join("")}"/></svg>`;
+document.querySelectorAll("[data-cell]").forEach((el) => { el.insertAdjacentHTML("afterbegin", glyph(+el.dataset.cell, +(el.dataset.ports ?? 10))); });
+
+/* the map on a 120 x 64 canvas: 4 dots of margin, 7 a square. st: {type(i), ports(i), sigs: [[x, y, h]..], phase, hit(i), end(i), cur, ghost} */
+const back = (h) => (h === N ? S : h === S ? N : h === E ? W : E), dx = (h) => (h === E) - (h === W), dy = (h) => (h === S) - (h === N);
+export function drawMap(c, st) {
+  const ink = inkNow(), px = (x, y, w = 1, h = 1) => c.fillRect(x, y, w, h);
+  const tone = (k) => { c.globalAlpha = k; };
+  c.globalAlpha = 1; c.fillStyle = "#000"; px(0, 0, 120, 64); c.fillStyle = ink;
+  for (let i = 0; i < 128; i++) { const x = i % 16, y = i >> 4; tone(st.cur >= 0 && (x === st.cur % 16 || y === st.cur >> 4) ? 1 : 0.4); px(4 + x * 7 + 3, 4 + y * 7 + 3); }
+  tone(0.75);
+  for (let i = 0; i < 128; i++) for (let h = 1; h < 16; h <<= 1) if (st.type(i) && st.ports(i) & h) {
+    const run = []; let x = i % 16, y = i >> 4, o = -1;
+    for (;;) { x += dx(h); y += dy(h); if (x < 0 || y < 0 || x > 15 || y > 7) break; if (st.type(y * 16 + x)) { o = y * 16 + x; break; } run.push([x, y]); }
+    const ok = o >= 0 && st.type(o) !== 1 && st.ports(o) & back(h);
+    for (const [a, b] of run) for (let k = 0; k < 7; k += ok ? 1 : 2) dx(h) ? px(4 + a * 7 + k, 4 + b * 7 + 3) : px(4 + a * 7 + 3, 4 + b * 7 + k);
+  }
+  tone(1);
+  const f = (st.phase * 7) >> 8;
+  for (const [x, y, h] of st.sigs) { const a = 4 + x * 7 + 2 + dx(h) * f, b = 4 + y * 7 + 2 + dy(h) * f; c.fillStyle = "#000"; px(a - 1, b - 1, 5, 5); c.fillStyle = ink; px(a, b, 3, 3); }
+  const cell = (i, t, p, on) => {
+    const x = 4 + (i % 16) * 7, y = 4 + (i >> 4) * 7;
+    c.fillStyle = on ? ink : "#000"; px(x, y, 7, 7); c.fillStyle = on ? "#000" : ink;
+    for (let r = 0; r < 5; r++) for (let b = 0; b < 5; b++) if (GLYPH[t][r] & (16 >> b)) px(x + 1 + b, y + 1 + r);
+    if (!on) { if (p & N) px(x + 3, y); if (p & S) px(x + 3, y + 6); if (p & W) px(x, y + 3); if (p & E) px(x + 6, y + 3); }
+    c.fillStyle = ink;
+  };
+  for (let i = 0; i < 128; i++) {
+    if (st.type(i) && !(st.ghost && st.ghost.from === i)) cell(i, st.type(i), st.ports(i), st.hit(i));
+    const e = st.end(i); if (e) { const x = 7 + (i % 16) * 7, y = 7 + (i >> 4) * 7, k = 1 + ((8 - e) / 3 | 0); px(x - k, y - k); px(x + k, y - k); px(x - k, y + k); px(x + k, y + k); }
+  }
+  if (st.ghost) { tone(0.75); cell(st.ghost.at, st.ghost.type, st.ghost.ports, false); tone(1); }
+  if (st.cur >= 0) { const x = 3 + (st.cur % 16) * 7, y = 3 + (st.cur >> 4) * 7; c.fillStyle = ink; px(x, y, 9, 1); px(x, y + 8, 9, 1); px(x, y, 1, 9); px(x + 8, y, 1, 9); }
+}

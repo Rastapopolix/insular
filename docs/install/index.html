@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Insular on the FM-1</title>
+<meta name="description" content="Install Insular, the map sequencer, on the M-VAVE FM-1 from the browser over USB.">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<meta property="og:title" content="Install Insular on the FM-1">
+<meta property="og:description" content="Install Insular, the map sequencer, on the M-VAVE FM-1 from the browser over USB.">
+<meta property="og:image" content="https://rastapopolix.github.io/insular/img/og.png">
+<link rel="stylesheet" href="../style.css">
+<style>
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; padding: 24px 0 48px; } .hero canvas { width: 100%; aspect-ratio: 120/64; border: 2px solid var(--ink); } .hero p { margin: 0; }
+.status { border: 2px solid var(--ink); padding: 16px; margin: 24px 0 0; white-space: pre-wrap; } .status:empty { display: none; }
+.bar { height: 16px; border: 2px solid var(--ink); margin: 16px 0; position: relative; } .bar i { position: absolute; inset: 2px auto 2px 2px; background: var(--ink); width: 0; } .bar[hidden] { display: none; }
+input[type=file] { font: 14px var(--body); color: var(--text); max-width: 100%; } input[type=file]::file-selector-button { font: 16px/1 var(--px); padding: 12px 12px 10px; margin-right: 12px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); cursor: pointer; }
+pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto; } .box { margin-bottom: 40px; } @media (max-width: 700px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="../"><svg class="mk" viewBox="2 2 5 5" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h5v1H2zM2 6h5v1H2zM2 3h1v3H2zM6 3h1v3H6zM4 4h1v1H4z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="../install/" aria-current=page>INSTALL</a><a href="../editor/">EDITOR</a><a href="../sim/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="ink">INK</button></nav></header>
+<div class="hero"><div><h1>Install</h1><p>Connect the FM-1 to this computer by USB and open this page in Chrome or Edge. Insular goes on over Tessera or Soft Wax. An FM-1 on the official firmware needs Tessera first.</p></div><canvas id="city" class="pix" width="120" height="64" role="img" aria-label="An empty map. It fills as the install goes."></canvas></div>
+<div class="box"><p><b>This is a test build, not yet confirmed on a real FM-1.</b> Back up your Tessera projects or Soft Wax presets first. Insular writes nothing to the FM-1's storage itself, and you can put Tessera or Soft Wax back at any time.</p><p>If it doesn't start: hold <b>OCT-</b> alone while you switch on, then install again.</p></div>
+<section><h2>The newest build</h2><p>Made from the latest source, after its tests passed on a PC.</p><button class="btn solid" id="rel-go" type="button" disabled>INSTALL INSULAR</button><p class="note" id="rel-build" style="margin-top:12px">Looking for the build...</p>
+<div class="status" id="status" role="status" aria-live="polite"></div><div class="bar" id="bar" hidden><i></i></div><details style="margin-top:16px"><summary>Details</summary><pre id="log"></pre></details></section>
+<section><h2>A file from this computer</h2><p>A <code>.fwsc</code> you built or downloaded. The browser checks it here and sends it nowhere else.</p><p><input id="local" type="file" accept=".fwsc" aria-label="Insular package (.fwsc)"></p><button class="btn" id="local-go" type="button" disabled>INSTALL THIS FILE</button></section>
+<section><h2>If something goes wrong</h2><ol><li>Close other apps that use MIDI: a DAW, an editor, another tab. On Windows a MIDI port has one owner at a time.</li><li>Don't unplug the FM-1 while it writes. If the install is cut off, press Install again: the FM-1 waits in update mode until it is finished.</li><li>Still stuck? Hold <b>OCT-</b> alone while you switch on. The key lights flash three times. Press Install again.</li><li>To go back: <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>.</li></ol></section>
+<footer>Insular is by Theo Dainis and Claude, GPL-3.0, on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE.</footer>
+</div>
+<script type="module">
+import { Updater, TESSERA_LOADER, STOCK_LOADER } from "./fm1ota.js";
+import { drawMap } from "../js/site.js";
+import { Package, productOf, logicalImage } from "./fm1pkg.js";
+
+const INSULAR = "FM-1_467";
+
+const LOADER_MARK = Array.from("FELUCCA-LOADER-1", (c) => c.charCodeAt(0));
+const $ = (id) => document.getElementById(id);
+const say = (s) => { $("status").textContent = s; };
+const log = (s) => { $("log").textContent += s + "\n"; };
+const bar = (pct) => { $("bar").hidden = pct === null; if (pct !== null) $("bar").firstChild.style.width = `calc(${pct}% - 4px)`; cut(pct); };
+let rel = null, local = null, writing = false;
+const lock = (on) => { writing = on; $("rel-go").disabled = on || !rel; $("local-go").disabled = on || !local; $("local").disabled = on; };
+addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
+
+/* the city goes up as the install goes: a square for each 128th */
+const cv = $("city").getContext("2d"), ORDER = Array.from({ length: 128 }, (_, i) => i).sort((p, q) => (p * 73 % 128) - (q * 73 % 128));
+function cut(pct) {
+  const st = { type: (i) => (ORDER.indexOf(i) < 128 * (pct ?? 0) / 100 ? 4 : 0), ports: () => 0, hit: () => false, end: () => 0, sigs: [], phase: 0, cur: -1 };
+  drawMap(cv, st);
+}
+document.fonts?.ready.then(() => cut(null)); cut(null);
+$("ink").addEventListener("click", () => cut(null));
+
+/* a package is Insular's: its identity, intact blocks (Package checks the CRCs) and Tessera's update loader in it */
+function check(raw) {
+  new Package(raw);
+  const id = productOf(raw);
+  if (id !== INSULAR) throw new Error(`this file is ${JSON.stringify(id)}, not Insular (${INSULAR})`);
+  let ok = false;
+  for (let i = raw.indexOf(LOADER_MARK[0]); i >= 0 && !ok; i = raw.indexOf(LOADER_MARK[0], i + 1))
+    ok = LOADER_MARK.every((b, j) => raw[i + j] === b);
+  if (!ok) throw new Error("no update loader in this file");
+  return logicalImage(raw);
+}
+
+/* the newest build: insular.fwsc beside this site, with build.json (the site's workflow puts them there) */
+(async () => {
+  try {
+    const r = await fetch("../insular.fwsc", { cache: "no-cache" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    rel = check(new Uint8Array(await r.arrayBuffer()));
+    let name = "The newest build";
+    try { const b = await (await fetch("../build.json", { cache: "no-cache" })).json(); if (b.build) name = `Build ${b.build}, ${b.builtAt} (${b.commit.slice(0, 7)})`; } catch (_) {}
+    $("rel-build").textContent = name;
+  } catch (e) { $("rel-build").textContent = "The build didn't load here. Take one from GitHub's Actions page and pick it below."; log(`build: ${e.message}`); }
+  lock(false);
+})();
+
+$("local").addEventListener("change", async () => {
+  local = null; lock(false);
+  const f = $("local").files[0];
+  if (!f) return;
+  try { local = check(new Uint8Array(await f.arrayBuffer())); say(`${f.name}: Insular, ready to install.`); }
+  catch (e) { say(`${f.name}: ${e.message}`); }
+  lock(false);
+});
+
+const WORDS = {
+  start: "Asking the FM-1 to update...", verify: "The FM-1 checks the package...", loader: "Starting the update loader...",
+  write: "Writing. Don't unplug the FM-1.", reboot: "Restarting...", done: "Done. The FM-1 runs Insular.",
+};
+const ERR = {
+  notfound: "No FM-1 found. Connect it by USB, switch it on and press Install again.",
+  busy: "Another app holds the FM-1's MIDI port. Close it (a DAW, the editor, another tab) and press Install again.",
+  model: "The device is not an FM-1.", noloader: "The update loader did not appear. Replug the USB cable and press Install again.",
+  lost: "The FM-1 was disconnected. Reconnect it and press Install again.", stopped: "The FM-1 stopped the update. Press Install again.",
+  noreturn: "The FM-1 did not come back. Switch it off and on.", mismatch: "Installed, but the FM-1 reports another firmware: ",
+};
+const refuse = (id) => say(id === STOCK_LOADER
+  ? "The FM-1 waits in the official firmware's update mode, which only takes M-VAVE's FM-1.fwsc. Nothing was sent. Use Tessera's installer to finish that first."
+  : `The FM-1 waits in an update mode this file can't use (${id}). Nothing was sent.`);
+
+async function flash(image) {
+  if (writing) return;
+  if (!navigator.requestMIDIAccess) { say("This browser has no Web MIDI. Use Chrome or Edge."); return; }
+  if (!confirm("Install this test build of Insular on the FM-1? It replaces the firmware on it. Keep the USB cable in until it is done.")) return;
+  lock(true); $("log").textContent = ""; bar(0.001);
+  let midi, done = false;
+  try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (_) { say("The browser refused MIDI access. Allow it (the icon in the address bar) and press Install again."); lock(false); bar(null); return; }
+  const total = 74 + Math.ceil(image.length / 512);
+  const step = (k, n) => {
+    if (WORDS[k]) say(WORDS[k]);
+    if (k === "verify") bar(Math.min(5, (n / total) * 100));
+    if (k === "write") bar(Math.min(97, ((74 + n) / total) * 100));
+    if (k === "reboot") bar(98);
+    if (k === "done") { bar(100); done = true; }
+  };
+  try {
+    const up = new Updater(midi, log);
+    const ota = await up.find((id) => /^ota-/i.test(id.model));
+    if (ota) {
+      ota.link.close();
+      if (ota.id.text !== TESSERA_LOADER) refuse(ota.id.text);
+      else if (!(await up.resume(image, step, INSULAR, TESSERA_LOADER))) say(ERR.stopped);
+    } else await up.install(image, INSULAR, step, TESSERA_LOADER);
+  } catch (e) {
+    if (e && e.code === "wrongloader") refuse(e.detail);
+    else say((e && ERR[e.code] ? ERR[e.code] + (e.code === "mismatch" ? e.detail : "") : `Error: ${e && e.message}`));
+    log(String(e && e.stack || e));
+  }
+  if (!done) bar(null);
+  lock(false);
+}
+$("rel-go").addEventListener("click", () => rel && flash(rel));
+
+$("local-go").addEventListener("click", () => local && flash(local));
+</script>
+</body>
+</html>

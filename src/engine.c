@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The map: cells, signals, one step at a time. Integers only. After arcologies' keeper.lua and counters.lua. */
-#include "insula.h"
+#include "insular.h"
 map_t M;
 sig_t sig[NSIG];
 uint32_t nsig, gen;

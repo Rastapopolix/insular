@@ -49,6 +49,7 @@ int main(void)
     ok("bell to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", ins_edges == 1); }
+    { static const uint8_t ASK[] = {0xF0, 0x7D, 'I', 'N', 1, 0xF7}; unsigned w = so_w; for (i = 0; i < 6; i++) app_sysex_byte(ASK[i]); app_service(0); ok("the web editor's question answered", so_w - w > 24); }
     ok("nothing written to flash", writes == 0);
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

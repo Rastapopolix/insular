@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insular editor</title>
+<meta name="description" content="Build cities for Insular in the browser, hear them, keep them, and send them to the FM-1 over USB.">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<meta property="og:title" content="Insular editor">
+<meta property="og:description" content="Build cities for Insular in the browser, hear them, keep them, and send them to the FM-1 over USB.">
+<meta property="og:image" content="https://rastapopolix.github.io/insular/img/og.png">
+<link rel="stylesheet" href="../style.css">
+<style>
+.wrap { max-width: 1180px; } .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 0 0 12px; } .bar .btn { padding: 13px 12px 11px; }
+.fld { display: grid; gap: 4px; font: 16px/1 var(--px); color: var(--dim); text-transform: uppercase; } input, select { font: 16px/1.2 var(--body); height: 44px; padding: 0 10px; background: var(--bg); color: var(--ink); border: 2px solid var(--dim); border-radius: 0; } input[type=number] { width: 5.4em; } input[type=range] { padding: 0; accent-color: var(--ink); width: 100%; }
+#map { width: 100%; aspect-ratio: 120/64; border: 2px solid var(--ink); touch-action: none; cursor: cell; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; } .side { border: 2px solid var(--ink); padding: 14px; } .side h2 { margin: 0 0 12px; }
+.pal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 12px; } .pal button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; font: 16px/1 var(--px); background: var(--bg); color: var(--ink); border: 2px solid var(--dim); cursor: pointer; } .pal svg { width: 21px; height: 21px; fill: currentColor; } .pal [aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; } .row .fld > * { width: 100%; }
+.ports { display: grid; grid-template: ". n ." 44px "w x e" 44px ". s ." 44px / 1fr 1fr 1fr; gap: 4px; margin: 0 0 14px; } .ports button { font: 16px/1 var(--px); background: var(--bg); color: var(--dim); border: 2px dotted var(--dim); cursor: pointer; } .ports [aria-pressed=true] { background: var(--ink); color: var(--bg); border: 2px solid var(--ink); } .ports span { grid-area: x; display: grid; place-items: center; } .ports svg { width: 35px; height: 35px; fill: var(--ink); }
+.notes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 0 0 12px; } .notes div { height: 120px; border: 1px solid var(--lo); position: relative; cursor: ns-resize; touch-action: none; } .notes i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--dim); } .notes .on i { background: var(--ink); } .notes .off { opacity: .35; } .notes span { position: absolute; inset: 4px 0 auto; text-align: center; font: 11px/1 var(--body); color: var(--text); }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; } #lib { list-style: none; padding: 0; margin: 0 0 12px; } #lib li { display: flex; gap: 8px; margin: 0; padding: 4px 0; border-bottom: 2px dotted var(--lo); } #lib button { font: 16px/1 var(--px); padding: 13px 6px; background: none; border: 0; color: var(--ink); cursor: pointer; text-align: left; } #lib button:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; } #lib button:hover { background: var(--ink); color: var(--bg); }
+#log { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; min-height: 12em; margin: 0; color: var(--ink); } #say { min-height: 1.7em; margin: 10px 0 0; } h1 { font-size: 32px; margin: 0 0 14px; } .hide { display: none !important; }
+@media (max-width: 900px) { .work, .three { grid-template-columns: minmax(0, 1fr); } .pal button { flex-direction: column; gap: 5px; padding: 6px 0; } } @media (max-width: 440px) { .pal { gap: 4px; } .pal button span { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="../"><svg class="mk" viewBox="2 2 5 5" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h5v1H2zM2 6h5v1H2zM2 3h1v3H2zM6 3h1v3H6zM4 4h1v1H4z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="../install/">INSTALL</a><a href="../editor/" aria-current=page>EDITOR</a><a href="../sim/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="ink">INK</button></nav></header>
+<h1>Editor</h1>
+<div class="bar"><button class="btn solid" id="play" type="button">PLAY</button><button class="btn" id="step" type="button">STEP</button><button class="btn" id="undo" type="button">UNDO</button><button class="btn" id="redo" type="button">REDO</button>
+<label class="fld">BPM<input type="number" id="bpm" min="40" max="220"></label><label class="fld">Root<select id="root"></select></label><label class="fld">Scale<select id="scale"></select></label><label class="fld">Echo<input type="number" id="echo" min="0" max="90" step="5"></label></div>
+<div class="pal" id="pal" role="group" aria-label="The cell a click places"></div>
+<div class="work"><div><canvas id="map" class="pix" width="120" height="64" tabindex="0" aria-label="The map. Arrow keys move, Enter places a cell, Shift and arrows open ports, Delete removes."></canvas><p id="say" role="status" aria-live="polite">Click an open square to place a cell. Drag a cell to move it.</p></div>
+<div class="side" id="side"><h2 id="what">Open ground</h2><div id="none"><p>Click a cell to change it, or an open square to place the kind picked above.</p></div>
+<div id="has" class="hide"><div class="ports" id="ports"><button style="grid-area:n" data-p="1" type="button">N</button><button style="grid-area:w" data-p="8" type="button">W</button><span id="pic"></span><button style="grid-area:e" data-p="2" type="button">E</button><button style="grid-area:s" data-p="4" type="button">S</button></div>
+<div id="fields"></div><div class="btns"><button class="btn" id="hear" type="button">HEAR</button><button class="btn" id="del" type="button">REMOVE</button></div></div></div></div>
+<section style="margin-top:36px"><div class="three">
+<div><h2>Your FM-1</h2><p>Plug it in by USB with HOST off, in Chrome or Edge.</p><div class="btns"><button class="btn" id="get" type="button">GET</button><button class="btn" id="send" type="button">SEND</button><button class="btn" id="live" type="button" aria-pressed="false">LIVE</button></div><p id="dev" class="note" role="status" aria-live="polite" style="margin-top:12px">Get reads its map. Send puts this one on it. Live sends each change.</p></div>
+<div><h2>Your maps</h2><ul id="lib"></ul><div class="btns" style="margin-bottom:12px"><input id="name" aria-label="Name for this map" placeholder="Name" style="flex:1"><button class="btn" id="keep" type="button">KEEP</button></div><div class="btns"><button class="btn" id="file" type="button">SAVE FILE</button><button class="btn" id="open" type="button">OPEN FILE</button><button class="btn" id="link" type="button">COPY LINK</button></div><input type="file" id="pick" class="hide" accept=".insular"><p class="note" style="margin-top:12px">Kept in this browser. Save files of the ones you care about.</p></div>
+<div><h2>What it sends</h2><pre id="log">Set a bell to crow, JF, W/ or MIDI and press play.</pre></div></div></section>
+<section><h2>Keys</h2><div class="tbl"><table><tr><th>Space</th><td>Play, stop</td></tr><tr><th>Arrows</th><td>Move; with Shift, open or shut that port</td></tr><tr><th>1 to 5</th><td>The kind of cell</td></tr><tr><th>Enter, Delete</th><td>Place, remove</td></tr><tr><th>Ctrl or Cmd</th><td>Z undo, Shift Z redo, C copy, V paste, S save a file</td></tr></table></div></section>
+<footer>Insular is by Theo Dainis and Claude, GPL-3.0, on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE.</footer>
+</div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-#ifndef INSULA_OUT_H
-#define INSULA_OUT_H
-#include "insula.h"
+#ifndef INSULAR_OUT_H
+#define INSULAR_OUT_H
+#include "insular.h"
 /* where a BELL or COURT plays (cell_t.out) and its channel or voice (cell_t.och) */
 enum { O_FM1, O_MIDI, O_CROW, O_JF, O_WS, O_COUNT };
 /* CROW's och: 1V/oct on one output and a pulse (or an envelope, E) on the next; or a pulse alone */

@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The site's pictures, drawn by the firmware's own code: docs/img/screen-*.png, the icon and the link preview."""
+import pathlib, subprocess
+from PIL import Image
+R = pathlib.Path(__file__).resolve().parents[1]; B = R / "build"; B.mkdir(exist_ok=True)
+C = r'''
+#include "out.h"
+#include <stdio.h>
+void syn_boot(float,int16_t*);void ui_map(int);void ui_key(int,int);void ui_btn(int,int);void ui_enc(int,int);void ui_draw(void);uint16_t ui_pal(int);void ui_place(int,int);void ui_goto(int);
+extern uint8_t fb[],host_on,host_wants; static int16_t mem[65536];
+void host_midi(uint32_t p){(void)p;} int host_sysex(const uint8_t*m,uint32_t n){(void)m;(void)n;return 1;} int host_sysex_room(void){return 1;}
+static void go(int ms){for(ms=ms*441/320;ms>0;ms--){run_block(32);if(ms%20==0)ui_draw();}}
+static void shot(const char*n){char p[99];int i;FILE*f;uint32_t c;ui_draw();sprintf(p,"build/%s.ppm",n);f=fopen(p,"wb");fprintf(f,"P6 120 120 255\n");
+ for(i=0;i<14400;i++){c=ui_pal(fb[i]);fputc((c>>11)*255/31,f);fputc((c>>5&63)*255/63,f);fputc((c&31)*255/31,f);}fclose(f);}
+static void calm(void){int i;for(i=0;i<60;i++)ui_draw();}
+int main(void){
+ syn_boot(44100,mem);run_boot(44100);out_boot();crow_here=1;
+ ui_map(0);calm();ui_goto(2*16+6);ui_btn(B_PLAY,1);go(3300);shot("screen-court");
+ ui_btn(B_PLAY,1);go(20);ui_map(1);calm();ui_goto(3*16+7);ui_btn(B_PLAY,1);go(4200);shot("screen-gate");
+ ui_btn(B_PLAY,1);go(20);ui_map(2);calm();ui_goto(16+9);ui_btn(B_PLAY,1);go(5200);shot("screen-tunnel");
+ ui_btn(B_PLAY,1);go(20);ui_map(0);calm();ui_goto(2*16);shot("screen-fount");ui_goto(2*16+3);shot("screen-bell");
+ ui_goto(4*16+10);shot("screen-open");
+ ui_goto(2*16+6);ui_btn(B_ENV,1);ui_enc(K_1,3);calm();shot("screen-jf");ui_enc(K_1,-1);ui_enc(K_2,2);calm();shot("screen-crow");
+ ui_btn(B_ENV,1);ui_goto(2*16+11);ui_btn(B_EDIT,1);ui_enc(K_ALGO,2);calm();shot("screen-carry");ui_btn(B_EDIT,1);
+ ui_btn(B_GLO,1);calm();shot("screen-city");ui_btn(B_GLO,1);host_on=1;calm();shot("screen-setup");
+ return 0;}
+'''
+(B / "screens.c").write_text(C)
+subprocess.run(["gcc", "-w", "-O1", "-Isrc", "-o", "build/screens", "build/screens.c", *[f"src/{f}.c" for f in ("engine", "synth", "ui", "out", "run", "link")]], cwd=R, check=True)
+subprocess.run(["build/screens"], cwd=R, check=True)
+for p in sorted(B.glob("screen-*.ppm")):
+    Image.open(p).resize((240, 240), Image.NEAREST).quantize(8).save(R / "docs/img" / (p.stem + ".png"))
+a, b = (Image.open(B / f"screen-{n}.ppm").resize((480, 480), Image.NEAREST) for n in ("court", "gate"))
+og = Image.new("RGB", (1200, 630), (0, 0, 0)); og.paste(a, (90, 75)); og.paste(b, (630, 75)); og.quantize(16).save(R / "docs/img/og.png")

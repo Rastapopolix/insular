@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * PLAY and the clock: 24 pulses a quarter note, six a step, a step a 16th. The pulses are Insula's own, or MIDI clock's
+ * PLAY and the clock: 24 pulses a quarter note, six a step, a step a 16th. The pulses are Insular's own, or MIDI clock's
  * while it comes; with IN 1 on CLK, each rise of crow's input 1 is a step. The main loop asks through run_cmd: only the
  * audio touches the engine and the voices. */
 #include "out.h"

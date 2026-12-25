@@ -87,3 +87,16 @@
 #undef MX
 #undef MY
 #undef RGB
+#undef rx_
+#undef rx_at
+#undef rx_on
+#undef rx_n
+#undef im_
+#undef got_
+#undef out_
+#undef link_byte
+#undef answer
+#undef link_run
+#undef host_sysex
+#undef host_sysex_room
+#undef ui_take

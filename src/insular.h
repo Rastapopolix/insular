@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Insula (working name): a map sequencer for the M-VAVE FM-1. Prototype.
+ * Insular: a map sequencer for the M-VAVE FM-1. Prototype.
  * The idea and the beat's order come from arcologies by Tyler Etters / Northern Information (GPL-3.0), for monome norns.
  * Portable C11: no libm, no malloc, no 64-bit division. The host calls the functions below. */
-#ifndef INSULA_H
-#define INSULA_H
+#ifndef INSULAR_H
+#define INSULAR_H
 #include <stdint.h>
 #define GW 16
 #define GH 8

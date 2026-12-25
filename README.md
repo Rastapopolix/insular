@@ -1,15 +1,20 @@
-# Insula (working name), v0.1-dev
+# Insular, v0.1-dev
 
 A map sequencer for the M-VAVE FM-1, after arcologies by Tyler Etters / Northern Information (GPL-3.0, monome norns).
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
-**Status: never run on an FM-1.** The whole firmware runs on a PC (`./test.sh`); the package has not been compiled with
-JieLi's toolchain yet. Maps are not saved: nothing is written to flash, and a map is gone at power-off.
+**Status: a first test build, not yet confirmed on an FM-1.** It compiles with JieLi's toolchain (GitHub Actions, every
+push) and the whole firmware runs on a PC (`./test.sh`). Maps are not saved on the FM-1: nothing is written to flash.
+
+- [Project page](https://rastapopolix.github.io/insular/), [install](https://rastapopolix.github.io/insular/install/),
+  [editor](https://rastapopolix.github.io/insular/editor/), [try it](https://rastapopolix.github.io/insular/sim/),
+  [manual](https://rastapopolix.github.io/insular/manual/)
 
     ./test.sh         the tests
-    ./build.sh        the package, tessera/build/insula*.fwsc (toolchain and SDK as for Tessera)
-    web/build.sh      the browser version (clang, wasm-ld)
+    ./build.sh        the package, tessera/build/insular*.fwsc (toolchain and SDK as for Tessera)
+    web/build.sh      the site, build/site (clang, wasm-ld)
+    tools/screens.py  its pictures, drawn by the firmware's own code
 
 Or push it to GitHub: `.github/workflows/build.yml` builds the package and keeps it as an artifact.
 
@@ -32,7 +37,8 @@ The first use of crow sends `crow.reset()`, which stops the script on it until i
 
 ## Files
 `src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen;
-`src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/web.c`, `web/page.html` the browser.
+`src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
+`src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.
 
 Identity `FM-1_467` ("INS" on a phone's keys): not checked against every other firmware's.
 Unlike arcologies, a closed port is a wall for every cell but the GATE.

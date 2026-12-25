@@ -1,4 +1,4 @@
-/* Insula's own names, so that none meets the platform's in the one unit */
+/* Insular's own names, so that none meets the platform's in the one unit */
 #define M ins_M
 #define sig ins_sig
 #define gen ins_gen
@@ -81,3 +81,16 @@
 #define clip_ ins_clip_
 #define carried ins_carried
 #define SCALE ins_SCALE
+#define rx_ ins_rx_
+#define rx_at ins_rx_at
+#define rx_on ins_rx_on
+#define rx_n ins_rx_n
+#define im_ ins_im_
+#define got_ ins_got_
+#define out_ ins_out_
+#define link_byte ins_link_byte
+#define answer ins_answer
+#define link_run ins_link_run
+#define host_sysex ins_host_sysex
+#define host_sysex_room ins_host_sysex_room
+#define ui_take ins_ui_take

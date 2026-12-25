@@ -115,6 +115,13 @@ static void place(void)
     else c->ports = (uint8_t)(in | (brush == T_TUNNEL ? 0 : back(in)));
     cstep = 0; hear(cur);
 }
+void ui_goto(int i) { if (i >= 0 && i < NCELL) { cur = i; cstep = 0; } }
+void ui_place(int i, int type)                                 /* the web editor's: as PRESETS and REC would */
+{
+    if (type < 1 || type >= T_COUNT) return;
+    ui_goto(i); brush = type;
+    if (!M.c[cur].type && carry < 0) place();
+}
 static void drop(void)
 {
     if (M.c[cur].type) { say("TAKEN"); return; }
@@ -265,6 +272,32 @@ void ui_enc(int e, int d)
         if (e == K_3) { c->note[cstep] = (uint8_t)lim(c->note[cstep] + d, 0, 35); hear(cur); }
         if (e == K_4) c->walk = (uint8_t)lim(c->walk + d, 0, W_COUNT - 1);
     }
+}
+
+/* a map from outside (link.c, the web): every value into range, the courts' places kept so the city plays on. 0: not a map */
+int ui_take(const map_t *in)
+{
+    static map_t t INS_POOL;
+    static const uint8_t HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
+    int i, k;
+    if (in->ver != 2) return 0;
+    t = *in;
+    t.bpm = (uint8_t)lim(t.bpm, 40, 220); t.root %= 12; t.scale &= 7; t.echo = (uint8_t)lim(t.echo, 0, 90);
+    t.home %= NMAP; t.ink %= 6; t.mclk = !!t.mclk; t.cclk = (uint8_t)lim(t.cclk, 0, 4); t.cin = !!t.cin;
+    for (i = 0; i < NCELL; i++) {
+        cell_t *c = &t.c[i];
+        if (c->type >= T_COUNT) c->type = T_NONE;
+        c->ports = c->type ? c->ports & 15 : 0;
+        c->rate = (uint8_t)lim(c->rate, 1, 64); c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
+        for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
+        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); c->walk &= 3; c->net = (uint8_t)lim(c->net, 1, 8);
+        c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
+        c->at = c->dir = 0;
+        if (c->type == M.c[i].type && M.c[i].at < c->size) { c->at = M.c[i].at; c->dir = M.c[i].dir; }
+    }
+    change(0xB000u);                                           /* (live from the editor: a run of them is one UNDO) */
+    M = t; carry = -1; cstep = 0;
+    return 1;
 }
 
 /* ---- the screen: Tessera's Mono look. 120 x 120 cells of 2 x 2 pixels, one ink on black and its dim, the 5 x 7

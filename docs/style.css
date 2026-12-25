@@ -1,0 +1,50 @@
+/* Insular's pages, after Soft Wax's: Tessera's face, one ink on black, dotted rules. --ink is the FM-1's ink (site.js) */
+@font-face { font-family: "Tessera Mono"; font-display: block; src: url("tessera-mono.woff") format("woff"); }
+:root { --bg: #000; --ink: #ffd220; --dim: color-mix(in srgb, var(--ink) 72%, #000); --lo: color-mix(in srgb, var(--ink) 30%, #000); --text: #e6e0d0;
+  --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--bg); scroll-padding-top: 16px; }
+body { margin: 0; color: var(--text); font: 15px/1.7 var(--body); }
+a { color: var(--ink); text-decoration: underline dotted; text-underline-offset: 4px; }
+a:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+::selection { background: var(--ink); color: var(--bg); }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+.pix { image-rendering: pixelated; display: block; }
+h1, h2, h3, .px, th, summary, .btn, header.top { font-family: var(--px); font-weight: 400; color: var(--ink); text-transform: uppercase; }
+h1 { font-size: 48px; line-height: 1; margin: 0 0 20px; }
+h2 { font-size: 24px; line-height: 1.1; margin: 0 0 24px; display: flex; gap: 16px; }
+h3 { font-size: 16px; line-height: 1.2; margin: 32px 0 10px; }
+p { margin: 0 0 16px; max-width: 66ch; }
+b { color: var(--ink); font-weight: 600; }
+header.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding: 20px 0; font-size: 16px; line-height: 1; }
+header.top nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+header.top a, header.top button { padding: 8px 3px; font: inherit; color: inherit; background: none; border: 0; text-decoration: none; cursor: pointer; text-transform: uppercase; }
+header.top button:hover, header.top a:hover, header.top [aria-current] { background: var(--ink); color: var(--bg); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.mk { width: 18px; height: 18px; fill: currentColor; }
+section { padding: 56px 0; border-top: 2px dotted var(--dim); }
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-block; font-size: 16px; line-height: 1; padding: 14px 14px 12px; border: 2px solid var(--ink); background: var(--bg); cursor: pointer; text-decoration: none; }
+.btn.solid, .btn:hover:not(:disabled), .btn[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.btn.solid:hover:not(:disabled) { background: var(--bg); color: var(--ink); }
+.btn:disabled { background: var(--bg); color: var(--dim); border: 2px dotted var(--dim); cursor: default; }
+.note { font-size: 13px; }
+.box { border: 2px solid var(--ink); padding: 20px; max-width: 72ch; }
+.box > :last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.tbl { overflow-x: auto; margin: 0 0 24px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 2px dotted var(--lo); }
+th { font-size: 16px; line-height: 1.5; white-space: nowrap; }
+ol { padding-left: 1.6em; max-width: 66ch; margin: 0 0 16px; } li { margin: 6px 0; }
+summary { font-size: 16px; line-height: 1.4; cursor: pointer; }
+footer { border-top: 2px dotted var(--dim); padding: 32px 0 64px; font-size: 13px; }
+.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 28px; }
+.cells svg { width: 56px; height: 56px; display: block; fill: var(--ink); margin-bottom: 12px; }
+.cells h3 { margin: 0 0 6px; } .cells p { margin: 0; font-size: 14px; }
+.screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 32px 28px; margin: 0 0 24px; }
+.screens figure { margin: 0; max-width: 252px; } .screens img { width: 100%; height: auto; border: 2px solid var(--lo); padding: 4px; }
+.screens figcaption { font-size: 13px; margin-top: 10px; } .screens b { display: block; font: 16px/1.4 var(--px); }
+@media (max-width: 600px) { .wrap { padding: 0 16px; } h1 { font-size: 40px; } section { padding: 40px 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media print { :root { --bg: #fff; --ink: #000; --text: #000; --dim: #444; --lo: #888; color-scheme: light; } header.top nav, .toc, .btns { display: none; } section { break-inside: avoid; padding: 16px 0; } body { font-size: 10.5pt; } }

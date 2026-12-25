@@ -1,5 +1,5 @@
-name: Device build
-# Tests Insula on the PC, then builds its FM-1 package with Tessera's platform, as Soft Wax's workflow does.
+name: Device build and site
+# Tests Insular on the PC, then builds its FM-1 package with Tessera's platform, as Soft Wax's workflow does.
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -43,7 +43,57 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: insula
+          name: insular
           path: |
-            tessera/build/insula*.fwsc
+            tessera/build/insular*.fwsc
             build.log
+
+  site:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+      - run: web/build.sh
+      - run: node tests/link_test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: build/site
+
+  # main: the site with the newest package beside it, so the install page can load it from its own address.
+  # Needs Settings > Pages > Source: GitHub Actions; until then this job says so and deploys nothing.
+  pages:
+    needs: [build, site]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    concurrency: pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Is GitHub Pages on?
+        id: on
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then echo "go=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning title=The site is not deployed::Turn it on: Settings > Pages > Source: GitHub Actions, then run this workflow again"; fi
+      - if: steps.on.outputs.go
+        uses: actions/download-artifact@v4
+        with: { name: site, path: site }
+      - if: steps.on.outputs.go
+        uses: actions/download-artifact@v4
+        with: { name: insular, path: pkg }
+      - if: steps.on.outputs.go
+        run: |
+          f=$(find pkg -name 'insular*.fwsc' | head -1); [ -n "$f" ]
+          cp "$f" site/insular.fwsc
+          printf '{"build":"%s","commit":"%s","builtAt":"%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')" > site/build.json
+      - if: steps.on.outputs.go
+        uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - if: steps.on.outputs.go
+        uses: actions/deploy-pages@v4

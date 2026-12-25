@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Insula FM-1 prototype</title>
+<title>Try Insular</title>
 <meta name="claude:search" content="A playable prototype of a map sequencer for the M-VAVE FM-1 synthesizer, in the browser. You place cells on a 16 by 8 map with two knobs or the FM-1's keys, open their ports and hear signals travel between them, where distance becomes rhythm. A line-drawn FM-1 in one-ink pixel style, yellow on black, like the Tessera firmware. After the norns script arcologies.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -16,6 +16,7 @@ p{margin:0 0 12px;max-width:66ch}a{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
+.top{display:flex;flex-wrap:wrap;gap:4px 22px;padding-block:14px 0;font:16px/1 "Tessera Mono",monospace;text-transform:uppercase}.top a{padding:8px 3px;text-decoration:none}
 header{padding-block:20px 14px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 header p{margin:0;flex:1 1 320px}
 .stage{padding-block:0 26px}
@@ -47,7 +48,8 @@ button{font:inherit;cursor:pointer;border-radius:0;background:var(--bg);border:2
  .p{height:176px}.p button{border-width:1px}.p button::before{top:9%;height:30%}.p button span{left:calc(50% - 6px);right:auto;width:13px;bottom:4px;height:34px;overflow-wrap:anywhere;text-align:left}
 }
 </style>
-<header class="band"><h1>Insula</h1><p>Build a small city on the FM-1 and let signals walk its streets. Distance is the rhythm. Press PLAY, then change something.</p></header>
+<nav class="band top" aria-label="Pages"><a href="../">Insular</a><a href="../install/">Install</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a></nav>
+<header class="band"><h1>Insular</h1><p>Build a small city on the FM-1 and let signals walk its streets. Distance is the rhythm. Press PLAY, then change something.</p></header>
 <main><section class="band stage" aria-label="The FM-1"><div id="fm"><div class="body">
 <div class="l" id="l"></div><div class="s"><canvas id="cv" width="240" height="240" role="img" aria-label="The FM-1's screen: the map above, the chosen cell below"></canvas></div>
 <div class="k" id="k"></div><div class="b" id="b"></div><div class="p" id="p"></div>
@@ -99,7 +101,7 @@ WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
  const u8=()=>new Uint8Array(x.memory.buffer),cx=$('cv').getContext('2d'),im=cx.createImageData(240,240),px=new Uint32Array(im.data.buffer);
  const rgba=v=>{const r=v>>11,g=v>>5&63,b=v&31;return(0xff000000|(b<<3|b>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0};
  x.boot(44100);
- const KEY='insula-map-2',OLD='insula-map-1',n=x.mapsize();
+ const KEY='insular-map-2',OLD='insular-map-1',n=x.mapsize();
  const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),load=d=>{if(d.length===n&&d[0]===2)u8().set(d,x.map())},dump=()=>btoa(String.fromCharCode(...u8().slice(x.map(),x.map()+n)));
  /* a map from the first version: 18 bytes a cell, now 21 with where it plays */
  const older=d=>{if(d.length!==2312||d[0]!==1)return d;const o=new Uint8Array(n);o.set(d.subarray(0,7));o[0]=2;for(let i=0;i<128;i++){o.set(d.subarray(8+18*i,26+18*i),12+21*i);o[12+21*i+20]=2}return o};
@@ -146,6 +148,6 @@ WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
   for(let i=0;i<14;i++)if(lb[i]!==m[a+i]){lb[i]=m[a+i];const c=$('b'+i).classList;c.remove('dim','lit');if(lb[i])c.add(cl[lb[i]])}
   for(let i=0;i<27;i++)if(lk[i]!==m[k+i]){lk[i]=m[k+i];const c=$('k'+i).classList;c.remove('dim','lit');if(lk[i])c.add(cl[lk[i]])}};
  requestAnimationFrame(frame);window._x=x;
-}).catch(e=>{$('st').textContent='The prototype did not start: '+e.message});
+}).catch(e=>{$('st').textContent='It did not start: '+e.message});
 }
 </script></body></html>

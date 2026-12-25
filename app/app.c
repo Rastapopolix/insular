@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Insula: the FM-1 firmware's unity build, on Tessera's platform (Theo Dainis; Felucca's, by Leo Kuroshita, under it):
+ * Insular: the FM-1 firmware's unity build, on Tessera's platform (Theo Dainis; Felucca's, by Leo Kuroshita, under it):
  *   python3 tessera/tools/build.py --app .
  * After Soft Wax's app.c. The platform keeps the boot, USB and TRS MIDI, the audio interrupt, the USB host and the
  * update entry; this file defines the app_* hooks and hands the panel and the screen to src/, the same code as the
@@ -28,9 +28,9 @@
 #define MELODEE_VERSION "v0.1-dev"
 #endif
 #define APP_USB_BCD 0x040A
-#define APP_USB_STR2 {24, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
-#define APP_USB_STR3 {20, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'I', 0, 'n', 0}
-#define APP_USB_STR4 {22, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'O', 0, 'u', 0, 't', 0}
+#define APP_USB_STR2 {26, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
+#define APP_USB_STR3 {22, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'I', 0, 'n', 0}
+#define APP_USB_STR4 {24, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'O', 0, 'u', 0, 't', 0}
 #define TESS_BIG_SCREEN 0
 #include <stdint.h>
 #include "fm1_time.h"
@@ -58,7 +58,8 @@
 #define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
 #include "usb.c"
 #include "midi_uart.c"
-static void app_sysex_byte(uint8_t b) { (void)b; }
+void ins_link_byte(uint8_t b);
+static void app_sysex_byte(uint8_t b) { ins_link_byte(b); }   /* the web editor's (src/link.c) */
 static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
 static void hexs(char *b, uint32_t v)
 {
@@ -73,7 +74,7 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
     str_cpy(b, audio ? "IN AUDIO" : "MAIN LOOP", 10);
 }
 
-/* ---- Insula ---- */
+/* ---- Insular ---- */
 #define INS_POOL __attribute__((section(".pool")))
 #define INS_HOT __attribute__((noinline, section(".audio_text"), aligned(16)))
 #define INS_PUBLISH() RING_PUBLISH()
@@ -83,9 +84,13 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
 #include "../src/out.c"
 #include "../src/run.c"
 #include "../src/ui.c"
+#include "../src/link.c"
 #include "ins_names_end.h"
 
 void host_midi(uint32_t pkt) { midi_out_event(pkt); }   /* (from the audio, as midi_out_event wants) */
+static int ota_wire_send(const uint8_t *p, uint32_t n);
+int ins_host_sysex(const uint8_t *m, uint32_t n) { return ota_wire_send(m, n); }
+int ins_host_sysex_room(void) { return so_w - so_r + 24u <= SXQ; }
 static int crow_wants(void) { return crow_wants_(); }
 static uint32_t crow_take(uint8_t *b, uint32_t max) { return crow_take_(b, max); }
 static void crow_in(const uint8_t *b, uint32_t n) { crow_in_(b, n); }
@@ -114,7 +119,7 @@ static void app_uboot_screen(const char *what, uint32_t wake)
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 110, 240, &AF_M, what, T_THEME, 1);
 }
-static void app_service(uint32_t ms) { (void)ms; }
+static void app_service(uint32_t ms) { (void)ms; ins_link_run(); }
 static void app_service_after(uint32_t ms) { (void)ms; }
 static void app_quiet(void) { if (playing) run_cmd(C_PLAY); }
 static void app_redraw(void) { gfx_forget(); }

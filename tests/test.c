@@ -1,4 +1,4 @@
-/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c && ./a.out */
+/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/link.c && ./a.out */
 #include "out.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +8,9 @@ void ui_map(int); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,in
 extern int cur;
 static char log_[60000]; static int t, bad, fuzz;
 void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
+void link_byte(uint8_t);void link_run(void);static uint8_t sx[9000];static int sxn;
+int host_sysex(const uint8_t*m,uint32_t n){memcpy(sx+sxn,m,n);sxn+=n;return 1;}int host_sysex_room(void){return 1;}
+static void tell(const uint8_t*m,int n){for(int i=0;i<n;i++)link_byte(m[i]);link_run();}
 static void out(int c,int ty,int m,int v){(void)ty;(void)m;(void)v;char b[32];sprintf(b,"%d:%d,%d ",t,c%16,c/16);strcat(log_,b);}
 static cell_t*put(int x,int y,int ty,int p){cell_t*c=&M.c[y*16+x];cell_init(c,ty);c->ports=p;return c;}
 static void is(const char*n,const char*w){int ok=!strcmp(log_,w);printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok){printf("  got  %s\n  want %s\n",log_,w);bad=1;}}
@@ -44,7 +47,17 @@ int main(void){
   /* MIDI clock in at 120 BPM (20.8 ms a pulse), our own BPM 60 */
   ONE(3,O_MIDI,1);M.c[0].rate=2;c->len=1;M.mclk=1;log_[0]=0;run_start_in(1);{int now=1000;for(i=0;i<25;i++){run_pulse_in(now);ms(21);now+=21;}}
   {int on=0;char*q=log_;while((q=strstr(q,"90."))){on++;q++;}printf("%s follows MIDI clock: %d notes in 5 steps, none sent back\n",on==3&&!strstr(log_,"F8")?"ok  ":"FAIL",on);if(on!=3||strstr(log_,"F8"))bad=1;}
-  run_stop_in();fuzz=1;ui_map(0);srand(1);
+  run_stop_in();
+  {static uint8_t f[9000];static map_t was;int n,k;const uint8_t ask[]={0xF0,0x7D,'I','N',1,0xF7},take[]={0xF0,0x7D,'I','N',3,0xF7};
+   ui_map(1);run_block(32);was=M;sxn=0;tell(ask,6);n=sxn;memcpy(f,sx,n);int nc=f[5];
+   printf("%s the map read over USB: %d chunks\n",n==7+nc*71&&nc==49?"ok  ":"FAIL",nc);if(n!=7+nc*71)bad=1;
+   ui_map(3);sxn=0;for(k=0;k<nc;k++){uint8_t*q=f+7+71*k;q[4]=2;tell(q,71);}tell(take,6);
+   int ok=sx[sxn-2]==0&&sx[sxn-3]==0x13&&!memcmp(&was,&M,sizeof M);printf("%s  sent back: the same map\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   ui_btn(B_FX,1);ok=M.home==3;printf("%s  UNDO takes it back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   for(k=1;k<nc;k++)tell(f+7+71*k,71);tell(take,6);ok=sx[sxn-2]==1&&M.home==3;printf("%s  one with a part missing is refused\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   map_t junk;for(k=0;k<20000;k++){for(i=0;i<(int)sizeof junk;i++)((uint8_t*)&junk)[i]=rand();junk.ver=2;if(k%100==0){ui_take(&junk);run_cmd(k%200?C_PLAY:C_STEP);ui_draw();}run_block(32);}
+   puts("ok     damaged maps are made safe");if(playing){run_cmd(C_PLAY);run_block(32);}}
+  fuzz=1;ui_map(0);srand(1);
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
     if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
