@@ -87,10 +87,10 @@ static void sh_step(void)                                      /* each frame: wh
 }
 /* ---- SHORE (GLO, the third page): the city from the water. A column stands where it is on the map; the map's upper half is
  * the far shore, its lower half the near one. A signal walks along its shore, and crosses between them by boat. The sky
- * tells how long it has played: Tessera's sun crosses it in 32 bars and sets, then its moon in 32 more ---- */
+ * tells how long it has played: every 32 bars Tessera's moon crosses it; on paper its sun, and no stars ---- */
 #define SH_FAR 58
 #define SH_NEAR 100
-#define SH_DAY 512u                                             /* steps the sun, or the moon, takes to cross */
+#define SH_DAY 512u                                             /* steps the moon, or on paper the sun, takes to cross */
 #define SH_FISH 900u                                            /* frames without a note before the fish jumps (30 s), */
 #define SH_LEAP 27u                                             /* .. in the air, */
 #define SH_SPLASH 48u                                           /* .. and its rings */
@@ -153,8 +153,8 @@ static void shore(int phase256)
     static const char *const BOAT[4] = {"...#..", ".###..", "######", ".####."};
     uint32_t s = 0x2545F491u + (uint32_t)map_no * 40503u;
     int i, j, k, x, y, lo[2] = {16, 16}, hi[2] = {-1, -1}, half, base, pine, stars = 14 - (int)(nsig > 9 ? 9 : nsig);
-    uint32_t sky = gen + 48u, at = sky % SH_DAY;               /* (PLAY: the sun is already half up) */
-    int night = sky / SH_DAY & 1u, mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
+    uint32_t sky = gen + 48u, at = sky % SH_DAY;               /* (PLAY: it is already half up) */
+    int night = !light(), mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
         my = SH_FAR + 8 - 43 * (sh_sin(a16) * (16 - f) + sh_sin(a16 + 1) * f) / (127 * 16), dark = (int)(at < SH_DAY - at ? at : SH_DAY - at) / 4;
     const char *t = num(M.bpm);
     text(msg_t ? msg : MAPNAME[map_no % NMAP], 1, 1, INK); text(t, 120 - tw(t), 1, DIM);

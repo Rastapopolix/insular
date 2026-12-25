@@ -142,7 +142,7 @@ WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
  const frame=t=>{requestAnimationFrame(frame);if(t-t0<30)return;const dt=Math.min(t-t0,90);t0=t;
   if(t-heard>250)for(let m=dt*44.1|0;m>0;m-=1024)x.render(Math.min(m,1024));
   x.draw();const c4=[0,1,2,3].map(i=>rgba(x.pal(i))),f=new Uint8Array(x.memory.buffer,x.screen(),14400);for(let i=0;i<57600;i++)px[i]=c4[f[(i/480|0)*120+(i%240>>1)]];cx.putImageData(im,0,0);
-  const q=x.pal(1);if(q!==ik){ik=q;const v=rgba(q);document.documentElement.style.setProperty('--ink',`rgb(${v&255},${v>>8&255},${v>>16&255})`)}
+  const q=x.pal(x.pal(0)?0:1);if(q!==ik){ik=q;const v=rgba(q);document.documentElement.style.setProperty('--ink',`rgb(${v&255},${v>>8&255},${v>>16&255})`)}
   spy();
   const m=u8(),a=x.btns(),k=x.keys();
   for(let i=0;i<14;i++)if(lb[i]!==m[a+i]){lb[i]=m[a+i];const c=$('b'+i).classList;c.remove('dim','lit');if(lb[i])c.add(cl[lb[i]])}

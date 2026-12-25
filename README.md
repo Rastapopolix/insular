@@ -36,8 +36,8 @@ step on a crow output), IN 1 (CLK: each rise at crow's input 1 is a step). MIDI 
 The first use of crow sends `crow.reset()`, which stops the script on it until its next power-on.
 
 GLO three times, SHORE: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
-near one; a signal walks along its shore and crosses between them by boat. Tessera's sun crosses the sky in 32 bars, then its
-moon in 32 more; PLAY starts a new day. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
+near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
+sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 
 ## Files
 `src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen; `src/shore.c` the
