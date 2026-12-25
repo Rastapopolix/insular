@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Every page's: the INK button (the FM-1's six inks, remembered) and the drawing of a map, as the firmware draws it. */
-export const INKS = [["YELLOW", "#ffd220"], ["WHITE", "#f0ece0"], ["GREEN", "#62ff83"], ["BLUE", "#8bc2ff"], ["LILAC", "#c595ff"], ["PINK", "#ff80b0"]];
+export const INKS = [["ORANGE", "#ff9028"], ["WHITE", "#f0f0f0"], ["GREEN", "#60ff80"], ["BLUE", "#88c0ff"], ["LILAC", "#c096ff"], ["PINK", "#ffb0d8"]];
 let ink = 0;
 try { ink = Math.max(0, INKS.findIndex((i) => i[0] === localStorage.getItem("insular-ink"))); } catch (e) {}
 const wear = () => {
