@@ -12,17 +12,17 @@
 <script src="../theme.js"></script>
 <link rel="stylesheet" href="../style.css">
 <style>
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; padding: 24px 0 48px; } .hero canvas { width: 100%; aspect-ratio: 120/64; border: 2px solid var(--ink); } .hero p { margin: 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: center; padding: 24px 0 48px; } .hero canvas { width: 100%; aspect-ratio: 1; max-width: 480px; justify-self: end; border: 2px solid var(--ink); } .hero p { margin: 0; }
 .status { border: 2px solid var(--ink); padding: 16px; margin: 24px 0 0; white-space: pre-wrap; } .status:empty { display: none; }
 .bar { height: 16px; border: 2px solid var(--ink); margin: 16px 0; position: relative; } .bar i { position: absolute; inset: 2px auto 2px 2px; background: var(--ink); width: 0; } .bar[hidden] { display: none; }
 input[type=file] { font: 14px var(--body); color: var(--text); max-width: 100%; } input[type=file]::file-selector-button { font: 16px/1 var(--px); padding: 12px 12px 10px; margin-right: 12px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); cursor: pointer; }
-pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto; } .box { margin-bottom: 40px; } @media (max-width: 700px) { .hero { grid-template-columns: 1fr; } }
+pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto; } .box { margin-bottom: 40px; } @media (max-width: 700px) { .hero { grid-template-columns: 1fr; } .hero canvas { justify-self: start; } }
 </style>
 </head>
 <body>
 <div class="wrap">
 <header class="top"><a class="brand" href="../"><svg class="mk" viewBox="2 2 28 28" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h10v10H2zM2 16h10v14H2zM16 20h14v10H16zM16 2h14v14H16zM18.8 4.8v8.4h8.4V4.8zM21.5 7.5h3v3h-3z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="../install/" aria-current=page>INSTALL</a><a href="../editor/">EDITOR</a><a href="../sim/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="theme">DAY</button><button type="button" id="ink">INK</button></nav></header>
-<div class="hero"><div><h1>Install</h1><p>Connect the FM-1 to this computer by USB and open this page in Chrome or Edge. Insular goes on over Tessera or Soft Wax. An FM-1 on the official firmware needs Tessera first.</p></div><canvas id="city" class="pix" width="120" height="64" role="img" aria-label="An empty map. It fills as the install goes."></canvas></div>
+<div class="hero"><div><h1>Install</h1><p>Connect the FM-1 to this computer by USB and open this page in Chrome or Edge. Insular goes on over Tessera or Soft Wax. An FM-1 on the official firmware needs Tessera first.</p></div><canvas id="city" class="pix" width="120" height="120" role="img" aria-label="A street along three shores: stone lanterns, courts, torii, a bridge, pines. It is laid as the install goes, with a signal at its head."></canvas></div>
 <div class="box"><p><b>This is a test build, not yet confirmed on a real FM-1.</b> Back up your Tessera projects or Soft Wax presets first. Insular writes nothing to the FM-1's storage itself, and you can put Tessera or Soft Wax back at any time.</p><p>If it doesn't start: hold <b>OCT-</b> alone while you switch on, then install again.</p></div>
 <section><h2>The newest build</h2><p>Made from the latest source, after its tests passed on a PC.</p><button class="btn solid" id="rel-go" type="button" disabled>INSTALL INSULAR</button><p class="note" id="rel-build" style="margin-top:12px">Looking for the build...</p>
 <div class="status" id="status" role="status" aria-live="polite"></div><div class="bar" id="bar" hidden><i></i></div><details style="margin-top:16px"><summary>Details</summary><pre id="log"></pre></details></section>
@@ -32,7 +32,8 @@ pre { white-space: pre-wrap; font-size: 13px; max-height: 240px; overflow: auto;
 </div>
 <script type="module">
 import { Updater, TESSERA_LOADER, STOCK_LOADER } from "./fm1ota.js";
-import { drawMap } from "../js/site.js";
+import { inkNow } from "../js/site.js";
+import { street, paint, ALL } from "../js/street.js";
 import { Package, productOf, logicalImage } from "./fm1pkg.js";
 
 const INSULAR = "FM-1_467";
@@ -46,14 +47,38 @@ let rel = null, local = null, writing = false;
 const lock = (on) => { writing = on; $("rel-go").disabled = on || !rel; $("local-go").disabled = on || !local; $("local").disabled = on; };
 addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = ""; } });
 
-/* the city goes up as the install goes: a square for each 128th */
-const cv = $("city").getContext("2d"), ORDER = Array.from({ length: 128 }, (_, i) => i).sort((p, q) => (p * 73 % 128) - (q * 73 % 128));
-function cut(pct) {
-  const st = { type: (i) => (ORDER.indexOf(i) < 128 * (pct ?? 0) / 100 ? 4 : 0), ports: () => 0, hit: () => false, end: () => 0, sigs: [], phase: 0, cur: -1 };
-  drawMap(cv, st);
+/* the street is laid as the install goes, with a signal at its head (js/street.js). It glides to where the install is. Done: the
+   signal runs the whole street once, then the name. Failed: the signal goes out and the rest of the street is dotted */
+const cv = $("city").getContext("2d"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+const way = { to: null, at: 0, end: 0, stop: 0 };             /* to: per cent, null at rest; at: where it has glided to; end, stop: when it was done, or failed */
+function look(now) {
+  const { to, at, end, stop } = way, laid = (ALL * at) / 97;
+  let st;
+  if (stop) st = { at: laid, stopped: calm.matches ? 1000 : now - stop + 1, word: "STOPPED" };
+  else if (to === null || (end && (calm.matches || now - end > 1500))) st = { at: ALL, none: true, word: "INSULAR" };
+  else if (end) st = { at: ALL, run: ((now - end) / 1500) * ALL, word: "DONE" };
+  else st = { at: Math.min(ALL, laid), word: `${Math.floor(to)}%` };
+  const day = document.documentElement.classList.contains("day");
+  paint(cv, street(st), inkNow(), day ? "#ece8dc" : "#000000", day);
+  return st;
 }
-document.fonts?.ready.then(() => cut(null)); cut(null);
-$("ink").addEventListener("click", () => cut(null));
+let last = 0, going = false;
+function frame(now) {
+  if (way.to !== null && !way.stop && !way.end) {
+    way.at = calm.matches ? Math.min(97, way.to) : way.at + (Math.min(97, way.to) - way.at) * (1 - Math.exp(-Math.min(100, now - last) / 250));
+    if (way.to >= 100 && way.at > 96.5) way.end = now;
+  }
+  last = now; look(now);
+  going = way.to !== null && !(way.end && now - way.end > 1500) && !(way.stop && now - way.stop > 600);
+  if (going) requestAnimationFrame(frame);
+}
+function cut(pct, failed) {
+  if (failed) way.stop = performance.now();
+  else { if (pct === null || way.to === null || way.stop || pct < way.to - 1) Object.assign(way, { at: 0, end: 0, stop: 0 }); way.to = pct; }
+  if (!going) { going = true; last = performance.now(); requestAnimationFrame(frame); }
+}
+cut(null);
+for (const t of ["click", "themechange"]) (t === "click" ? $("ink") : window).addEventListener(t, () => look(performance.now()));
 
 /* a package is Insular's: its identity, intact blocks (Package checks the CRCs) and Tessera's update loader in it */
 function check(raw) {
@@ -133,7 +158,7 @@ async function flash(image) {
     else say((e && ERR[e.code] ? ERR[e.code] + (e.code === "mismatch" ? e.detail : "") : `Error: ${e && e.message}`));
     log(String(e && e.stack || e));
   }
-  if (!done) bar(null);
+  if (!done) { $("bar").hidden = true; cut(null, true); }
   lock(false);
 }
 $("rel-go").addEventListener("click", () => rel && flash(rel));
