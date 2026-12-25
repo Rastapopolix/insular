@@ -542,3 +542,23 @@ lights:
     }
 }
 int ui_carrying(void) { return carry >= 0; }
+#ifdef INS_MONITOR                                             /* the browser's alone: nothing of it is in the FM-1 */
+/* the project page: the same city on two screens at once, a cell's own page and SHORE. Only the last one drawn counts the flashes down */
+void ui_shot(int shore_)
+{
+    static uint8_t cell_[NCELL], die_[NCELL], lit_[NCELL];
+    uint32_t i, q = sh_quiet; int was = page;
+    for (i = 0; i < NCELL; i++) { cell_[i] = ev_cell[i]; die_[i] = ev_die[i]; lit_[i] = sh_lit[i]; }
+    boot_n = 0; page = shore_ ? P_SHORE : P_CELL; ui_draw(); page = was;
+    if (!shore_) { for (i = 0; i < NCELL; i++) { ev_cell[i] = cell_[i]; ev_die[i] = die_[i]; sh_lit[i] = lit_[i]; } sh_quiet = q; }
+}
+/* a kind of cell as SHORE has it, 25 x 16 at the top left of the picture; lit 0 .. 24: a signal has just passed */
+void ui_landmark(int type, int lit)
+{
+    cell_t c; uint32_t i; uint8_t *p = (uint8_t *)&c;
+    for (i = 0; i < sizeof c; i++) p[i] = 0;
+    for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    c.type = (uint8_t)type; c.size = 5; c.at = (uint8_t)(lit > 12);
+    sh_draw(&c, type == T_TUNNEL ? 7 : 2, 4, 1, INK, lit < 0 ? 0 : lit > SH_LIT ? SH_LIT : lit);
+}
+#endif

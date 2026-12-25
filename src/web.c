@@ -28,6 +28,9 @@ X(key) void key(int k, int d) { ui_key(k, d); }
 X(btn) void btn(int b, int d) { ui_btn(b, d); }
 X(enc) void enc(int e, int d) { ui_enc(e, d); host_on = host_wants; }
 X(draw) void draw(void) { ui_draw(); }
+void ui_shot(int); void ui_landmark(int, int);
+X(shot) void shot(int shore) { ui_shot(shore); }
+X(landmark) void landmark(int type, int lit) { ui_landmark(type, lit); }
 X(pal) uint32_t pal(int i) { return ui_pal(i); }
 X(ink) void ink(int day) { M.ink = (uint8_t)(M.ink % 6u + (day ? 6u : 0u)); }     /* the same ink on paper, or on black (ui.c INKS) */
 X(left) float *left(void) { return L; }
