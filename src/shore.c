@@ -1,12 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Tessera's landmarks for the city's cells (its LANDSCAPE, ui_land.c), and SHORE, the same city seen from the water. Part of
  * ui.c, which includes it: its px, fill, text and inks.
- * FOUNT a ring on the water, GATE the torii, BELL the stone lantern, COURT nine tiles, TUNNEL the drum bridge. Each shows what
- * its cell is doing; nothing moves by itself. The marks on the map stay as they are. */
+ * FOUNT a fountain, GATE the torii, BELL the stone lantern, COURT nine tiles, TUNNEL the drum bridge. Each shows what
+ * its cell is doing; nothing moves by itself. The marks on the map (ui.c GLYPH) are the same five, small. */
 static const uint16_t PIC_GATE[10] = {0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E},
     PIC_LAMP[10] = {0x20, 0xF8, 0x3FE, 0x18C, 0x1FC, 0x70, 0x70, 0x70, 0x1FC, 0x3FE},
     PIC_PINE[10] = {0x78, 0x1FE, 0x20, 0x3E0, 0x7F7, 0x5F, 0x60, 0x20, 0x20, 0x70},
+    PIC_FOUNT[10] = {0, 0, 0, 0, 0x70, 0x20, 0x20, 0x7FF, 0x3FE, 0xF8},
     PIC_ARCH[12] = {0x5, 0x17, 0x58, 0x60, 0x187, 0x118, 0x220, 0x440, 0x40, 0x80, 0x80, 0x80};   /* (its left half, mirrored) */
+/* the fountain's water: low, as it stands; leaping and falling over the bowl, as a signal leaves */
+static const uint16_t WATER[2][8] = {{0, 0xD8, 0x124, 0x222, 0x202, 0, 0, 0}, {0x1AC, 0x272, 0x451, 0x421, 0x401, 0x401, 0, 0}};
 #define SH_LIT 24                                              /* frames a landmark stays lit after a signal */
 static uint8_t sh_lit[NCELL] INS_POOL;
 static int sh_div(int a, int b) { return a >= 0 ? (a + b / 2) / b : -((-a + b / 2) / b); }
@@ -26,6 +29,7 @@ static void sh_bits(const uint16_t *p, int h, int x, int y, int k, int grow, int
     int r, q;
     for (r = 0; r < h; r++) for (q = 0; q < 11; q++) if (p[r] >> (10 - q) & 1) fill(x + q * k - grow, y + r * k - grow, k + 2 * grow, k + 2 * grow, c);
 }
+static const uint16_t *sh_pic(int type) { return type == T_FOUNT ? PIC_FOUNT : type == T_GATE ? PIC_GATE : PIC_LAMP; }
 static void sh_mirror(const uint16_t *p, int x, int base)      /* a reflection, every other dot */
 {
     int y, k;
@@ -43,10 +47,9 @@ static void sh_draw(const cell_t *c, int x, int y, int k, int ink, int lit)
 {
     static const uint8_t AT[9][2] = {{0, 1}, {4, 0}, {8, 0}, {0, 4}, {4, 4}, {8, 5}, {0, 8}, {4, 9}, {8, 8}}, RND[8] = {0, 1, 2, 5, 8, 7, 6, 3};   /* the tiles; the walk round them */
     int i, j, r;
-    if (c->type == T_FOUNT) {                                  /* a drop: its ring opens as the signal leaves */
-        r = lit ? 2 + (SH_LIT - lit) * 5 / SH_LIT : 5;
-        sh_ring(x + 5 * k, y + 6 * k, r * k, r * k / 2, lit && r > 5, k, r > 5 ? DIM : ink);
-        if (lit > SH_LIT / 2) sh_ring(x + 5 * k, y + 6 * k, 2 * k, k, 0, k, ink); else if (!lit) fill(x + 5 * k, y + 6 * k, k, k, DIM);
+    if (c->type == T_FOUNT) {                                  /* its water leaps as the signal leaves, and drops back */
+        sh_bits(PIC_FOUNT, 10, x, y, k, 0, ink);
+        sh_bits(WATER[lit > 0], 8, x, y, k, 0, lit > SH_LIT / 2 ? INK : DIM);
     } else if (c->type == T_GATE) sh_bits(PIC_GATE, 10, x, y, k, 0, ink);
     else if (c->type == T_BELL) {                              /* dark until a signal passes: the window lights, a glow round it, both fade */
         r = (4 * SH_LIT + 3 * lit) * k / SH_LIT;
@@ -70,7 +73,7 @@ static void large(const cell_t *c, int ink, int lit)
 {
     int p = c->ports, w = c->type == T_TUNNEL ? 50 : 34;
     sh_draw(c, 80, 15, 2, ink, lit);
-    if (c->type != T_FOUNT && c->type != T_COURT) fill(91 - w / 2, 35, w, 1, ink);
+    if (c->type != T_COURT) fill(91 - w / 2, 35, w, 1, ink);
     if (p & N_) fill(88, 11, 6, 2, ink);
     if (p & S_) fill(88, 45, 6, 2, ink);
     if (p & W_) fill(63, 25, 2, 6, ink);
@@ -186,12 +189,12 @@ static void shore(int phase256)
         const cell_t *c = &M.c[i];
         if (!c->type) continue;
         half = i / GW >= GH / 2; base = half ? SH_NEAR : SH_FAR; x = 4 + i % GW * 7 - 2; x = x < 0 ? 0 : x > 108 ? 108 : x;
-        if (c->type == T_FOUNT) { fill(x - 1, base + 1 + (i / GW % 4) * 2, 13, 7, BG); sh_draw(c, x, base - 1 + (i / GW % 4) * 2, 1, INK, sh_lit[i]); continue; }   /* (on the water before its shore) */
-        if (c->type == T_GATE || c->type == T_BELL) sh_bits(c->type == T_GATE ? PIC_GATE : PIC_LAMP, 10, x, base - 13, 1, 1, BG);   /* (clear of what is behind) */
+        if (c->type == T_FOUNT) sh_bits(WATER[sh_lit[i] > 0], 8, x, base - 13, 1, 1, BG);
+        if (c->type != T_COURT && c->type != T_TUNNEL) sh_bits(sh_pic(c->type), 10, x, base - 13, 1, 1, BG);   /* (clear of what is behind) */
         if (c->type == T_COURT) fill(x - 1, base - 15, 13, 12, BG);
         sh_draw(c, x, base - 3 - (c->type == T_COURT ? 12 : 10), 1, INK, sh_lit[i]);
         if (c->type == T_COURT) continue;
-        if (c->type != T_TUNNEL) sh_mirror(c->type == T_GATE ? PIC_GATE : PIC_LAMP, x, base);
+        if (c->type != T_TUNNEL) sh_mirror(sh_pic(c->type), x, base);
     }
     for (i = 0; i < (int)nsig; i++) {
         int f = playing ? phase256 : 0, v = sig[i].y * 256 + ((sig[i].h == S_) - (sig[i].h == N_)) * f;

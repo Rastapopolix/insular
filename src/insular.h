@@ -12,7 +12,7 @@
 #define NNOTE 8
 #define SCR 240
 enum { N_ = 1, E_ = 2, S_ = 4, W_ = 8 };                       /* ports */
-enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_COUNT };
+enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE */
 enum { W_FWD, W_BACK, W_PEND, W_RAND, W_COUNT };
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };

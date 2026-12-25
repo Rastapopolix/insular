@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The FM-1's panel and its 240 x 240 screen: SELECT and ALGORITHM move the cursor
- * across and down; 16 white keys jump to a column, the first 8 black keys to a row. */
+ * The FM-1's panel and its 240 x 240 screen: PRESETS and ALGORITHM, side by
+ * side on the panel, move the cursor across and down; SELECT picks from the foot, the kinds of cell or the maps; 16 white keys jump to a column, the first 8 black keys to a row. */
 #include "out.h"
 #include "mo_font.h"
 #ifndef INS_POOL
@@ -43,7 +43,8 @@ static void do_undo(void)
 
 /* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
 typedef struct { uint8_t x, y, type, ports, a, b, c, d; } seed_t;
-/* FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
+/* (the names in the code are the first ones: on the screen T_FOUNT is FOUNTAIN, T_BELL LANTERN, T_TUNNEL BRIDGE)
+ * FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
 static const seed_t MAP1[] = {                                 /* STREET: one signal, distance is the rhythm */
     {0, 2, T_FOUNT, E_, 16, 0}, {3, 2, T_BELL, W_ | E_, 10, 95}, {6, 2, T_COURT, W_ | E_ | S_, 14, 4, W_FWD, 85},
     {11, 2, T_BELL, W_ | E_, 17, 70}, {13, 2, T_BELL, W_, 20, 60}, {6, 5, T_BELL, N_ | E_, 5, 100},
@@ -52,13 +53,13 @@ static const seed_t MAP2[] = {                                 /* CROSSING: two 
     {0, 3, T_FOUNT, E_, 12, 0}, {7, 0, T_FOUNT, S_, 16, 4}, {7, 3, T_GATE, W_ | E_, 0, 0},
     {3, 3, T_BELL, W_ | E_, 10, 90}, {10, 3, T_COURT, W_ | E_, 15, 4, W_FWD, 80}, {14, 3, T_BELL, W_, 22, 60},
     {7, 6, T_COURT, N_ | E_ | W_, 5, 3, W_FWD, 100}, {12, 6, T_BELL, W_, 19, 65}, {2, 6, T_BELL, E_, 12, 75}};
-static const seed_t MAP3[] = {                                 /* UNDER: tunnels carry one street to two others */
+static const seed_t MAP3[] = {                                 /* OVER: bridges carry one street to two others */
     {1, 1, T_FOUNT, E_, 16, 0}, {4, 1, T_COURT, W_ | E_, 15, 5, W_PEND, 85}, {9, 1, T_TUNNEL, W_, 1},
     {13, 3, T_TUNNEL, W_, 1}, {10, 3, T_BELL, E_ | W_, 20, 60}, {5, 3, T_BELL, E_ | S_, 17, 75}, {5, 6, T_BELL, N_ | W_, 10, 90},
     {1, 6, T_TUNNEL, E_, 2}, {8, 5, T_TUNNEL, E_, 1}, {11, 5, T_COURT, W_, 5, 3, W_FWD, 100},
     {15, 7, T_TUNNEL, N_, 2}, {15, 5, T_BELL, S_, 22, 50}};
 #define NMAP 4
-static const char *const MAPNAME[NMAP] = {"STREET", "CROSSING", "UNDER", "EMPTY"};
+static const char *const MAPNAME[NMAP] = {"STREET", "CROSSING", "OVER", "EMPTY"};
 void ui_map(int n)
 {
     static const struct { const seed_t *s; uint32_t n; uint8_t bpm, root, scale; } T[NMAP] = {
@@ -118,7 +119,7 @@ static void place(void)
     cstep = 0; hear(cur);
 }
 void ui_goto(int i) { if (i >= 0 && i < NCELL) { cur = i; cstep = 0; } }
-void ui_place(int i, int type)                                 /* the web editor's: as PRESETS and REC would */
+void ui_place(int i, int type)                                 /* the web editor's: as SELECT and REC would */
 {
     if (type < 1 || type >= T_COUNT) return;
     ui_goto(i); brush = type;
@@ -207,14 +208,14 @@ void ui_enc(int e, int d)
     if (!d) return;
     boot_n = 0;
     ui_hot(e);
-    if (e == K_SELECT || (e == K_ALGO && page != P_CITY)) {         /* the cursor: SELECT across, ALGORITHM down; they stop at the edges */
-        if (e == K_SELECT) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
+    if (e == K_ALGO || (e == K_PRESETS && page != P_CITY)) {        /* the cursor: PRESETS across, ALGORITHM down; they stop at the edges */
+        if (e == K_PRESETS) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
         else cur = lim(cur / GW + d, 0, GH - 1) * GW + cur % GW;
         cstep = 0; if (page > P_OUT) page = P_CELL; return;
     }
-    if (e == K_ALGO) { change(0x9000u); ui_map(((map_no % NMAP + d) % NMAP + NMAP) % NMAP); return; }
-    if (e == K_PRESETS && page == P_CITY) { static const char *const IN[NINK] = {"ORANGE", "WHITE", "GREEN", "BLUE", "LILAC", "PINK", "SEPIA", "BLACK", "FOREST", "NAVY", "PLUM", "CRIMSON"}; M.ink = (uint8_t)((M.ink % NINK + d % NINK + NINK) % NINK); say(IN[M.ink]); return; }
-    if (e == K_PRESETS) {
+    if (e == K_SELECT && page == P_CITY) { change(0x9000u); ui_map(((map_no % NMAP + d) % NMAP + NMAP) % NMAP); return; }
+    if (e == K_PRESETS) { static const char *const IN[NINK] = {"ORANGE", "WHITE", "GREEN", "BLUE", "LILAC", "PINK", "SEPIA", "BLACK", "FOREST", "NAVY", "PLUM", "CRIMSON"}; M.ink = (uint8_t)((M.ink % NINK + d % NINK + NINK) % NINK); say(IN[M.ink]); return; }
+    if (e == K_SELECT) {                                       /* the kind of cell */
         page = P_CELL;
         if (carry >= 0) return;
         int t = c->type ? c->type : brush;
@@ -393,7 +394,7 @@ static void list(int i, const char *l, const char *v)          /* a choice, not 
     label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
     text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
-static const uint8_t GLYPH[T_COUNT][5] = {{0}, {21, 14, 27, 14, 21}, {31, 21, 31, 21, 21}, {4, 14, 14, 31, 4}, {31, 17, 21, 17, 31}, {14, 27, 17, 17, 17}};
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
 static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
 {
@@ -414,11 +415,11 @@ void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
 void ui_draw(void)
 {
     int phase256 = run_phase();
-    static const char *const NAME[T_COUNT] = {"", "FOUNT", "GATE", "BELL", "COURT", "TUNNEL"};
+    static const char *const NAME[T_COUNT] = {"", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE"};
     static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND"};
     static const char *const SCN[8] = {"MAJ", "MIN", "DOR", "LYD", "PENT", "MPNT", "HIRA", "WHOL"};
     static const char *const RT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    static const char *const TAB[NMAP] = {"STRT", "CRSS", "UNDR", "EMPT"};
+    static const char *const TAB[NMAP] = {"STRT", "CRSS", "OVER", "EMPT"};
     const cell_t *c = carry >= 0 ? &carried : &M.c[cur];
     const char *t;
     uint32_t i;
@@ -429,7 +430,7 @@ void ui_draw(void)
     sh_step();
     if (page == P_SHORE) { shore(phase256); goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
-    t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "BELL OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
+    t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
     else {
         text(t, 1, 1, INK);
@@ -447,7 +448,7 @@ void ui_draw(void)
     } else if (page == P_OUT && carry < 0 && c->type) {
         static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
         static const char *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
-        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("BELL AND COURT DO", 9, 32, DIM); }
+        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
         else {
             list(0, "OUT", ON[c->out % O_COUNT]);
             if (c->out == O_CROW) list(1, "OUTS", CR[c->och % CR_COUNT]);
@@ -461,7 +462,7 @@ void ui_draw(void)
     } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK, 0); }
     else if (!c->type) {
         cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
-        text("REC PLACES", 3, 16, INK); text("PRESETS", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM, 0);
+        text("REC PLACES", 3, 16, INK); text("SELECT", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM, 0);
     } else if (c->type == T_GATE) {
         static const char *const NE[4] = {"N", "E", "S", "W"};
         for (k = 0; k < 4; k++) list(k, NE[k], c->ports >> k & 1 ? "OPEN" : "SHUT");
@@ -522,10 +523,10 @@ void ui_draw(void)
     } else if (page == P_CITY) for (k = 0; k < NMAP; k++) { if (k == map_no % NMAP) inv(TAB[k], 4 + k * 30, 112); else text(TAB[k], 4 + k * 30, 112, DIM); }
     else {
         int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2;
-        x = (120 - w - 4 * 5 - 4 * 13) / 2;
+        x = (120 - w - 4 * 5 - 4 * 12) / 2;
         for (k = 1; k < T_COUNT; k++) {
-            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 13; }
-            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 18; }
+            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 12; }
+            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 17; }
         }
     }
 lights:

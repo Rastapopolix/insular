@@ -24,7 +24,7 @@ int main(void){
   map_clear();put(0,0,1,E_)->rate=99;put(4,0,1,W_)->rate=99;put(6,0,3,W_);run(9);is("head-on signals end","");
   map_clear();put(0,0,1,E_)->rate=99;put(3,0,3,N_);run(9);is("a closed port is a wall","");
   map_clear();put(0,1,1,E_)->rate=4;put(2,1,2,N_|S_);put(4,1,3,W_);put(2,3,3,N_);put(2,0,1,S_)->rate=99;run(9);is("gate: a shut side turns it","2:2,3 3:4,1 7:4,1 ");
-  map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("tunnel, same net only","3:7,5 ");
+  map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("bridge, same net only","3:7,5 ");
   syn_boot(44100,mem);run_boot(44100);out_boot();
   /* one cell, 60 BPM: a 16th = 250 ms */
 #define ONE(ty,o,k) map_clear();M.bpm=60;run_block(32);put(0,0,1,E_)->rate=99;c=put(1,0,ty,W_);c->note[0]=c->note[1]=5;c->out=o;c->och=k;c->len=2;c->vel=127
@@ -77,6 +77,14 @@ int main(void){
   {static const uint32_t T[]={0xFF9028,0xF0F0F0,0x60FF80,0x88C0FF,0xC096FF,0xFFB0D8,0x643C08,0,0x105422,0x1E328C,0x642882,0x8C102E};uint16_t ui_pal(int);int k,ok=1;uint8_t was=M.ink;  /* Tessera's inks */
    for(k=0;k<12;k++){uint32_t c=T[k];M.ink=k;ok&=ui_pal(1)==(uint16_t)((c>>19&31)<<11|(c>>10&63)<<5|(c>>3&31))&&ui_pal(0)==(k<6?0:0xEF5B);}M.ink=was;printf("%s every ink is one of Tessera's, on its black or its paper\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   fuzz=1;ui_map(0);srand(1);
+  {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
+   ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
+   cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;
+   ui_btn(B_GLO,1);ui_enc(K_PRESETS,1);ok=ok&&M.ink==1&&M.home==0;ui_enc(K_PRESETS,-1);ui_enc(K_SELECT,1);ok=ok&&M.home==1;for(k=0;k<3;k++)ui_btn(B_GLO,1);
+   printf("%s PRESETS across, ALGORITHM down, SELECT the kind of cell; on CITY SELECT the map, PRESETS the ink\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   ui_map(0);cur=2*16;for(k=0;k<60;k++)ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n0+=fb[i*120+j]==1;ev_cell[cur]=8;ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n1+=fb[i*120+j]==1;
+   ok=!n0&&n1>20;for(k=0;k<40;k++)ui_draw();for(n1=0,i=15;i<23;i++)for(j=80;j<102;j++)n1+=fb[i*120+j]==1;ok=ok&&!n1;
+   printf("%s the fountain: its water leaps as a signal leaves, and drops back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
     if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
