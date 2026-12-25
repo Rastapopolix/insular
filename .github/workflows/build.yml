@@ -39,6 +39,7 @@ jobs:
           MELODEE_DUAL_CORE: '1'
         run: |
           set -o pipefail
+          printf '#define INS_BUILD "BUILD %s"\n' "$GITHUB_RUN_NUMBER" > app/build_number.h   # (as the install page names it)
           python3 tessera/tools/build.py --app . 2>&1 | tee build.log
       - uses: actions/upload-artifact@v4
         if: always()
