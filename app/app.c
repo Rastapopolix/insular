@@ -27,7 +27,7 @@
 #ifndef MELODEE_VERSION
 #define MELODEE_VERSION "v0.1-dev"
 #endif
-#define APP_USB_BCD 0x040A
+#define APP_USB_BCD 0x0701                       /* (its own: Soft Wax 0x0409, Reel 0x0501, Rinse 0x0601) */
 #define APP_USB_STR2 {26, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
 #define APP_USB_STR3 {22, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'I', 0, 'n', 0}
 #define APP_USB_STR4 {24, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'O', 0, 'u', 0, 't', 0}
