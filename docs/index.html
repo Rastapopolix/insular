@@ -12,7 +12,9 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <style>
-.hero { padding: 24px 0 56px; } .hero canvas { width: 100%; aspect-ratio: 120/64; border: 2px solid var(--ink); cursor: pointer; }
+.hero { padding: 24px 0 56px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .two canvas { width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); cursor: pointer; }
+@media (max-width: 560px) { .two { grid-template-columns: 1fr; } #map { display: none; } }   /* (a phone: SHORE; the map is under it, on the FM-1's screens) */
+.cells > div { position: relative; } .cells canvas { width: 100px; height: 64px; display: block; margin: 0 0 14px -8px; } .cells canvas + svg { position: absolute; left: 108px; top: 36px; width: 28px; height: 28px; margin: 0; }
 .hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; }
 .by { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; } .by img { width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); } .by > div { flex: 1 1 320px; } .by .px { display: block; font-size: 16px; line-height: 1; margin-bottom: 8px; } .by p { margin: 0; max-width: none; } .by p + p { margin-top: 16px; max-width: 48ch; }   /* (the picture as tall as its words: tessera-notes makers-mark.md) */
 </style>
@@ -21,14 +23,14 @@
 <div class="wrap">
 <header class="top"><a class="brand" href="./"><svg class="mk" viewBox="2 2 28 28" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h10v10H2zM2 16h10v14H2zM16 20h14v10H16zM16 2h14v14H16zM18.8 4.8v8.4h8.4V4.8zM21.5 7.5h3v3h-3z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="install/">INSTALL</a><a href="editor/">EDITOR</a><a href="sim/">TRY</a><a href="manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="theme">DAY</button><button type="button" id="ink">INK</button></nav></header>
 <div class="hero">
-  <canvas id="map" class="pix" width="120" height="64" role="img" aria-label="A city playing: signals leave a fount and ring the bells and courts along its streets"></canvas>
+  <div class="two"><canvas id="map" class="pix" width="120" height="120" role="img" aria-label="The FM-1's map: signals leave a fount and ring the bells and courts along its streets; the cell just reached is shown large"></canvas><canvas id="shore" class="pix" width="120" height="120" role="img" aria-label="The same city from the water, on SHORE: each bell a stone lantern that lights as a signal passes, each court nine tiles, the moon or the sun above"></canvas></div>
   <div class="row"><div><h1>Insular</h1><p>A map sequencer for the M-VAVE FM-1. You build a small city, and signals walk its streets. Distance is the rhythm.</p></div>
   <div class="btns"><button class="btn solid" id="play" type="button">PLAY THIS CITY</button><a class="btn" href="editor/">MAKE ONE</a><a class="btn" href="install/">INSTALL</a></div></div>
 </div>
 <section><h2>How it plays</h2>
 <p>The map is 16 squares by 8. A <b>fount</b> lets go of signals, and each signal moves one square every 16th note. Put a bell four squares away and it rings four steps later. Put another three squares on, and you have a rhythm you can see.</p>
 <p>Streets can split, meet and turn. Two signals that meet on open ground end each other, so two founts at different rates make patterns that take a long time to repeat.</p></section>
-<section><h2>Five kinds of cell</h2><div class="cells"><div data-cell="1" data-ports="2"><h3>FOUNT</h3><p>Sends a signal from each open port, every RATE steps.</p></div><div data-cell="2" data-ports="10"><h3>GATE</h3><p>Passes signals to its other open ports. Hit on a shut side, every port swaps.</p></div><div data-cell="3" data-ports="10"><h3>BELL</h3><p>Plays one note and passes the signal on.</p></div><div data-cell="4" data-ports="10"><h3>COURT</h3><p>Holds up to eight notes and plays the next one each visit.</p></div><div data-cell="5" data-ports="8"><h3>TUNNEL</h3><p>What goes in comes out of every other tunnel on its NET.</p></div></div></section>
+<section><h2>Five kinds of cell</h2><p>Large, as each stands on the shore; beside it, its mark on the map.</p><div class="cells"><div data-cell="1" data-ports="2"><h3>FOUNT</h3><p>Sends a signal from each open port, every RATE steps.</p></div><div data-cell="2" data-ports="10"><h3>GATE</h3><p>Passes signals to its other open ports. Hit on a shut side, every port swaps.</p></div><div data-cell="3" data-ports="10"><h3>BELL</h3><p>Plays one note and passes the signal on.</p></div><div data-cell="4" data-ports="10"><h3>COURT</h3><p>Holds up to eight notes and plays the next one each visit.</p></div><div data-cell="5" data-ports="8"><h3>TUNNEL</h3><p>What goes in comes out of every other tunnel on its NET.</p></div></div></section>
 <section><h2>On the FM-1</h2>
 <p>These are the firmware's own screens. SELECT and ALGORITHM move across and down the map while the four knobs change the cell you are on.</p>
 <div class="screens"><figure><img class="pix" src="img/screen-court.png" alt="A court: Four notes, and which one is next." width="240" height="240" loading="lazy"><figcaption><b>A court</b>Four notes, and which one is next.</figcaption></figure><figure><img class="pix" src="img/screen-gate.png" alt="A gate: Four ports, open or shut, one to a knob." width="240" height="240" loading="lazy"><figcaption><b>A gate</b>Four ports, open or shut, one to a knob.</figcaption></figure><figure><img class="pix" src="img/screen-carry.png" alt="Moving a cell: Pick it up and slide it along. The beat follows." width="240" height="240" loading="lazy"><figcaption><b>Moving a cell</b>Pick it up and slide it along. The beat follows.</figcaption></figure><figure><img class="pix" src="img/screen-jf.png" alt="Where it plays: Each bell and court has its own output." width="240" height="240" loading="lazy"><figcaption><b>Where it plays</b>Each bell and court has its own output.</figcaption></figure></div></section>
@@ -50,16 +52,28 @@
 <p>The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE. M-VAVE and FM-1 are trademarks of their respective owners.</p></div></footer>
 </div>
 <script type="module">
-import { drawMap } from "./js/site.js"; import { engine } from "./js/engine.js";
-const cv = document.getElementById("map"), c = cv.getContext("2d"), b = document.getElementById("play"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { paint } from "./js/site.js"; import { engine } from "./js/engine.js";
+/* the city on two FM-1 screens, both drawn by the firmware: a cell's page, the cursor going to the cell a signal has just
+ * reached, and SHORE */
+const map = document.getElementById("map"), shore = document.getElementById("shore"), m = map.getContext("2d"), s = shore.getContext("2d"), b = document.getElementById("play"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 try {
-  const e = await engine("insular.wasm"); let sound = false;
+  const e = await engine("insular.wasm"), x = e.x; let sound = false, at = 0, due = 0;
   e.volume(0);
-  const go = () => { if (!sound) { sound = true; e.wake(); e.volume(0.8); if (!e.playing()) e.x.btn(10, 1); } else { sound = false; e.volume(0); e.x.btn(10, 1); } b.textContent = sound ? "STOP" : "PLAY THIS CITY"; };
-  b.onclick = cv.onclick = go;
-  if (!still) e.x.btn(10, 1);                      /* (it moves, silent, until pressed) */
-  const f = () => { drawMap(c, e.frame()); e.sent(); requestAnimationFrame(f); }; f();
-} catch (x) { b.textContent = "THE PLAYER DID NOT LOAD"; b.disabled = true; }
+  const go = () => { if (!sound) { sound = true; e.wake(); e.volume(0.8); if (!e.playing()) x.btn(10, 1); } else { sound = false; e.volume(0); x.btn(10, 1); } b.textContent = sound ? "STOP" : "PLAY THIS CITY"; };
+  b.onclick = map.onclick = shore.onclick = go;
+  /* the kinds of cell, as SHORE has them: each lights in turn */
+  const kinds = [...document.querySelectorAll("[data-cell]")].map((el) => { const c = document.createElement("canvas"); c.width = 25; c.height = 16; c.className = "pix"; c.setAttribute("aria-hidden", "true"); el.prepend(c); return [+el.dataset.cell, c.getContext("2d")]; });
+  if (!still) x.btn(10, 1);                          /* (it moves, silent, until pressed) */
+  x.goto_(2 * 16 + 6);
+  const f = (now) => {
+    requestAnimationFrame(f); if (now < due) return; due = Math.max(due + 1000 / 30, now - 34);   /* (30 a second, as the FM-1) */
+    e.run(); e.sent();
+    if (e.playing() && now > at) { const u = new Uint8Array(x.memory.buffer), h = x.hits(); for (let i = 0; i < 128; i++) if (u[h + i] >= 7 && e.c(i, 0) > 2) { x.goto_(i); at = now + 1500; break; } }
+    x.shot(0); paint(m, x); x.shot(1); paint(s, x);
+    kinds.forEach(([t, c], k) => { x.landmark(t, still ? 0 : 24 - ((now / 1000 * 30 + 180 - k * 30) % 180 | 0)); paint(c, x, 25, 16, true); });
+  };
+  requestAnimationFrame(f);
+} catch (err) { b.textContent = "THE PLAYER DID NOT LOAD"; b.disabled = true; }
 </script>
 </body>
 </html>

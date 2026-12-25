@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Every page's: the INK button (the FM-1's six inks, remembered; on paper by day) and the drawing of a map, as the firmware draws it. */
 export const INKS = [["ORANGE", "#ff9028", "#643c08"], ["WHITE", "#f0f0f0", "#000000"], ["GREEN", "#60ff80", "#105422"], ["BLUE", "#88c0ff", "#1e328c"], ["LILAC", "#c096ff", "#642882"], ["PINK", "#ffb0d8", "#8c102e"]];   /* each on black, and on paper (theme.js: day) */
+export const inkNo = () => ink;
 const day = () => document.documentElement.classList.contains("day");
 let ink = 0;
 try { ink = Math.max(0, INKS.findIndex((i) => i[0] === localStorage.getItem("insular-ink"))); } catch (e) {}
@@ -54,4 +55,15 @@ export function drawMap(c, st) {
   }
   if (st.ghost) { tone(0.75); cell(st.ghost.at, st.ghost.type, st.ghost.ports, false); tone(1); }
   if (st.cur >= 0) { const x = 3 + (st.cur % 16) * 7, y = 3 + (st.cur >> 4) * 7; c.fillStyle = ink; px(x, y, 9, 1); px(x, y + 8, 9, 1); px(x, y, 1, 9); px(x + 8, y, 1, 9); }
+}
+
+/* a picture the firmware has drawn (its fb, a byte a dot), w x h of it, in the page's ink */
+export function paint(c, x, w = 120, h = 120, clear = false) {
+  x.ink(day() ? 1 : 0); const u = new Uint8Array(x.memory.buffer);
+  u[x.map() + 6] = ink + (day() ? 6 : 0);
+  const pal = [...Array(8)].map((_, i) => { const v = x.pal(i); return 0xff000000 | ((v & 31) * 255 / 31 | 0) << 16 | ((v >> 5 & 63) * 255 / 63 | 0) << 8 | ((v >> 11) * 255 / 31 | 0); });
+  if (clear) pal[0] = 0;                              /* (on the page itself, not on a screen) */
+  const im = c.createImageData(w, h), d = new Uint32Array(im.data.buffer), at = x.screen();
+  for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) d[r * w + q] = pal[u[at + r * 120 + q] & 7];
+  c.putImageData(im, 0, 0);
 }
