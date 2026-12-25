@@ -19,8 +19,8 @@ int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": t
  syn_boot(44100,mem);run_boot(44100);out_boot();crow_here=1;
  ui_map(0);calm();ui_goto(2*16+6);ui_btn(B_PLAY,1);go(3300);shot("screen-court");
  ui_btn(B_PLAY,1);go(20);ui_map(1);calm();ui_goto(3*16+7);ui_btn(B_PLAY,1);go(4200);shot("screen-gate");
- ui_btn(B_PLAY,1);go(20);ui_map(2);calm();ui_goto(16+9);ui_btn(B_PLAY,1);go(5200);shot("screen-tunnel");
- ui_btn(B_PLAY,1);go(20);ui_map(0);calm();ui_goto(2*16);shot("screen-fount");ui_goto(2*16+3);shot("screen-bell");
+ ui_btn(B_PLAY,1);go(20);ui_map(2);calm();ui_goto(16+9);ui_btn(B_PLAY,1);go(5200);shot("screen-bridge");
+ ui_btn(B_PLAY,1);go(20);ui_map(0);calm();ui_goto(2*16);shot("screen-fountain");ui_goto(2*16+3);shot("screen-lantern");
  ui_goto(4*16+10);shot("screen-open");
  ui_goto(2*16+6);ui_btn(B_ENV,1);ui_enc(K_1,3);calm();shot("screen-jf");ui_enc(K_1,-1);ui_enc(K_2,2);calm();shot("screen-crow");
  ui_btn(B_ENV,1);ui_goto(2*16+11);ui_btn(B_EDIT,1);ui_enc(K_ALGO,2);calm();shot("screen-carry");ui_btn(B_EDIT,1);

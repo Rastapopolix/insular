@@ -19,7 +19,7 @@ push) and the whole firmware runs on a PC (`./test.sh`). Maps are not saved on t
 Or push it to GitHub: `.github/workflows/build.yml` builds the package and keeps it as an artifact.
 
 ## Outputs
-ENV on a BELL or COURT: where it plays.
+ENV on a LANTERN or COURT: where it plays.
 
 | OUT | second knob | sends |
 | --- | --- | --- |

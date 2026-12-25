@@ -17,8 +17,8 @@ document.getElementById("ink")?.addEventListener("click", () => {
 });
 addEventListener("themechange", wear);
 
-export const GLYPH = [[0, 0, 0, 0, 0], [21, 14, 27, 14, 21], [31, 21, 31, 21, 21], [4, 14, 14, 31, 4], [31, 17, 21, 17, 31], [14, 27, 17, 17, 17]];
-export const NAME = ["", "FOUNT", "GATE", "BELL", "COURT", "TUNNEL"];
+export const GLYPH = [[0, 0, 0, 0, 0], [10, 21, 21, 4, 31], [31, 10, 31, 10, 10], [14, 31, 10, 14, 31], [21, 0, 21, 0, 21], [0, 14, 31, 27, 17]];
+export const NAME = ["", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE"];
 export const [N, E, S, W] = [1, 2, 4, 8];
 export const glyph = (t, ports = E | W) => `<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path d="${
   [[N, "M3 0h1v1H3z"], [S, "M3 6h1v1H3z"], [W, "M0 3h1v1H0z"], [E, "M6 3h1v1H6z"]].filter(([b]) => ports & b).map((a) => a[1]).join("")}${

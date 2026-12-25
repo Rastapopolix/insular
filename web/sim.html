@@ -39,14 +39,14 @@ dl{display:grid;grid-template-columns:minmax(118px,auto) minmax(0,1fr);gap:7px 2
 .two{display:grid;grid-template-columns:1fr 1fr;gap:34px 48px}@media(max-width:820px){.two{grid-template-columns:1fr}}
 </style>
 <section class="band do"><h2>Try this first: a street from nothing</h2>
-<ol><li>Press <b>GLO</b>, turn <b>ALGORITHM</b> to EMPT (the empty map), then press <b>PLAY</b>.</li>
-<li><b>REC</b> places a FOUNT. It sends a signal to the right every 8 steps.</li>
-<li>Turn <b>SELECT</b> four clicks right, turn <b>PRESETS</b> to BELL, then <b>REC</b>. It rings, and it is already joined to the fount.</li>
-<li>Three more clicks and <b>REC</b> again, then turn <b>KNOB 1</b> to retune it. The gap between the bells is the gap you hear.</li>
-<li>Press <b>EDIT</b>, turn <b>SELECT</b>, press <b>EDIT</b>: the bell has moved and so has the beat.</li>
-<li>Press <b>SAVE</b> on a bell to open its south side, then build down from it with <b>ALGORITHM</b>.</li></ol></section>
+<ol><li>Press <b>GLO</b>, turn <b>SELECT</b> to EMPT (the empty map), then press <b>PLAY</b>.</li>
+<li><b>REC</b> places a FOUNTAIN. It sends a signal to the right every 8 steps.</li>
+<li>Turn <b>PRESETS</b> four clicks right, turn <b>SELECT</b> to LANTERN, then <b>REC</b>. It sounds, and it is already joined to the fountain.</li>
+<li>Three more clicks and <b>REC</b> again, then turn <b>KNOB 1</b> to retune it. The gap between the lanterns is the gap you hear.</li>
+<li>Press <b>EDIT</b>, turn <b>PRESETS</b>, press <b>EDIT</b>: the lantern has moved and so has the beat.</li>
+<li>Press <b>SAVE</b> on a lantern to open its south side, then build down from it with <b>ALGORITHM</b>.</li></ol></section>
 <section class="band"><h2>Send it to crow, Just Friends and W/</h2>
-<ol><li>Put the cursor on a bell or a court and press <b>ENV</b>. The dials now set where it plays.</li>
+<ol><li>Put the cursor on a lantern or a court and press <b>ENV</b>. The dials now set where it plays.</li>
 <li><b>KNOB 1</b> picks FM-1, MIDI, CROW, JF or W/. <b>KNOB 2</b> picks the channel, the outputs or the voice.</li>
 <li><b>KNOB 3</b> is how long it holds, in steps. <b>KNOB 4</b> is how loud.</li>
 <li>Press <b>PLAY</b>: the lines the FM-1 would send show here. A browser page can't reach your crow, so you hear the built-in voice.</li></ol>
@@ -63,14 +63,14 @@ dl{display:grid;grid-template-columns:minmax(118px,auto) minmax(0,1fr);gap:7px 2
 const $=i=>document.getElementById(i);
 const key={},PORT=' PORT';WHITE.forEach((k,i)=>{key[k]='COLUMN '+(i+1)});BLACK.forEach((k,i)=>{key[k]=i<8?'ROW '+(i+1):['PREVIOUS CELL','NEXT CELL','HEAR THE CELL'][i-8]});
 let x,ac,gain,vol=.8,heard=0,wake=()=>{};
-const fm=fm1($('fm'),{screen:"The FM-1's screen: the map above, the chosen cell below",hint:'Press GLO, turn ALGORITHM for another map',down:[1],
- names:{btn:['UNDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CLOCK','WEST'+PORT,'SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['ACROSS THE MAP','UP AND DOWN THE MAP','KIND OF CELL']},
+const fm=fm1($('fm'),{screen:"The FM-1's screen: the map above, the chosen cell below",hint:'Press GLO, turn SELECT for another map',down:[1],
+ names:{btn:['UNDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CLOCK','WEST'+PORT,'SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['KIND OF CELL','UP AND DOWN THE MAP','ACROSS THE MAP']},
  start:()=>wake(),button:(b,d)=>{wake();x.btn(b,d)},key:(k,d)=>{wake();x.key(k,d)},turn:(i,d)=>{wake();x.enc(i,d)},master:v=>{vol=v*v*1.5;if(gain)gain.gain.value=vol}});
-const G=[[21,14,27,14,21],[31,21,31,21,21],[4,14,14,31,4],[31,17,21,17,31],[14,27,17,17,17]];
-$('five').innerHTML=[['FOUNT','Sends a signal from every open port, each RATE steps. LATE shifts it.','HIVE'],['GATE','Splits a signal to its other open ports. Hit on a shut side, every port swaps.','GATE'],['BELL','Rings one note and passes the signal on.','SHRINE'],['COURT','Holds up to 8 notes and plays the next one on each visit.','TOPIARY'],['TUNNEL','What goes in comes out of every other tunnel on its NET.','TUNNEL']].map((f,i)=>`<div><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="M0 3h1v1H0zM6 3h1v1H6z${G[i].map((r,y)=>[0,1,2,3,4].map(x=>r&16>>x?`M${1+x} ${1+y}h1v1h-1z`:'').join('')).join('')}"/></svg><b>${f[0]}</b><p>${f[1]} In arcologies: ${f[2]}.</p></div>`).join('');
+const G=[[10,21,21,4,31],[31,10,31,10,10],[14,31,10,14,31],[21,0,21,0,21],[0,14,31,27,17]];
+$('five').innerHTML=[['FOUNTAIN','Sends a signal from every open port, each RATE steps. LATE shifts it.','HIVE'],['GATE','Splits a signal to its other open ports. Hit on a shut side, every port swaps.','GATE'],['LANTERN','Lights up, plays one note and passes the signal on.','SHRINE'],['COURT','Holds up to 8 notes and plays the next one on each visit.','TOPIARY'],['BRIDGE','What goes in comes out of every other bridge on its NET.','TUNNEL']].map((f,i)=>`<div><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="M0 3h1v1H0zM6 3h1v1H6z${G[i].map((r,y)=>[0,1,2,3,4].map(x=>r&16>>x?`M${1+x} ${1+y}h1v1h-1z`:'').join('')).join('')}"/></svg><b>${f[0]}</b><p>${f[1]} In arcologies: ${f[2]}.</p></div>`).join('');
 const dl=a=>a.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('');
-$('ctl').innerHTML=dl([['SELECT','Move across the map'],['ALGORITHM','Move down the map (clockwise) or up'],['White keys','Jump to a column, 1 to 16'],['Black keys','Jump to a row, 1 to 8. The last three: previous cell, next cell, hear it'],['REC','Place a cell, or take it away'],['SEL, HOME, SAVE, ARP','The north, west, south and east ports: they sit like arrow keys'],['Knobs 1 to 4','The chosen cell; on a gate, its four ports. After GLO: BPM, root, scale, echo'],['PRESETS','Which kind of cell. After GLO: the ink, six colours'],['GLO three times','SHORE: the city from the water'],['GLO twice','SETUP: USB host for crow, MIDI clock out, a crow clock output, and crow input 1 as the clock'],['EDIT','Pick a cell up, then put it down'],['ENV','Where a bell or court plays: FM-1, MIDI, CROW, JF, W/'],['LFO','Copy a cell; on an open square, paste it'],['OCT-, OCT+','The cell an octave down or up'],['FX','Undo, eight deep'],['SEQ','One step, while stopped'],['GLO, then ALGORITHM','The four maps. FX brings yours back']]);
-$('kb').innerHTML=dl([['A to K, Z to ,','Columns 1 to 8, 9 to 16'],['1 to 8','Rows'],['Arrow keys','Ports; with Shift, move the cursor'],['Space, Enter','PLAY, REC'],['Backspace','Undo'],['[ and ]','Previous, next cell'],['- and =','PRESETS']]);
+$('ctl').innerHTML=dl([['PRESETS','Move across the map. After GLO: the ink, six on black and six on paper'],['ALGORITHM','Move down the map (clockwise) or up'],['White keys','Jump to a column, 1 to 16'],['Black keys','Jump to a row, 1 to 8. The last three: previous cell, next cell, hear it'],['REC','Place a cell, or take it away'],['SEL, HOME, SAVE, ARP','The north, west, south and east ports: they sit like arrow keys'],['Knobs 1 to 4','The chosen cell; on a gate, its four ports. After GLO: BPM, root, scale, echo'],['SELECT','Which kind of cell. After GLO: the four maps. FX brings yours back'],['GLO three times','SHORE: the city from the water'],['GLO twice','SETUP: USB host for crow, MIDI clock out, a crow clock output, and crow input 1 as the clock'],['EDIT','Pick a cell up, then put it down'],['ENV','Where a lantern or court plays: FM-1, MIDI, CROW, JF, W/'],['LFO','Copy a cell; on an open square, paste it'],['OCT-, OCT+','The cell an octave down or up'],['FX','Undo, eight deep'],['SEQ','One step, while stopped']]);
+$('kb').innerHTML=dl([['A to K, Z to ,','Columns 1 to 8, 9 to 16'],['1 to 8','Rows'],['Arrow keys','Ports; with Shift, move the cursor'],['Space, Enter','PLAY, REC'],['Backspace','Undo'],['[ and ]','Previous, next cell'],['- and =','SELECT']]);
 
 const bin=Uint8Array.from(atob($('w').textContent),c=>c.charCodeAt(0));
 WebAssembly.instantiate(bin,{}).then(({instance})=>{x=instance.exports;
@@ -94,9 +94,9 @@ WebAssembly.instantiate(bin,{}).then(({instance})=>{x=instance.exports;
   if(ac&&ac.state!=='running')ac.resume().catch(()=>{})};
  const down={},C='asdfghjkzxcvbnm,',P={' ':10,Enter:11,Backspace:0,ArrowUp:1,ArrowLeft:6,ArrowDown:7,ArrowRight:8};
  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||!fm.isOn())return;const k=e.key.length>1?e.key:e.key.toLowerCase(),onb=e.target.closest&&e.target.closest('a,button');
-  if(onb&&(k==='Enter'||k===' '))return;let i;if(e.shiftKey&&k.startsWith('Arrow')){e.preventDefault();fm.turn(/t$/.test(k)?0:1,/Right|Down/.test(k)?1:-1);return}
+  if(onb&&(k==='Enter'||k===' '))return;let i;if(e.shiftKey&&k.startsWith('Arrow')){e.preventDefault();fm.turn(/t$/.test(k)?2:1,/Right|Down/.test(k)?1:-1);return}
   const at=(i=C.indexOf(k))>=0&&k.length===1?['key',WHITE[i]]:k>='1'&&k<='8'&&k.length===1?['key',BLACK[k-1]]:k in P?['btn',P[k]]:k==='['||k===']'?['key',k===']'?22:20]:null;
-  if(at){if(!e.repeat){down[e.code]=at;fm.press(...at,1)}}else if(k==='-'||k==='=')fm.turn(2,k==='='?1:-1);else return;
+  if(at){if(!e.repeat){down[e.code]=at;fm.press(...at,1)}}else if(k==='-'||k==='=')fm.turn(0,k==='='?1:-1);else return;
   e.preventDefault()});
  addEventListener('keyup',e=>{const at=down[e.code];if(at){delete down[e.code];fm.press(...at,0)}});
  const said=[],nm=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];let clk=0;

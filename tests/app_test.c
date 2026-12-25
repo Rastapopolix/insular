@@ -40,7 +40,7 @@ int main(void)
       }
       ok("the power-on: over by itself in 2.3 s", n > 60 && n < 73); ok("  the logo stands, in the ink and its dims", solid > 26000 && !other);
       ui_boot(); app_frame(fm1_ms += 40); btn(12); audio(1500); ok("  PLAY ends it, and plays", !ins_boot_n && playing && peak > 100); btn(12); audio(20);
-      ui_boot(); key(26); ok("  a key ends it, and jumps", !ins_boot_n && ins_cur % 16 == 15); ui_boot(); enc(0, -15); ok("  a knob ends it, and turns", !ins_boot_n && ins_cur % 16 == 0);
+      ui_boot(); key(26); ok("  a key ends it, and jumps", !ins_boot_n && ins_cur % 16 == 15); ui_boot(); enc(6, -15); ok("  a knob ends it, and turns", !ins_boot_n && ins_cur % 16 == 0);
       app_boot_state(); ins_boot_n = 0; audio(6000); peak = 0; }
     app_frame(fm1_ms += 100);
     for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == ui_pal(1)) lit++; else if (c && c != ui_pal(2) && c != ui_pal(3)) other++; }
@@ -48,16 +48,16 @@ int main(void)
     audio(300); ok("silent until PLAY", peak == 0);
     btn(12); audio(3000); ok("PLAY: the map sounds", playing && peak > 1000 && peak < 32768);
     btn(12); audio(20); ok("PLAY again: stopped", !playing);
-    enc(0, 3); enc(1, 1); ok("SELECT across, ALGORITHM down", ins_cur == 3 * 16 + 3);
+    enc(6, 3); enc(1, 1); ok("PRESETS across, ALGORITHM down", ins_cur == 3 * 16 + 3);
     key(26); key(1); ok("keys jump: column 16, row 1", ins_cur == 15);
-    /* a street of our own: GLO, ALGORITHM to EMPTY, REC, SELECT, PRESETS to BELL, REC, ENV, OUT to JF */
-    btn(7); enc(1, 3); btn(7); btn(7); btn(13); enc(0, 1); enc(6, 2); btn(13);
-    ok("a fount and a bell placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
+    /* a street of our own: GLO, SELECT to EMPTY, REC, PRESETS along, SELECT to LANTERN, REC, ENV, OUT to JF */
+    btn(7); enc(0, 3); btn(7); btn(7); btn(13); enc(6, 1); enc(0, 2); btn(13);
+    ok("a fountain and a lantern placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
-    ok("bell to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
+    ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
     btn(7); btn(7); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1);
     btn(7); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
-    ok("bell to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
+    ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", ins_edges == 1); }
     { static const uint8_t ASK[] = {0xF0, 0x7D, 'I', 'N', 1, 0xF7}; unsigned w = so_w; for (i = 0; i < 6; i++) app_sysex_byte(ASK[i]); app_service(0); ok("the web editor's question answered", so_w - w > 24); }
