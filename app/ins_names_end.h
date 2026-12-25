@@ -129,3 +129,5 @@
 #undef NUSE
 #undef from_
 #undef un_from
+#undef words_
+#undef about

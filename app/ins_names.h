@@ -123,3 +123,5 @@
 #define NUSE ins_NUSE
 #define from_ ins_from_
 #define un_from ins_un_from
+#define words_ ins_words_
+#define about ins_about

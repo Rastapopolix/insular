@@ -18,7 +18,7 @@ static void is(const char*n,const char*w){int ok=!strcmp(log_,w);printf("%s %s\n
 static void run(int n){eng_rewind();log_[0]=0;for(t=0;t<n;t++)eng_step(out);}
 static void ms(int n){for(n=n*441/320;n>0;n--)run_block(32);}
 static void crow(void){uint8_t b[65];uint32_t n;log_[0]=0;while((n=crow_take_(b,64))){b[n]=0;strcat(log_,(char*)b);}}
-static uint8_t chip_[SV_LEN];static int wr;                     /* the sector */
+const char ui_build[]="TEST";static uint8_t chip_[SV_LEN];static int wr;                     /* the sector */
 int sv_host_read(uint8_t*b){memcpy(b,chip_,SV_LEN);return 1;}int sv_host_write(const uint8_t*b){memcpy(chip_,b,SV_LEN);wr++;return 1;}
 static void yes(const char*n,int ok){printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok)bad=1;}
 static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rate=1+rand()%64;c->late=rand()%c->rate;for(k=0;k<8;k++)c->note[k]=rand()%36;c->vel=1+rand()%127;c->size=1+rand()%8;c->walk=rand()%4;c->net=1+rand()%8;c->out=O_MIDI;c->och=1+rand()%16;c->len=1+rand()%64;}

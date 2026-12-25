@@ -4,6 +4,7 @@
 #include "out.h"
 #include "save.h"
 #include "mo_font.h"
+#include "mark.h"
 #ifndef INS_POOL
 #define INS_POOL
 #endif
@@ -18,7 +19,9 @@ int cur = 0;
 #define map_no M.home
 static int brush = T_FOUNT, cstep, page, carry = -1, clip_ok;
 static cell_t clip_, carried;
-enum { P_CELL, P_OUT, P_CITY, P_SETUP };                      /* the cell; where it plays (ENV); the map's; the connections (GLO) */
+enum { P_CELL, P_OUT, P_CITY, P_SETUP, P_ABOUT };             /* the cell; where it plays (ENV); the map's; the connections; the mark (GLO) */
+extern const char ui_build[];                                  /* the host's: BUILD 12 */
+static uint8_t words_;                                         /* ABOUT, KNOB 1 right: who made it */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
 static int slot_;                                              /* the place the map is in, 1 .. SV_N; 0: a starter map */
@@ -242,7 +245,7 @@ void ui_btn(int b, int down)
         else if (clip_ok) { change(0); *c = clip_; c->at = 0; hear(cur); }
         else say("COPY FIRST");
         break;
-    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_CELL : P_CITY; break;
+    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_ABOUT : page == P_ABOUT ? P_CELL : P_CITY; break;
     case B_SEQ: run_cmd(C_STEP); break;
     case B_OCTD: case B_OCTU:
         if (c->type == T_BELL || c->type == T_COURT) {
@@ -285,6 +288,7 @@ void ui_enc(int e, int d)
         if (c->type) { change(key); c->type = (uint8_t)t; cstep = 0; }
         return;
     }
+    if (page == P_ABOUT) { if (e == K_1) words_ = d > 0; return; }
     if (page == P_SETUP) {
         if (e == K_1) { host_wants = d > 0; return; }
         change(0xA000u + (uint32_t)e);
@@ -477,6 +481,27 @@ static void large(const cell_t *c, int ink)
     if (p & W_) fill(x, y + 11, 4, 7, ink);
     if (p & E_) fill(x + 25, y + 11, 4, 7, ink);
 }
+static void dash(int y);
+/* ABOUT: the maker's mark (mark.h) under the name and the build; KNOB 1: who made it */
+static void about(void)
+{
+    static const char *const BY[] = {"BY THEO DAINIS", "AFTER ARCOLOGIES", "BY TYLER ETTERS", "ON TESSERA'S", "PLATFORM, FROM", "MELODEE, FELUCCA"};
+    int i, x;
+    if (words_) {
+        text("INSULAR", 60 - tw("INSULAR") / 2, 4, INK); text(ui_build, 60 - tw(ui_build) / 2, 15, DIM);
+        nb[0] = 0;
+        if (host_cpu) { const char *n = num(host_cpu); x = 60 - (tw(n) + 36) / 2; text("LOAD", x, 25, DIM); text(n, x + 30, 25, DIM); text("%", x + 31 + tw(n), 25, DIM); }
+        dash(36);
+        for (i = 0; i < 6; i++) text(BY[i], 60 - tw(BY[i]) / 2, 41 + 10 * i, i < 3 ? INK : DIM);
+        text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 101, DIM); text("KNOB 1: BACK", 60 - tw("KNOB 1: BACK") / 2, 112, DIM);
+        return;
+    }
+    for (i = 0; i < 120 * 120; i++) fb[i] = MARK[i >> 2] >> 2 * (i & 3) & 3;
+    x = 119 - tw(ui_build);
+    fill(0, 0, 43, 9, BG); text("INSULAR", 1, 1, INK);
+    fill(x - 1, 0, 121 - x, 9, BG); text(ui_build, x, 1, DIM);
+    fill(71, 10, 49, 9, BG); text("KNOB 1 >", 72, 11, DIM);
+}
 static void dash(int y) { int i; for (i = 0; i < 120; i += 2) px(i, y, DIM); }
 void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
 void ui_draw(void)
@@ -495,6 +520,7 @@ void ui_draw(void)
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    if (page == P_ABOUT) { about(); for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
     t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "BELL OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
@@ -598,6 +624,7 @@ void ui_draw(void)
             else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 18; }
         }
     }
+lights:
     /* the lights: where the cursor is; dim, the columns and rows that hold cells */
     {
         static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};

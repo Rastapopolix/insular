@@ -17,6 +17,7 @@ X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, m
 static uint8_t sector[SV_LEN]; static uint32_t saves;
 int sv_host_read(uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) b[i] = sector[i]; return 1; }
 int sv_host_write(const uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) sector[i] = b[i]; saves++; return 1; }
+const char ui_build[] = "BROWSER";
 X(store) uint8_t *store(void) { return sector; }
 X(store_len) uint32_t store_len(void) { return SV_LEN; }
 X(saved) uint32_t saved(void) { return saves; }
