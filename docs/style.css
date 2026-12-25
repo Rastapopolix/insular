@@ -1,7 +1,9 @@
-/* Insular's pages, after Soft Wax's: Tessera's face, one ink on black, dotted rules. --ink is the FM-1's ink (site.js) */
+/* Insular's pages, after Soft Wax's: Tessera's face, one ink, dotted rules. --ink is the FM-1's ink (site.js).
+ * Night is Tessera's page grey, the FM-1's screens black on it; day (theme.js) is paper, and the ink's light version */
 @font-face { font-family: "Tessera Mono"; font-display: block; src: url("tessera-mono.woff") format("woff"); }
-:root { --bg: #000; --ink: #ff9028; --dim: color-mix(in srgb, var(--ink) 72%, #000); --lo: color-mix(in srgb, var(--ink) 30%, #000); --text: #f0f0f0;
+:root { --bg: #111; --screen: #000; --ink: #ff9028; --dim: color-mix(in srgb, var(--ink) 72%, var(--bg)); --lo: color-mix(in srgb, var(--ink) 30%, var(--bg)); --text: #f0f0f0;
   --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: dark; }
+:root.day { --bg: #ece4d0; --screen: #ece8dc; --ink: #643c08; --text: #1c1a14; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--bg); scroll-padding-top: 16px; }
 body { margin: 0; color: var(--text); font: 15px/1.7 var(--body); }
@@ -45,6 +47,20 @@ footer { border-top: 2px dotted var(--dim); padding: 32px 0 64px; font-size: 13p
 .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 32px 28px; margin: 0 0 24px; }
 .screens figure { margin: 0; max-width: 252px; } .screens img { width: 100%; height: auto; border: 2px solid var(--lo); padding: 4px; }
 .screens figcaption { font-size: 13px; margin-top: 10px; } .screens b { display: block; font: 16px/1.4 var(--px); }
+/* by day the firmware's own light screens (tools/screens.py); data-own: a picture of one look stays */
+:root.day img[src$="/screen-court.png"]:not([data-own]) { content: url("img/screen-court-day.png"); }
+:root.day img[src$="/screen-gate.png"]:not([data-own]) { content: url("img/screen-gate-day.png"); }
+:root.day img[src$="/screen-carry.png"]:not([data-own]) { content: url("img/screen-carry-day.png"); }
+:root.day img[src$="/screen-tunnel.png"]:not([data-own]) { content: url("img/screen-tunnel-day.png"); }
+:root.day img[src$="/screen-fount.png"]:not([data-own]) { content: url("img/screen-fount-day.png"); }
+:root.day img[src$="/screen-bell.png"]:not([data-own]) { content: url("img/screen-bell-day.png"); }
+:root.day img[src$="/screen-open.png"]:not([data-own]) { content: url("img/screen-open-day.png"); }
+:root.day img[src$="/screen-jf.png"]:not([data-own]) { content: url("img/screen-jf-day.png"); }
+:root.day img[src$="/screen-crow.png"]:not([data-own]) { content: url("img/screen-crow-day.png"); }
+:root.day img[src$="/screen-city.png"]:not([data-own]) { content: url("img/screen-city-day.png"); }
+:root.day img[src$="/screen-setup.png"]:not([data-own]) { content: url("img/screen-setup-day.png"); }
+:root.day img[src$="/screen-shore.png"]:not([data-own]) { content: url("img/screen-shore-day.png"); }
+:root.day img[src$="/mark.png"] { content: url("img/mark-day.png"); }
 @media (max-width: 600px) { .wrap { padding: 0 16px; } h1 { font-size: 40px; } section { padding: 40px 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print { :root { --bg: #fff; --ink: #000; --text: #000; --dim: #444; --lo: #888; color-scheme: light; } header.top nav, .toc, .btns { display: none; } section { break-inside: avoid; padding: 16px 0; } body { font-size: 10.5pt; } }
