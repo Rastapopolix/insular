@@ -25,6 +25,7 @@ int main(void){
  ui_btn(B_ENV,1);ui_goto(2*16+11);ui_btn(B_EDIT,1);ui_enc(K_ALGO,2);calm();shot("screen-carry");ui_btn(B_EDIT,1);
  ui_btn(B_GLO,1);calm();shot("screen-city");ui_btn(B_GLO,1);host_on=1;calm();shot("screen-setup");
  host_on=0;ui_btn(B_GLO,1);ui_map(0);ui_btn(B_PLAY,1);go(30200);shot("screen-shore");
+ for(int k=0;k<2;k++)ui_btn(B_GLO,1);ui_enc(K_PRESETS,6);calm();for(int k=0;k<2;k++)ui_btn(B_GLO,1);shot("screen-shore-day");
  return 0;}
 '''
 (B / "screens.c").write_text(C)
