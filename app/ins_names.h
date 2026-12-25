@@ -94,3 +94,6 @@
 #define host_sysex ins_host_sysex
 #define host_sysex_room ins_host_sysex_room
 #define ui_take ins_ui_take
+#define boot_n ins_boot_n
+#define boot_f ins_boot_f
+#define boot_view ins_boot_view

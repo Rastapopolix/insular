@@ -78,6 +78,12 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
 #define INS_POOL __attribute__((section(".pool")))
 #define INS_HOT __attribute__((noinline, section(".audio_text"), aligned(16)))
 #define INS_PUBLISH() RING_PUBLISH()
+#if defined(__has_include) && __has_include("build_number.h")
+#include "build_number.h"                               /* the workflow's: #define INS_BUILD "BUILD 12", as the install page names it */
+#endif
+#ifndef INS_BUILD
+#define INS_BUILD "DEV BUILD"
+#endif
 #include "ins_names.h"                                  /* its short names, apart from the platform's */
 #include "../src/engine.c"
 #include "../src/synth.c"
@@ -100,7 +106,7 @@ static uint32_t ins_master = 1024u;
 static void app_boot_settings(void) { ux.bg = 0; ux.theme = ux.text = ux.ink = ui_pal(1); }
 static void app_boot_clock(uint32_t mhz) { (void)mhz; }
 static void app_boot_splash(void) { lcd_fill(0, 0, 240, 240, 0); }
-static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_map(0); }
+static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_map(0); ui_boot(); }
 static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}

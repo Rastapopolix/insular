@@ -21,6 +21,7 @@ static cell_t clip_, carried;
 enum { P_CELL, P_OUT, P_CITY, P_SETUP, P_SHORE };             /* the cell; where it plays (ENV); the map's; the connections (GLO) */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
+static uint8_t boot_n;                                         /* the power-on (boot.c): its frame + 1; 0: over */
 
 /* ---- undo: whole maps, the last eight changes; one knob's turn counts once ---- */
 #define NUNDO 8
@@ -140,6 +141,7 @@ static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 void ui_key(int k, int down)
 {
+    boot_n = 0;                                                /* (any touch ends the power-on, and does what it does) */
     static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
     static const int8_t BL[27] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
     if (k < 0 || k > 26 || !down) return;
@@ -152,6 +154,7 @@ void ui_key(int k, int down)
 }
 void ui_btn(int b, int down)
 {
+    boot_n = 0;
     static const uint8_t PORT[B_COUNT] = {[B_SEL] = N_, [B_HOME] = W_, [B_SAVE] = S_, [B_ARP] = E_};
     cell_t *c = &M.c[cur];
     int i;
@@ -202,6 +205,7 @@ void ui_enc(int e, int d)
     cell_t *c = &M.c[cur];
     uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
     if (!d) return;
+    boot_n = 0;
     ui_hot(e);
     if (e == K_SELECT || (e == K_ALGO && page != P_CITY)) {         /* the cursor: SELECT across, ALGORITHM down; they stop at the edges */
         if (e == K_SELECT) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
@@ -283,6 +287,7 @@ int ui_take(const map_t *in)
     static const uint8_t HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
     int i, k;
     if (in->ver != 2) return 0;
+    boot_n = 0;
     t = *in;
     t.bpm = (uint8_t)lim(t.bpm, 40, 220); t.root %= 12; t.scale &= 7; t.echo = (uint8_t)lim(t.echo, 0, 90);
     t.home %= NMAP; t.ink %= NINK; t.mclk = !!t.mclk; t.cclk = (uint8_t)lim(t.cclk, 0, 4); t.cin = !!t.cin;
@@ -401,6 +406,8 @@ static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
     if (p & W_) fill(x, y + 3 * k, k, k, ink);
     if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
 }
+#include "boot.c"                                             /* the power-on */
+void ui_boot(void) { boot_n = 1; }
 #include "shore.c"                                            /* the cells as Tessera's landmarks; the SHORE page */
 static void dash(int y) { int i; for (i = 0; i < 120; i += 2) px(i, y, DIM); }
 void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
@@ -522,6 +529,7 @@ void ui_draw(void)
         }
     }
 lights:
+    if (boot_n) boot_view();
     /* the lights: where the cursor is; dim, the columns and rows that hold cells */
     {
         static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};

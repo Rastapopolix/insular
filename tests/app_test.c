@@ -31,7 +31,18 @@ int main(void)
     if (mmap((void *)0x10000, 0x200000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) { puts("no low memory"); return 1; }
     memset((void *)0x10000, 0xFF, 0x200000);
     app_boot_settings(); app_boot_state();
-    app_frame(fm1_ms = 100);
+    /* the power-on: the logo, in the ink and its dims; it ends by itself, and at any touch; nothing waits for it */
+    { unsigned n = 0, solid = 0; char p[40];
+      for (fm1_ms = 100; ins_boot_n && n < 200; n++) {
+          app_frame(fm1_ms += 33);
+          if (n == 12 || n == 30 || n == 41 || n == 55 || n == 64) { FILE *f; sprintf(p, "build/boot-%u.ppm", n); f = fopen(p, "wb"); fprintf(f, "P6 240 240 255\n"); for (i = 0; i < 57600; i++) { unsigned c = swap16(scr[i]); fputc((c >> 11) * 255 / 31, f); fputc((c >> 5 & 63) * 255 / 63, f); fputc((c & 31) * 255 / 31, f); } fclose(f); }
+          for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (n == 55 && c == ui_pal(1)) solid++; if (c && c != ui_pal(1) && c != ui_pal(2) && c != ui_pal(3)) other++; }
+      }
+      ok("the power-on: over by itself in 2.3 s", n > 60 && n < 73); ok("  the logo stands, in the ink and its dims", solid > 26000 && !other);
+      ui_boot(); app_frame(fm1_ms += 40); btn(12); audio(1500); ok("  PLAY ends it, and plays", !ins_boot_n && playing && peak > 100); btn(12); audio(20);
+      ui_boot(); key(26); ok("  a key ends it, and jumps", !ins_boot_n && ins_cur % 16 == 15); ui_boot(); enc(0, -15); ok("  a knob ends it, and turns", !ins_boot_n && ins_cur % 16 == 0);
+      app_boot_state(); ins_boot_n = 0; audio(6000); peak = 0; }
+    app_frame(fm1_ms += 100);
     for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == ui_pal(1)) lit++; else if (c && c != ui_pal(2) && c != ui_pal(3)) other++; }
     ok("the screen is drawn, in the ink and its dims only", blits >= 2 && lit > 1500 && !other);
     audio(300); ok("silent until PLAY", peak == 0);

@@ -4,7 +4,7 @@
 #include "out.h"
 #define X(n) __attribute__((export_name(#n), used))
 void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
-void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int);
+void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int); void ui_boot(void);
 extern uint8_t fb[], led_key[], led_btn[], host_on, host_wants;
 static float L[4096], R[4096], SR_ = 44100.f;
 static uint32_t mq[64], mw; static uint8_t cb[256];
@@ -12,7 +12,7 @@ void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
 X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, mem); } run_boot(r); }
-X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_map(0); }
+X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_map(0); ui_boot(); }
 X(render) void render(uint32_t n)
 {
     uint32_t at;
