@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The map: cells, signals, one step at a time. Integers only. After arcologies' keeper.lua and counters.lua. */
+#include "insula.h"
+map_t M;
+sig_t sig[NSIG];
+uint32_t nsig, gen;
+static sig_t next_[NSIG];
+static uint32_t nnext;
+static uint32_t rng = 0x1D5A11u;
+uint8_t ev_cell[NCELL], ev_die[NCELL];                         /* the screen's: hit now / a signal died here (frames left) */
+
+static uint32_t rnd(uint32_t n) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) % n; }
+
+const uint8_t SCALE[8][8] = {                                  /* [0] = how many notes */
+    {7, 0, 2, 4, 5, 7, 9, 11}, {7, 0, 2, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 10}, {7, 0, 2, 4, 6, 7, 9, 11},
+    {5, 0, 2, 4, 7, 9},        {5, 0, 3, 5, 7, 10},       {5, 0, 2, 3, 7, 8},        {6, 0, 2, 4, 6, 8, 10}};
+
+int note_midi(int d)
+{
+    const uint8_t *s = SCALE[M.scale & 7];
+    int m = 36 + M.root + 12 * (d / s[0]) + s[1 + d % s[0]];
+    return m > 108 ? 108 : m;
+}
+void cell_init(cell_t *c, int type)
+{
+    static const uint8_t n0[NNOTE] = {14, 16, 18, 21, 18, 16, 19, 23};
+    int i;
+    for (i = 0; i < NNOTE; i++) c->note[i] = n0[i];
+    c->type = (uint8_t)type; c->ports = 0;
+    c->rate = 8; c->late = 0; c->vel = 90; c->size = 4; c->walk = W_FWD; c->at = 0; c->dir = 0; c->net = 1;
+    c->out = 0; c->och = 0; c->len = 2;
+}
+void map_clear(void)
+{
+    int i;
+    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40;
+    for (i = 0; i < NCELL; i++) { cell_init(&M.c[i], T_NONE); ev_cell[i] = ev_die[i] = 0; }
+}
+void eng_rewind(void)
+{
+    int i;
+    nsig = nnext = gen = 0;
+    for (i = 0; i < NCELL; i++) M.c[i].at = M.c[i].dir = 0;
+}
+static int step_xy(int *x, int *y, int h)
+{
+    *x += (h == E_) - (h == W_); *y += (h == S_) - (h == N_);
+    return *x >= 0 && *x < GW && *y >= 0 && *y < GH;
+}
+static void emit(int x, int y, int h, int now)                 /* out of the port h of (x, y): the square beside it */
+{
+    sig_t s;
+    if (!step_xy(&x, &y, h)) return;
+    s.x = (uint8_t)x; s.y = (uint8_t)y; s.h = (uint8_t)h; s.fresh = 1;
+    if (now) { if (nsig < NSIG) sig[nsig++] = s; }
+    else if (nnext < NSIG) next_[nnext++] = s;
+}
+static void emit_open(int i, int except)
+{
+    int h;
+    for (h = 1; h < 16; h <<= 1)
+        if ((M.c[i].ports & h) && h != except) emit(i % GW, i / GW, h, 0);
+}
+static void court_next(cell_t *c)
+{
+    int n = c->size < 1 ? 1 : c->size;
+    switch (c->walk) {
+    case W_BACK: c->at = (uint8_t)((c->at + n - 1) % n); break;
+    case W_PEND:
+        if (n < 2) { c->at = 0; break; }
+        if (c->at + 1 >= n) c->dir = 1;
+        if (c->at == 0) c->dir = 0;
+        c->at = (uint8_t)(c->at + (c->dir ? -1 : 1)); break;
+    case W_RAND: c->at = (uint8_t)rnd((uint32_t)n); break;
+    default: c->at = (uint8_t)((c->at + 1) % n);
+    }
+    if (c->at >= n) c->at = 0;
+}
+static void hit(int i, const sig_t *s, note_fn out)
+{
+    cell_t *c = &M.c[i];
+    int from = back(s->h), k;
+    if (!(c->ports & from)) {                                  /* a closed port: a wall, but it turns a gate over */
+        if (c->type != T_GATE) return;
+        c->ports ^= 15;
+        ev_cell[i] = 8;
+        emit_open(i, from);
+        return;
+    }
+    if (c->type == T_FOUNT) return;                            /* nothing goes into a fount */
+    ev_cell[i] = 8;
+    if (c->type == T_BELL) out(i, T_BELL, note_midi(c->note[0]), c->vel);
+    if (c->type == T_COURT) {
+        if (c->at >= c->size) c->at = 0;
+        out(i, T_COURT, note_midi(c->note[c->at]), c->vel);
+        court_next(c);
+    }
+    if (c->type == T_TUNNEL) {                                 /* out of every other tunnel on the same net */
+        for (k = 0; k < NCELL; k++)
+            if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net) { ev_cell[k] = 8; emit_open(k, 0); }
+        return;
+    }
+    emit_open(i, from);
+}
+void eng_step(note_fn out)
+{
+    static uint8_t count[NCELL];
+    uint32_t i, k = 0;
+    int h;
+    /* yesterday's cells let go of their signals; the founts run */
+    for (i = 0; i < NCELL; i++) count[i] = 0;
+    for (i = 0; i < nsig; i++) sig[i].fresh = 0;
+    for (i = 0; i < nnext && nsig < NSIG; i++) sig[nsig++] = next_[i];
+    nnext = 0;
+    for (i = 0; i < NCELL; i++) {
+        cell_t *c = &M.c[i];
+        uint32_t r = c->rate ? c->rate : 1u;
+        if (c->type == T_FOUNT && c->ports && (gen + r - c->late % r) % r == 0) {
+            ev_cell[i] = 8;
+            for (h = 1; h < 16; h <<= 1) if (c->ports & h) emit((int)(i % GW), (int)(i / GW), h, 1);
+        }
+    }
+    gen++;
+    /* everything else moves one square; off the map is gone */
+    for (i = 0; i < nsig; i++) {
+        int x = sig[i].x, y = sig[i].y;
+        if (!sig[i].fresh && !step_xy(&x, &y, sig[i].h)) continue;
+        sig[k] = sig[i]; sig[k].x = (uint8_t)x; sig[k].y = (uint8_t)y;
+        if (count[y * GW + x] < 255) count[y * GW + x]++;
+        k++;
+    }
+    nsig = k;
+    /* cells take what lands on them (two at once both count); two on open ground end each other */
+    for (i = k = 0; i < nsig; i++) {
+        int at = sig[i].y * GW + sig[i].x;
+        if (M.c[at].type) hit(at, &sig[i], out);
+        else if (count[at] > 1) ev_die[at] = 8;
+        else sig[k++] = sig[i];
+    }
+    nsig = k;
+}

@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The browser's host. The output layer runs as on the FM-1 (a crow always "connected"), so the page can show the lines
+ * and MIDI it would send; every note is heard on the FM-1's voice too (INS_MONITOR). */
+#include "out.h"
+#define X(n) __attribute__((export_name(#n), used))
+void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
+void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int);
+extern uint8_t fb[], led_key[], led_btn[], host_on, host_wants;
+static float L[4096], R[4096], SR_ = 44100.f;
+static uint32_t mq[64], mw; static uint8_t cb[256];
+void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++ = (uint8_t)c; return d; }
+void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
+void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
+X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, mem); } run_boot(r); }
+X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_map(0); }
+X(render) void render(uint32_t n)
+{
+    uint32_t at;
+    if (n > 4096) n = 4096;
+    for (at = 0; at < n; at += 32) {
+        uint32_t per = (uint32_t)run_step_frames, k = 3;
+        run_block(32);
+        while (k > 1 && per * k >= 32768u) k--;
+        syn_run(L + at, R + at, 32, per * k, (float)M.echo / 100.f);
+    }
+}
+X(key) void key(int k, int d) { ui_key(k, d); }
+X(btn) void btn(int b, int d) { ui_btn(b, d); }
+X(enc) void enc(int e, int d) { ui_enc(e, d); host_on = host_wants; }
+X(draw) void draw(void) { ui_draw(); }
+X(pal) uint32_t pal(int i) { return ui_pal(i); }
+X(left) float *left(void) { return L; }
+X(right) float *right(void) { return R; }
+X(screen) uint8_t *screen(void) { return fb; }
+X(keys) uint8_t *keys(void) { return led_key; }
+X(btns) uint8_t *btns(void) { return led_btn; }
+X(map) map_t *map(void) { return &M; }
+X(mapsize) uint32_t mapsize(void) { return sizeof(map_t); }
+X(carrying) int carrying(void) { return ui_carrying(); }
+X(crow_text) uint32_t crow_text(void) { return crow_take_(cb, 256); }
+X(crow_buf) uint8_t *crow_buf(void) { return cb; }
+X(midi_n) uint32_t midi_n(void) { uint32_t n = mw; mw = 0; return n; }
+X(midi_buf) uint32_t *midi_buf(void) { return mq; }

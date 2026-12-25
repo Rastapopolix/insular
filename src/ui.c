@@ -1,0 +1,501 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The FM-1's panel and its 240 x 240 screen: SELECT and ALGORITHM move the cursor
+ * across and down; 16 white keys jump to a column, the first 8 black keys to a row. */
+#include "out.h"
+#include "mo_font.h"
+#ifndef INS_POOL
+#define INS_POOL
+#endif
+void ui_hot(int e);
+extern uint8_t ev_cell[NCELL], ev_die[NCELL];
+extern const uint8_t SCALE[8][8];
+
+uint8_t fb[120 * 120] INS_POOL;                                /* the screen, a dot a byte: ui_pal */
+uint8_t led_key[27], led_btn[B_COUNT];                         /* 0 off, 1 dim, 2 lit */
+uint8_t host_on, host_wants, host_cpu;                         /* the host's: USB HOST running, asked for; the audio's load, % */
+int cur = 0;
+#define map_no M.home
+static int brush = T_FOUNT, cstep, page, carry = -1, clip_ok;
+static cell_t clip_, carried;
+enum { P_CELL, P_OUT, P_CITY, P_SETUP };                      /* the cell; where it plays (ENV); the map's; the connections (GLO) */
+static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
+static const char *msg; static uint32_t msg_t, ticks;
+
+/* ---- undo: whole maps, the last eight changes; one knob's turn counts once ---- */
+#define NUNDO 8
+static map_t undo[NUNDO] INS_POOL;
+static uint32_t un_n, un_at, un_key, un_t;
+static void say(const char *s) { msg = s; msg_t = 45; }
+static void change(uint32_t key)                               /* call before a change; key 0 never joins the last one */
+{
+    if (key && key == un_key && ticks - un_t < 45u) { un_t = ticks; return; }
+    undo[un_at] = M; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    un_key = key; un_t = ticks;
+}
+static void do_undo(void)
+{
+    if (!un_n) { say("NO UNDO LEFT"); return; }
+    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; un_key = 0;
+    M = undo[un_at]; carry = -1; say("UNDONE");
+}
+
+/* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
+typedef struct { uint8_t x, y, type, ports, a, b, c, d; } seed_t;
+/* FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
+static const seed_t MAP1[] = {                                 /* STREET: one signal, distance is the rhythm */
+    {0, 2, T_FOUNT, E_, 16, 0}, {3, 2, T_BELL, W_ | E_, 10, 95}, {6, 2, T_COURT, W_ | E_ | S_, 14, 4, W_FWD, 85},
+    {11, 2, T_BELL, W_ | E_, 17, 70}, {13, 2, T_BELL, W_, 20, 60}, {6, 5, T_BELL, N_ | E_, 5, 100},
+    {12, 5, T_COURT, W_, 20, 3, W_PEND, 60}};
+static const seed_t MAP2[] = {                                 /* CROSSING: two founts over one gate that turns */
+    {0, 3, T_FOUNT, E_, 12, 0}, {7, 0, T_FOUNT, S_, 16, 4}, {7, 3, T_GATE, W_ | E_, 0, 0},
+    {3, 3, T_BELL, W_ | E_, 10, 90}, {10, 3, T_COURT, W_ | E_, 15, 4, W_FWD, 80}, {14, 3, T_BELL, W_, 22, 60},
+    {7, 6, T_COURT, N_ | E_ | W_, 5, 3, W_FWD, 100}, {12, 6, T_BELL, W_, 19, 65}, {2, 6, T_BELL, E_, 12, 75}};
+static const seed_t MAP3[] = {                                 /* UNDER: tunnels carry one street to two others */
+    {1, 1, T_FOUNT, E_, 16, 0}, {4, 1, T_COURT, W_ | E_, 15, 5, W_PEND, 85}, {9, 1, T_TUNNEL, W_, 1},
+    {13, 3, T_TUNNEL, W_, 1}, {10, 3, T_BELL, E_ | W_, 20, 60}, {5, 3, T_BELL, E_ | S_, 17, 75}, {5, 6, T_BELL, N_ | W_, 10, 90},
+    {1, 6, T_TUNNEL, E_, 2}, {8, 5, T_TUNNEL, E_, 1}, {11, 5, T_COURT, W_, 5, 3, W_FWD, 100},
+    {15, 7, T_TUNNEL, N_, 2}, {15, 5, T_BELL, S_, 22, 50}};
+#define NMAP 4
+static const char *const MAPNAME[NMAP] = {"STREET", "CROSSING", "UNDER", "EMPTY"};
+void ui_map(int n)
+{
+    static const struct { const seed_t *s; uint32_t n; uint8_t bpm, root, scale; } T[NMAP] = {
+        {MAP1, sizeof MAP1 / sizeof *MAP1, 92, 2, 5}, {MAP2, sizeof MAP2 / sizeof *MAP2, 104, 9, 5},
+        {MAP3, sizeof MAP3 / sizeof *MAP3, 84, 4, 6}, {0, 0, 96, 0, 5}};
+    uint32_t i, k;
+
+    map_clear(); map_no = (uint8_t)n;
+    M.bpm = T[n].bpm; M.root = T[n].root; M.scale = T[n].scale;
+    for (i = 0; i < T[n].n; i++) {
+        const seed_t *s = &T[n].s[i];
+        cell_t *c = &M.c[s->y * GW + s->x];
+        cell_init(c, s->type); c->ports = s->ports;
+        if (s->type == T_FOUNT) { c->rate = s->a; c->late = s->b; }
+        if (s->type == T_BELL) { c->note[0] = s->a; c->vel = s->b; }
+        if (s->type == T_TUNNEL) c->net = s->a;
+        if (s->type == T_COURT) {
+            for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)(c->note[k] - 14 + s->a);
+            c->size = s->b; c->walk = s->c; c->vel = s->d;
+        }
+    }
+    carry = -1; cstep = 0;
+    run_cmd(C_REWIND);
+    cur = T[n].n ? T[n].s[0].y * GW + T[n].s[0].x : 3 * GW + 1;
+    say(MAPNAME[n]);
+}
+
+/* ---- actions ---- */
+/* the first cell a signal leaving (i) by h would meet; -1 none */
+static int sees(int i, int h)
+{
+    int x = i % GW, y = i / GW;
+    for (;;) {
+        x += (h == E_) - (h == W_); y += (h == S_) - (h == N_);
+        if (x < 0 || y < 0 || x >= GW || y >= GH) return -1;
+        if (M.c[y * GW + x].type) return y * GW + x;
+    }
+}
+static int notes(int i) { return M.c[i].type == T_BELL || M.c[i].type == T_COURT; }
+static void hear(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 0) << 8); }
+/* a new cell opens towards whatever already points at it, and lets the signal on to the right (or down) */
+static void place(void)
+{
+    cell_t *c = &M.c[cur];
+    int h, in = 0;
+    change(0);
+    cell_init(c, brush);
+    c->out = last_out; c->och = last_och; c->len = last_len;
+    for (h = 1; h < 16; h <<= 1) {
+        int o = sees(cur, h);
+        if (o >= 0 && (M.c[o].ports & back(h))) in |= h;
+    }
+    if (brush == T_FOUNT) c->ports = (uint8_t)(in ? in : E_);
+    else if (!in) c->ports = W_ | E_;
+    else if (in & (in - 1)) c->ports = (uint8_t)in;            /* two streets already meet here */
+    else c->ports = (uint8_t)(in | (brush == T_TUNNEL ? 0 : back(in)));
+    cstep = 0; hear(cur);
+}
+static void drop(void)
+{
+    if (M.c[cur].type) { say("TAKEN"); return; }
+    M.c[cur] = carried; carry = -1;
+}
+static void next_cell(int d)
+{
+    int i, k = cur;
+    for (i = 0; i < NCELL; i++) {
+        k = (k + d + NCELL) % NCELL;
+        if (M.c[k].type) { cur = k; cstep = 0; return; }
+    }
+}
+static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+void ui_key(int k, int down)
+{
+    static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
+    static const int8_t BL[27] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
+    if (k < 0 || k > 26 || !down) return;
+    if (WH[k] >= 0) cur = cur / GW * GW + WH[k];
+    else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
+    else if (BL[k] == 8) { next_cell(-1); return; }
+    else if (BL[k] == 9) { next_cell(1); return; }
+    else { hear(cur); return; }
+    cstep = 0; if (page > P_OUT) page = P_CELL;
+}
+void ui_btn(int b, int down)
+{
+    static const uint8_t PORT[B_COUNT] = {[B_SEL] = N_, [B_HOME] = W_, [B_SAVE] = S_, [B_ARP] = E_};
+    cell_t *c = &M.c[cur];
+    int i;
+    if (b < 0 || b >= B_COUNT || !down) return;
+    if (PORT[b]) {
+        page = P_CELL;
+        if (carry >= 0) return;
+        if (!c->type) { say("REC PLACES"); return; }
+        change(0); c->ports ^= PORT[b]; return;
+    }
+    switch (b) {
+    case B_PLAY: run_cmd(C_PLAY); break;
+    case B_REC:
+        page = P_CELL;
+        if (carry >= 0) { drop(); break; }
+        if (c->type) { change(0); brush = c->type; cell_init(c, T_NONE); say("REMOVED"); }
+        else place();
+        break;
+    case B_EDIT:
+        page = P_CELL;
+        if (carry >= 0) drop();
+        else if (c->type) { change(0); carried = *c; carry = cur; cell_init(c, T_NONE); }
+        else say("NO CELL HERE");
+        break;
+    case B_FX: do_undo(); break;
+    case B_ENV: page = page == P_OUT ? P_CELL : P_OUT; break;
+    case B_LFO:                                                /* on a cell: copy it; on open ground: paste */
+        if (carry >= 0) break;
+        if (c->type) { clip_ = *c; clip_ok = 1; say("COPIED"); }
+        else if (clip_ok) { change(0); *c = clip_; c->at = 0; hear(cur); }
+        else say("COPY FIRST");
+        break;
+    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_CELL : P_CITY; break;
+    case B_SEQ: run_cmd(C_STEP); break;
+    case B_OCTD: case B_OCTU:
+        if (c->type == T_BELL || c->type == T_COURT) {
+            int len = SCALE[M.scale & 7][0] * (b == B_OCTU ? 1 : -1);
+            change(0);
+            for (i = 0; i < NNOTE; i++) c->note[i] = (uint8_t)lim(c->note[i] + len, 0, 35);
+            hear(cur);
+        }
+        break;
+    default: break;
+    }
+}
+void ui_enc(int e, int d)
+{
+    cell_t *c = &M.c[cur];
+    uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
+    if (!d) return;
+    ui_hot(e);
+    if (e == K_SELECT || (e == K_ALGO && page != P_CITY)) {         /* the cursor: SELECT across, ALGORITHM down; they stop at the edges */
+        if (e == K_SELECT) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
+        else cur = lim(cur / GW + d, 0, GH - 1) * GW + cur % GW;
+        cstep = 0; if (page > P_OUT) page = P_CELL; return;
+    }
+    if (e == K_ALGO) { change(0x9000u); ui_map(((map_no % NMAP + d) % NMAP + NMAP) % NMAP); return; }
+    if (e == K_PRESETS && page == P_CITY) { static const char *const IN[6] = {"YELLOW", "WHITE", "GREEN", "BLUE", "LILAC", "PINK"}; M.ink = (uint8_t)((M.ink % 6 + d % 6 + 6) % 6); say(IN[M.ink]); return; }
+    if (e == K_PRESETS) {
+        page = P_CELL;
+        if (carry >= 0) return;
+        int t = c->type ? c->type : brush;
+        t = 1 + ((t - 1 + d) % (T_COUNT - 1) + (T_COUNT - 1)) % (T_COUNT - 1);
+        brush = t;
+        if (c->type) { change(key); c->type = (uint8_t)t; cstep = 0; }
+        return;
+    }
+    if (page == P_SETUP) {
+        if (e == K_1) { host_wants = d > 0; return; }
+        change(0xA000u + (uint32_t)e);
+        if (e == K_2) M.mclk = d > 0;
+        if (e == K_3) M.cclk = (uint8_t)lim(M.cclk + d, 0, 4);
+        if (e == K_4) M.cin = d > 0;
+        return;
+    }
+    if (page == P_CITY) {
+        change(0x8000u + (uint32_t)e);
+        if (e == K_1) M.bpm = (uint8_t)lim(M.bpm + d, 40, 220);
+        if (e == K_2) M.root = (uint8_t)lim(M.root + d, 0, 11);
+        if (e == K_3) M.scale = (uint8_t)lim(M.scale + d, 0, 7);
+        if (e == K_4) M.echo = (uint8_t)lim(M.echo + 5 * d, 0, 90);
+        return;
+    }
+    if (carry >= 0) return;
+    if (page == P_OUT) {
+        static const uint8_t LO[O_COUNT] = {0, 1, 0, 0, 0}, HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
+        if (!notes(cur)) return;
+        change(key + 0x1000u);
+        if (e == K_1) { int o = lim(c->out + d, 0, O_COUNT - 1); if (o != c->out) { c->out = (uint8_t)o; c->och = LO[o]; } }
+        if (e == K_2) c->och = (uint8_t)lim(c->och + d, LO[c->out % O_COUNT], HI[c->out % O_COUNT]);
+        if (e == K_3) c->len = (uint8_t)lim(c->len + d, 1, 64);
+        if (e == K_4) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
+        last_out = c->out; last_och = c->och; last_len = c->len;
+        if (!playing) hear(cur);
+        return;
+    }
+    if (c->type == T_GATE) {                                   /* N E S W: right opens, left shuts */
+        int p = d > 0 ? c->ports | 1 << (e - K_1) : c->ports & ~(1 << (e - K_1));
+        if (p != c->ports) { change(0); c->ports = (uint8_t)p; }
+        return;
+    }
+    if (!c->type) return;
+    if (c->type == T_COURT && e == K_2) { cstep = lim(cstep + d, 0, c->size - 1); hear(cur); return; }
+    if (e == K_3 && c->type != T_COURT) return;
+    if (e == K_4 && c->type != T_COURT) return;
+    if (e == K_2 && c->type == T_TUNNEL) return;
+    change(key);
+    if (c->type == T_FOUNT) {
+        if (e == K_1) c->rate = (uint8_t)lim(c->rate + d, 1, 64);
+        if (e == K_2) c->late = (uint8_t)lim(c->late + d, 0, 63);
+        if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1);
+    } else if (c->type == T_TUNNEL) c->net = (uint8_t)lim(c->net + d, 1, 8);
+    else if (c->type == T_BELL) {
+        if (e == K_1) c->note[0] = (uint8_t)lim(c->note[0] + d, 0, 35);
+        if (e == K_2) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
+        hear(cur);
+    } else {
+        if (e == K_1) { c->size = (uint8_t)lim(c->size + d, 1, NNOTE); if (cstep >= c->size) cstep = c->size - 1; }
+        if (e == K_3) { c->note[cstep] = (uint8_t)lim(c->note[cstep] + d, 0, 35); hear(cur); }
+        if (e == K_4) c->walk = (uint8_t)lim(c->walk + d, 0, W_COUNT - 1);
+    }
+}
+
+/* ---- the screen: Tessera's Mono look. 120 x 120 cells of 2 x 2 pixels, one ink on black and its dim, the 5 x 7
+ * face; header 0..9, dials 11..46, the picture (the map, 16 x 8 squares of 7) 52..107, tabs 111..119 ---- */
+#define RGB(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
+#define NINK 6
+static const uint16_t INKS[NINK][2] = {{RGB(255, 210, 32), RGB(213, 178, 24)}, {RGB(240, 236, 224), RGB(176, 172, 164)},
+    {RGB(98, 255, 131), RGB(82, 214, 106)}, {RGB(139, 194, 255), RGB(115, 161, 213)}, {RGB(197, 149, 255), RGB(164, 125, 213)}, {RGB(255, 128, 176), RGB(210, 106, 146)}};
+enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
+#define MX 4
+#define MY 52
+uint16_t ui_pal(int i)                                         /* RGB565 */
+{
+    uint16_t d = INKS[M.ink % NINK][1];
+    return i == INK ? INKS[M.ink % NINK][0] : i == DIM ? d : i == FAINT ? (uint16_t)((d >> 1) & 0x7BEFu) : 0;
+}
+static void px(int x, int y, int c) { if ((unsigned)x < 120u && (unsigned)y < 120u) fb[y * 120 + x] = (uint8_t)c; }
+static void fill(int x, int y, int w, int h, int c) { int i, j; for (j = 0; j < h; j++) for (i = 0; i < w; i++) px(x + i, y + j, c); }
+static void frame(int x, int y, int w, int h, int c) { fill(x, y, w, 1, c); fill(x, y + h - 1, w, 1, c); fill(x, y, 1, h, c); fill(x + w - 1, y, 1, h, c); }
+static int tw(const char *s) { int n = 0; while (s[n]) n++; return n ? n * 6 - 1 : 0; }
+static void text(const char *s, int x, int y, int c)
+{
+    int r, b;
+    for (; *s; s++, x += 6) {
+        uint32_t ch = (uint8_t)*s;
+        if (ch < 32 || ch > 122) continue;
+        for (r = 0; r < 7; r++) for (b = 0; b < 5; b++) if (MO_FONT[ch - 32u][r] & (16u >> b)) px(x + b, y + r, c);
+    }
+}
+static void inv(const char *s, int x, int y) { fill(x - 1, y - 1, tw(s) + 2, 9, INK); text(s, x, y, BG); }
+static char nb[8];
+static const char *num(int v)
+{
+    int i = 7; nb[7] = 0;
+    do { nb[--i] = (char)('0' + v % 10); v /= 10; } while (v);
+    return nb + i;
+}
+static const char *notename(int m)
+{
+    static const char NN[] = "C C#D D#E F F#G G#A A#B ";
+    char *p = nb; int o = m / 12 - 1;
+    *p++ = NN[m % 12 * 2]; if (NN[m % 12 * 2 + 1] != ' ') *p++ = NN[m % 12 * 2 + 1];
+    *p++ = (char)('0' + o); *p = 0;
+    return nb;
+}
+static const char *pair(int a, char sep, int b)
+{
+    char *p = nb;
+    if (a > 9) *p++ = (char)('0' + a / 10);
+    *p++ = (char)('0' + a % 10); *p++ = sep; *p++ = (char)('0' + b); *p = 0;
+    return nb;
+}
+/* a dial: the ring, r = 7, and its pointer, v 0..1000 over 270 degrees from the lower left */
+static void dial(int cx, int v, int c)
+{
+    static const int8_t RING[8][2] = {{0, 7}, {1, 7}, {2, 7}, {3, 6}, {4, 6}, {5, 5}, {6, 4}, {6, 3}};
+    static const int8_t PT[17][2] = {{-5, 5}, {-6, 4}, {-6, 2}, {-6, 1}, {-6, 0}, {-6, -2}, {-5, -4}, {-4, -5}, {0, -6},   /* (steps of 16.9 degrees) */
+        {4, -5}, {5, -4}, {6, -2}, {6, 0}, {6, 1}, {6, 2}, {6, 4}, {5, 5}};
+    int i, k, x, y, n;
+    for (i = 0; i < 8; i++) for (k = 0; k < 8; k++) {
+        x = k & 4 ? RING[i][1] : RING[i][0]; y = k & 4 ? RING[i][0] : RING[i][1];
+        px(cx + (k & 1 ? -x : x), 28 + (k & 2 ? -y : y), c);
+    }
+    i = (v * 16 + 500) / 1000; i = lim(i, 0, 16); x = PT[i][0]; y = PT[i][1];
+    n = x * x > y * y ? (x < 0 ? -x : x) : (y < 0 ? -y : y);
+    for (k = 1; k <= n; k++) px(cx + (x * k * 2 + (x < 0 ? -n : n)) / (2 * n), 28 + (y * k * 2 + (y < 0 ? -n : n)) / (2 * n), c);
+}
+static uint32_t hot_t[4];                                      /* a knob just turned: its value inverted, as in Tessera */
+static void val(int i, const char *v, int y)
+{
+    int x = 15 + i * 30 - tw(v) / 2;
+    if (hot_t[i]) inv(v, x, y); else text(v, x, y, INK);
+}
+static void label(int i, const char *l) { text(l, 15 + i * 30 - tw(l) / 2, 12, hot_t[i] ? INK : DIM); }
+static void knob(int i, const char *l, const char *v, int at) { val(i, v, 39); label(i, l); dial(15 + i * 30, at, INK); }
+static void list(int i, const char *l, const char *v)          /* a choice, not an amount: boxed, no dial */
+{
+    int x = 15 + i * 30 - tw(v) / 2;
+    label(i, l); if (hot_t[i]) fill(x - 3, 21, tw(v) + 6, 15, INK); else frame(x - 3, 21, tw(v) + 6, 15, INK);
+    text(v, x, 25, hot_t[i] ? BG : INK);
+}
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {21, 14, 27, 14, 21}, {31, 21, 31, 21, 21}, {4, 14, 14, 31, 4}, {31, 17, 21, 17, 31}, {14, 27, 17, 17, 17}};
+/* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
+static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
+{
+    int r, b, p = c->ports;
+    fill(x, y, 7 * k, 7 * k, on ? ink : BG);
+    for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[c->type][r] & (16 >> b)) fill(x + (1 + b) * k, y + (1 + r) * k, k, k, on ? BG : ink);
+    if (on) return;
+    if (p & N_) fill(x + 3 * k, y, k, k, ink);
+    if (p & S_) fill(x + 3 * k, y + 6 * k, k, k, ink);
+    if (p & W_) fill(x, y + 3 * k, k, k, ink);
+    if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
+}
+/* the chosen cell large, in the place of knobs 3 and 4: an open port a filled block, a shut one a line */
+static void large(const cell_t *c, int ink)
+{
+    int r, b, x = 76, y = 15, p = c->ports;
+    frame(x + 4, y + 4, 21, 21, ink);
+    for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[c->type][r] & (16 >> b)) fill(x + 7 + b * 3, y + 7 + r * 3, 3, 3, ink);
+    if (p & N_) fill(x + 11, y, 7, 4, ink);
+    if (p & S_) fill(x + 11, y + 25, 7, 4, ink);
+    if (p & W_) fill(x, y + 11, 4, 7, ink);
+    if (p & E_) fill(x + 25, y + 11, 4, 7, ink);
+}
+static void dash(int y) { int i; for (i = 0; i < 120; i += 2) px(i, y, DIM); }
+void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
+void ui_draw(void)
+{
+    int phase256 = run_phase();
+    static const char *const NAME[T_COUNT] = {"", "FOUNT", "GATE", "BELL", "COURT", "TUNNEL"};
+    static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND"};
+    static const char *const SCN[8] = {"MAJ", "MIN", "DOR", "LYD", "PENT", "MPNT", "HIRA", "WHOL"};
+    static const char *const RT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    static const char *const TAB[NMAP] = {"STRT", "CRSS", "UNDR", "EMPT"};
+    const cell_t *c = carry >= 0 ? &carried : &M.c[cur];
+    const char *t;
+    uint32_t i;
+    int h, k, x, y, cx = cur % GW, cy = cur / GW;
+    ticks++; if (msg_t) msg_t--;
+    for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
+    for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    /* header: what is under the cursor, where it is, the tempo */
+    t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "BELL OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
+    if (msg_t) inv(msg, 1, 1);
+    else {
+        text(t, 1, 1, INK);
+        if (page < P_CITY) { pair(cx + 1, ':', cy + 1); text(nb, 92 - tw(nb), 1, DIM); }
+        else if (page == P_SETUP && host_cpu) { t = num(host_cpu); text(t, 50, 1, DIM); text("%", 51 + tw(t), 1, DIM); }
+    }
+    t = num(M.bpm); text(t, 120 - tw(t), 1, DIM);
+    if (playing) { for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); } else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
+    fill(0, 9, 120, 1, INK);
+    /* the dials */
+    if (page == P_SETUP) {
+        static const char *const CK[5] = {"OFF", "OUT1", "OUT2", "OUT3", "OUT4"};
+        list(0, "HOST", host_on ? "ON" : host_wants ? "..." : "OFF"); list(1, "MCLK", M.mclk ? "ON" : "OFF");
+        list(2, "CCLK", CK[M.cclk % 5]); list(3, "IN 1", M.cin ? "CLK" : "OFF");
+    } else if (page == P_OUT && carry < 0 && c->type) {
+        static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
+        static const char *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
+        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("BELL AND COURT DO", 9, 32, DIM); }
+        else {
+            list(0, "OUT", ON[c->out % O_COUNT]);
+            if (c->out == O_CROW) list(1, "OUTS", CR[c->och % CR_COUNT]);
+            else if (c->out != O_FM1) list(1, c->out == O_MIDI ? "CH" : "VOIC", c->och ? num(c->och) : "ANY");
+            if (c->out == O_MIDI || c->out == O_JF || (c->out == O_CROW && (c->och == CR_12E || c->och == CR_34E))) knob(2, "LEN", num(c->len), (c->len - 1) * 1000 / 63);
+            knob(3, "VEL", num(c->vel), c->vel * 8);
+        }
+    } else if (page == P_CITY) {
+        knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
+        list(2, "SCL", SCN[M.scale & 7]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
+    } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK); }
+    else if (!c->type) {
+        cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
+        text("REC PLACES", 3, 16, INK); text("PRESETS", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM);
+    } else if (c->type == T_GATE) {
+        static const char *const NE[4] = {"N", "E", "S", "W"};
+        for (k = 0; k < 4; k++) list(k, NE[k], c->ports >> k & 1 ? "OPEN" : "SHUT");
+    } else if (c->type == T_COURT) {
+        knob(0, "SIZE", num(c->size), (c->size - 1) * 1000 / 7);
+        label(1, "STEP"); val(1, pair(cstep + 1, '/', c->size), 39);
+        for (k = 0; k < NNOTE; k++) {                          /* its notes as bars: the one the knobs hold solid, the next one ticked */
+            h = 2 + c->note[k] * 12 / 35; x = 34 + k * 3;
+            if (k < c->size) { fill(x, 35 - h, 2, h, k == cstep ? INK : DIM); if (playing && k == c->at) fill(x, 36, 2, 1, INK); }
+            else px(x, 34, DIM);
+        }
+        knob(2, "NOTE", notename(note_midi(c->note[cstep])), c->note[cstep] * 1000 / 35); list(3, "WALK", WALK[c->walk & 3]);
+    } else {
+        if (c->type == T_FOUNT) { knob(0, "RATE", num(c->rate), (c->rate - 1) * 1000 / 63); knob(1, "LATE", num(c->late), c->rate > 1 ? c->late * 1000 / (c->rate - 1) : 0); }
+        if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); }
+        if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
+        large(c, INK);
+    }
+    dash(49);
+    /* the map: a dot a square, in ink along the cursor's row and column */
+    for (i = 0; i < NCELL; i++) {
+        x = (int)(i % GW); y = (int)(i / GW);
+        px(MX + x * 7 + 3, MY + y * 7 + 3, x == cx || y == cy ? INK : FAINT);
+    }
+    for (i = 0; i < NCELL; i++)                                /* streets: solid where they arrive at an open port, else dotted */
+        for (h = 1; h < 16; h <<= 1)
+            if (M.c[i].type && (M.c[i].ports & h)) {
+                int o = sees((int)i, h), ok = o >= 0 && M.c[o].type != T_FOUNT && (M.c[o].ports & back(h));
+                x = (int)(i % GW); y = (int)(i / GW);
+                for (;;) {
+                    x += (h == E_) - (h == W_); y += (h == S_) - (h == N_);
+                    if (x < 0 || y < 0 || x >= GW || y >= GH || y * GW + x == o) break;
+                    for (k = 0; k < 7; k += ok ? 1 : 2)
+                        if (h & (E_ | W_)) px(MX + x * 7 + k, MY + y * 7 + 3, DIM); else px(MX + x * 7 + 3, MY + y * 7 + k, DIM);
+                }
+            }
+    if (playing || nsig) for (i = 0; i < nsig; i++) {          /* signals: 3 x 3, a clear cell round them */
+        int f = phase256 * 7 / 256;
+        x = MX + sig[i].x * 7 + 2 + ((sig[i].h == E_) - (sig[i].h == W_)) * f; y = MY + sig[i].y * 7 + 2 + ((sig[i].h == S_) - (sig[i].h == N_)) * f;
+        if (y < MY - 1 || y > MY + 55) continue;
+        fill(x - 1, y - 1, 5, 5, BG); fill(x, y, 3, 3, INK);
+    }
+    for (i = 0; i < NCELL; i++) {
+        x = MX + (int)(i % GW) * 7; y = MY + (int)(i / GW) * 7;
+        if (M.c[i].type) tile(x, y, &M.c[i], 1, INK, ev_cell[i] > 0);
+        if (ev_die[i]) { k = 1 + (8 - ev_die[i]) / 3; px(x + 3 - k, y + 3 - k, INK); px(x + 3 + k, y + 3 - k, INK); px(x + 3 - k, y + 3 + k, INK); px(x + 3 + k, y + 3 + k, INK); }
+        if (ev_cell[i]) ev_cell[i]--;
+        if (ev_die[i]) ev_die[i]--;
+    }
+    x = MX + cx * 7; y = MY + cy * 7;
+    if (carry >= 0) tile(x, y, &carried, 1, INK, (ticks >> 3) & 1);
+    frame(x - 2, y - 2, 11, 11, BG); frame(x - 1, y - 1, 9, 9, INK);
+    /* the foot: the kinds of cell, the one in hand by name; on CITY the maps */
+    fill(0, 109, 120, 1, INK);
+    if (page == P_SETUP) {                                     /* what is there: inverted */
+        if (crow_here) inv("CROW", 4, 112); else text("CROW", 4, 112, DIM);
+        text(crow_here ? "CONNECTED" : host_on ? "NOT FOUND" : "HOST IS OFF", 34, 112, DIM);
+    } else if (page == P_CITY) for (k = 0; k < NMAP; k++) { if (k == map_no % NMAP) inv(TAB[k], 4 + k * 30, 112); else text(TAB[k], 4 + k * 30, 112, DIM); }
+    else {
+        int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2;
+        x = (120 - w - 4 * 5 - 4 * 13) / 2;
+        for (k = 1; k < T_COUNT; k++) {
+            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 13; }
+            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 18; }
+        }
+    }
+    /* the lights: where the cursor is; dim, the columns and rows that hold cells */
+    {
+        static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};
+        for (i = 0; i < 27; i++) led_key[i] = 0;
+        for (i = 0; i < NCELL; i++) if (M.c[i].type) { led_key[WK[i % GW]] = 1; led_key[BK[i / GW]] = 1; }
+        led_key[WK[cx]] = led_key[BK[cy]] = 2;
+        for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
+        led_btn[B_PLAY] = playing ? 2 : 1; led_btn[B_REC] = c->type ? 2 : 1; led_btn[B_GLO] = page >= P_CITY ? 2 : 1; led_btn[B_ENV] = page == P_OUT ? 2 : 1; led_btn[B_EDIT] = carry >= 0 ? 2 : 1;
+        led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ ? 2 : 1; led_btn[B_SAVE] = c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;
+    }
+}
+int ui_carrying(void) { return carry >= 0; }

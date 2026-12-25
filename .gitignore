@@ -1,0 +1,5 @@
+build/
+tessera/
+__pycache__/
+web/insula.html
+tessera

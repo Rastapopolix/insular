@@ -1,0 +1,225 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Insula: the FM-1 firmware's unity build, on Tessera's platform (Theo Dainis; Felucca's, by Leo Kuroshita, under it):
+ *   python3 tessera/tools/build.py --app .
+ * After Soft Wax's app.c. The platform keeps the boot, USB and TRS MIDI, the audio interrupt, the USB host and the
+ * update entry; this file defines the app_* hooks and hands the panel and the screen to src/, the same code as the
+ * browser's. Nothing is written to flash: a map is gone at power-off (this version). */
+#include "build_options.h"
+#ifndef MELODEE_CACHE_RAM
+#define MELODEE_CACHE_RAM 0
+#endif
+#ifndef MELODEE_CORE1_TEST
+#define MELODEE_CORE1_TEST 0
+#endif
+#define MELODEE_FLASH 1                                 /* the update entry needs the driver */
+#define MELODEE_OTA 1                                   /* always replaceable over USB */
+#define MELODEE_OTA_DRYRUN 0
+#define MELODEE_USB_AUDIO 1
+#define UH_NAME8_TEST 1
+#define UH_CDC 1                                        /* a crow on the host */
+#define UH_MULTI 1                                      /* and MIDI devices beside it, on a hub */
+#define MELODEE_USB_HOST 1
+#define MELODEE_CDC 0
+#define MELODEE_UART 1                                  /* TRS MIDI IN: its clock */
+#ifndef MELODEE_ID
+#define MELODEE_ID "FM-1_467"                           /* "INS" on a phone's keys */
+#endif
+#ifndef MELODEE_VERSION
+#define MELODEE_VERSION "v0.1-dev"
+#endif
+#define APP_USB_BCD 0x040A
+#define APP_USB_STR2 {24, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
+#define APP_USB_STR3 {20, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'I', 0, 'n', 0}
+#define APP_USB_STR4 {22, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, ' ', 0, 'O', 0, 'u', 0, 't', 0}
+#define TESS_BIG_SCREEN 0
+#include <stdint.h>
+#include "fm1_time.h"
+#include "fm1_sys.h"
+#include "fm1_power.h"
+#include "fm1_clock.h"
+#include "fm1_irq.h"
+#include "fm1_guard.h"
+#include "fm1_cache.h"
+#include "fm1_multicore.h"
+#include "fm1_input.h"
+#include "fm1_timer.h"
+#include "fm1_audio.h"
+#include "fm1_adc.h"
+#include "fm1_lcd_hw.h"
+#include "melodee_tables.h"
+#include "libc.c"
+#ifndef LCD_BAUD
+#define LCD_BAUD 1u                                     /* 30 MHz, as Soft Wax found clean */
+#endif
+#include "lcd.c"
+#include "gfx.c"
+#include "core.h"
+#define MIDI_TIME_NOW() fm1_ticks()
+#define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
+#include "usb.c"
+#include "midi_uart.c"
+static void app_sysex_byte(uint8_t b) { (void)b; }
+static int app_sysex_short(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
+static void hexs(char *b, uint32_t v)
+{
+    uint32_t i;
+    for (i = 0; i < 8u; i++) b[i] = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
+    b[8] = 0;
+}
+static void scr_wake_now(void) {}
+static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, uint32_t ms)
+{
+    (void)stage; (void)page; (void)ms;
+    str_cpy(b, audio ? "IN AUDIO" : "MAIN LOOP", 10);
+}
+
+/* ---- Insula ---- */
+#define INS_POOL __attribute__((section(".pool")))
+#define INS_HOT __attribute__((noinline, section(".audio_text"), aligned(16)))
+#define INS_PUBLISH() RING_PUBLISH()
+#include "ins_names.h"                                  /* its short names, apart from the platform's */
+#include "../src/engine.c"
+#include "../src/synth.c"
+#include "../src/out.c"
+#include "../src/run.c"
+#include "../src/ui.c"
+#include "ins_names_end.h"
+
+void host_midi(uint32_t pkt) { midi_out_event(pkt); }   /* (from the audio, as midi_out_event wants) */
+static int crow_wants(void) { return crow_wants_(); }
+static uint32_t crow_take(uint8_t *b, uint32_t max) { return crow_take_(b, max); }
+static void crow_in(const uint8_t *b, uint32_t n) { crow_in_(b, n); }
+
+extern uint8_t _resource_start[];     /* the audio working arena (app.ld): the echo's 128 KB of its 139 at least, as Soft Wax's delay */
+static uint32_t ins_master = 1024u;
+static void app_boot_settings(void) { ux.bg = 0; ux.theme = ux.text = ux.ink = ui_pal(1); }
+static void app_boot_clock(uint32_t mhz) { (void)mhz; }
+static void app_boot_splash(void) { lcd_fill(0, 0, 240, 240, 0); }
+static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_map(0); }
+static void app_boot_cores(void) {}
+static void app_boot_start(void) {}
+static void app_boot_shown(void) {}
+static void app_loop_start(uint32_t ms) { (void)ms; }
+static void app_usb_host(void) { uh.want = host_wants; host_on = uh.on; uh.msg = 0; }
+static void app_usb_retried(uint32_t ms) { (void)ms; }
+static void app_usb_audio_switched(void) {}
+static void app_battery(int32_t b) { (void)b; }
+static void app_power(uint8_t a, uint8_t c, uint8_t e) { (void)a; (void)c; (void)e; }
+static void app_master(uint32_t k10) { ins_master = k10; pn.master = (uint16_t)k10; }
+static uint32_t app_uboot_buttons(void) { return 3u; }  /* OCT- and OCT+ held 5 s */
+static void app_uboot_countdown(uint32_t left) { (void)left; }
+static void app_uboot_screen(const char *what, uint32_t wake)
+{
+    (void)wake;
+    lcd_fill(0, 0, 240, 240, T_BG);
+    draw_text_box(0, 110, 240, &AF_M, what, T_THEME, 1);
+}
+static void app_service(uint32_t ms) { (void)ms; }
+static void app_service_after(uint32_t ms) { (void)ms; }
+static void app_quiet(void) { if (playing) run_cmd(C_PLAY); }
+static void app_redraw(void) { gfx_forget(); }
+
+/* the screen: 120 x 120 bytes to two strips of 240 x 120, 2 x 2 each */
+static void ins_blit(void)
+{
+    uint16_t pal[4];
+    uint32_t i, x, y, s;
+    for (i = 0; i < 4u; i++) pal[i] = swap16(ui_pal((int)i));
+    for (s = 0; s < 2u; s++) {
+        cv_begin(240, 120, 0);
+        for (y = 0; y < 60u; y++) {
+            const uint8_t *src = ins_fb + (s * 60u + y) * 120u;
+            uint16_t *d = cv_px + y * 480u;
+            for (x = 0; x < 120u; x++) d[2u * x] = d[2u * x + 1u] = d[240u + 2u * x] = d[241u + 2u * x] = pal[src[x] & 3u];
+        }
+        cv_blit(0, s * 120u);
+    }
+}
+static void ins_led(uint32_t id, uint32_t v)            /* 0 off, 1 dim, 2 lit */
+{
+    uint32_t p, r;
+    for (p = 0; p < FM1_NCOL; p++)
+        for (r = 1; r < 5u; r++)
+            if (FM1_KEYMAP[r][p] == (int8_t)id) {
+                const uint8_t m = (uint8_t)(1u << r);
+                fm1_led[p] = v == 2u ? fm1_led[p] | m : fm1_led[p] & (uint8_t)~m;
+                fm1_led_dim[0][p] = v == 1u ? fm1_led_dim[0][p] | m : fm1_led_dim[0][p] & (uint8_t)~m;
+            }
+}
+static volatile uint32_t ins_cpu;
+static void app_frame(uint32_t m)
+{
+    static uint32_t shown;
+    uint32_t i, press = fm1_input_edges(0), down = fm1_input_note_edges();
+    /* the matrix ids of the labels B_FX .. B_OCTU and K_SELECT .. K_4 (panel_link.c PN_BTN_DEF, PN_ENC_DEF) */
+    static const uint8_t BTN[B_COUNT] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};
+    static const uint8_t ENC[K_COUNT] = {0, 1, 6, 2, 3, 4, 5};
+    for (i = 0; i < 27u; i++) if (down >> i & 1u) ui_key((int)i, 1);
+    for (i = 0; i < B_COUNT; i++) if (press >> BTN[i] & 1u) ui_btn((int)i, 1);
+    for (i = 0; i < K_COUNT; i++) { int32_t d = fm1_enc_take(ENC[i]); if (d) ui_enc((int)i, d); }
+    if (m - shown < 33u) return;
+    shown = m;
+    host_cpu = (uint8_t)(ins_cpu * 100u >> 8);
+    ui_draw();
+    fm1_led_dim_mask[0] = 15u;
+    for (i = 0; i < 27u; i++) ins_led(14u + i, led_key[i]);
+    for (i = 0; i < B_COUNT; i++) ins_led(BTN[i], led_btn[i]);
+    ins_blit();
+}
+
+/* ---- the audio interrupt ---- */
+static void app_audio_half(void) {}
+static void ins_midi_in(void)                           /* clock, Start, Continue, Stop: USB or TRS */
+{
+    uint32_t left = 64u;
+    if (midi_in_overflow) { mi_r = mi_w; RING_PUBLISH(); midi_in_overflow = 0; }
+    while (mi_r != mi_w && left--) {
+        uint32_t at = mi_r % MQ, st = midi_in_q[at] >> 8 & 0xFFu, t = midi_in_time[at];
+        if (midi_render_timed && (int32_t)(t - midi_render_time) > 0) break;   /* (a later block's) */
+        mi_r++;
+        if (st == 0xF8u) run_pulse_in(midi_in_ms[at]);
+        else if (st == 0xFAu || st == 0xFBu) run_start_in(st == 0xFAu);
+        else if (st == 0xFCu) run_stop_in();
+        RING_PUBLISH();
+    }
+}
+static float ins_l[CTL], ins_r[CTL];
+static void app_audio_block(int32_t *out, uint32_t n, uint32_t t_out)
+{
+    const float vol = (float)ins_master * (32767.0f / 1024.0f);
+    uint32_t i, per, k = 3u;
+    (void)t_out;
+    crow_here = uh_crow != 0;
+    ins_midi_in();
+    run_block(n);
+    per = (uint32_t)run_step_frames;
+    while (k > 1u && per * k >= 32768u) k--;            /* the echo: 3, 2 or 1 sixteenths, as its line is long enough */
+    ins_syn_run(ins_l, ins_r, n, per * k, (float)M.echo * 0.01f);
+    for (i = 0; i < n; i++) {
+        out[2u * i] = (int32_t)(ins_l[i] * vol);
+        out[2u * i + 1u] = (int32_t)(ins_r[i] * vol);
+    }
+}
+static const int32_t *app_audio_stems(void) { return 0; }
+static uint32_t app_audio_usb_q12(void) { return 4096u; }
+static void app_audio_post(int32_t *out, uint32_t n) { (void)out; (void)n; }
+static uint32_t app_audio_done(uint32_t all)
+{
+    uint32_t q8 = all / FM1_TICKS_PER_US * 256u / (HALF_FRAMES * 1000000u / 44100u);
+    ins_cpu = q8 > ins_cpu ? q8 : ins_cpu - ((ins_cpu - q8) >> 6);
+    return q8;
+}
+#include "audio.c"
+#include "fm1_flash.h"
+#include "storage_hw.c"
+#include "ota.c"
+#include "ota_hw.c"
+static void app_boot_storage(void)                      /* only what an interrupted update left; no settings */
+{
+    uint32_t f = irq_save(), jid = FL_FAR(fl_jedec_ram)();
+    flash_ok = jid == 0x856014u || jid == 0xB36014u;
+    irq_restore(f);
+    if (flash_ok) ota_boot_cleanup();
+}
+static int app_flash_ok(void) { return flash_ok; }
+#include "main.c"

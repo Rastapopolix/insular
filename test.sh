@@ -1,0 +1,8 @@
+#!/bin/sh
+# the map, the outputs and the clock alone, then the whole firmware on the PC (Linux: gcc, clang, Python with Pillow)
+set -e
+cd "$(dirname "$0")"; mkdir -p build
+gcc -g -w -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c -o build/t
+./build/t
+python3 tests/app_host.py tests/app_test.c build/app_test
+./build/app_test

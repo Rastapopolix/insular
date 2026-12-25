@@ -1,0 +1,25 @@
+{
+  "name": "insula",
+  "source": "app/app.c",
+  "include": [
+    "app",
+    "src"
+  ],
+  "generate": [
+    [
+      "tools/gen_ui_palettes.py",
+      "{gen}/ui_palettes.h"
+    ],
+    [
+      "tools/gen_aa_keycaps.py",
+      "{gen}/ui_keycaps.h"
+    ],
+    [
+      "tools/gen_tables.py",
+      "{gen}/melodee_tables.h"
+    ]
+  ],
+  "identity": "FM-1_467",
+  "release_identity": "FM-1_467",
+  "package": "insula"
+}

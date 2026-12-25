@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef INSULA_OUT_H
+#define INSULA_OUT_H
+#include "insula.h"
+/* where a BELL or COURT plays (cell_t.out) and its channel or voice (cell_t.och) */
+enum { O_FM1, O_MIDI, O_CROW, O_JF, O_WS, O_COUNT };
+/* CROW's och: 1V/oct on one output and a pulse (or an envelope, E) on the next; or a pulse alone */
+enum { CR_12, CR_34, CR_12E, CR_34E, CR_T1, CR_T2, CR_T3, CR_T4, CR_COUNT };
+extern uint8_t crow_here;                                      /* the host's: a crow is connected */
+void out_boot(void);
+void out_note(int cell, int type, int midi, int vel);          /* eng_step's note_fn */
+void out_tick(uint32_t ms8);                                   /* each audio block: ms8 = its length, 1/256 ms */
+void out_off_all(void);
+void out_clock_step(void);                                     /* a step begins: crow's CLK output */
+void out_midi_rt(uint32_t b);                                  /* F8, FA, FC (MCLK on) */
+uint32_t out_step_ms(void);
+int crow_wants_(void);                                         /* the text for crow: whole lines */
+uint32_t crow_take_(uint8_t *b, uint32_t max);
+void crow_in_(const uint8_t *b, uint32_t n);
+void host_midi(uint32_t pkt);                                  /* the host's: a USB-MIDI event packet out */
+/* run.c: PLAY and the clock */
+extern volatile uint8_t playing;
+enum { C_PLAY = 0x8000, C_STEP, C_REWIND };                    /* else: hear cell (low byte), its note (next) */
+void run_cmd(uint32_t c);                                      /* from the main loop */
+void run_boot(float sr);
+void run_block(uint32_t frames);                               /* from the audio: the steps and notes due */
+void run_pulse_in(uint32_t ms);                                /* a MIDI clock pulse in */
+void run_start_in(int rewind), run_stop_in(void);
+void run_crow_edge(void);                                      /* crow's input 1 rose */
+int run_phase(void);                                           /* 0..255 through this step */
+extern float run_step_frames;
+#endif

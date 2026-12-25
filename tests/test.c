@@ -1,0 +1,53 @@
+/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c && ./a.out */
+#include "out.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,float*,uint32_t,uint32_t,float);
+void ui_map(int); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
+extern int cur;
+static char log_[60000]; static int t, bad, fuzz;
+void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
+static void out(int c,int ty,int m,int v){(void)ty;(void)m;(void)v;char b[32];sprintf(b,"%d:%d,%d ",t,c%16,c/16);strcat(log_,b);}
+static cell_t*put(int x,int y,int ty,int p){cell_t*c=&M.c[y*16+x];cell_init(c,ty);c->ports=p;return c;}
+static void is(const char*n,const char*w){int ok=!strcmp(log_,w);printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok){printf("  got  %s\n  want %s\n",log_,w);bad=1;}}
+static void run(int n){eng_rewind();log_[0]=0;for(t=0;t<n;t++)eng_step(out);}
+static void ms(int n){for(n=n*441/320;n>0;n--)run_block(32);}
+static void crow(void){uint8_t b[65];uint32_t n;log_[0]=0;while((n=crow_take_(b,64))){b[n]=0;strcat(log_,(char*)b);}}
+int main(void){
+  static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
+  map_clear();put(0,0,1,E_)->rate=16;put(3,0,3,W_|E_);put(7,0,3,W_);run(20);is("distance is time","2:3,0 6:7,0 18:3,0 ");
+  M.c[0].late=3;run(12);is("LATE","5:3,0 9:7,0 ");
+  map_clear();put(0,0,1,E_)->rate=99;put(4,0,1,W_)->rate=99;put(6,0,3,W_);run(9);is("head-on signals end","");
+  map_clear();put(0,0,1,E_)->rate=99;put(3,0,3,N_);run(9);is("a closed port is a wall","");
+  map_clear();put(0,1,1,E_)->rate=4;put(2,1,2,N_|S_);put(4,1,3,W_);put(2,3,3,N_);put(2,0,1,S_)->rate=99;run(9);is("gate: a shut side turns it","2:2,3 3:4,1 7:4,1 ");
+  map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("tunnel, same net only","3:7,5 ");
+  syn_boot(44100,mem);run_boot(44100);out_boot();
+  /* one cell, 60 BPM: a 16th = 250 ms */
+#define ONE(ty,o,k) map_clear();M.bpm=60;run_block(32);put(0,0,1,E_)->rate=99;c=put(1,0,ty,W_);c->note[0]=c->note[1]=5;c->out=o;c->och=k;c->len=2;c->vel=127
+  ONE(3,O_MIDI,3);M.mclk=0;log_[0]=0;run_cmd(C_PLAY);ms(400);is("MIDI on (ch 3, C4)","92.48.127 ");log_[0]=0;ms(200);is("MIDI off after LEN 2 = 500 ms","82.48.0 ");run_cmd(C_PLAY);ms(5);
+  ONE(3,O_MIDI,3);M.mclk=1;log_[0]=0;run_cmd(C_PLAY);ms(200);run_cmd(C_PLAY);ms(5);is("clock: start, 5 pulses, stop, note let go","FA.0.0 F8.0.0 92.48.127 F8.0.0 F8.0.0 F8.0.0 F8.0.0 82.48.0 FC.0.0 ");
+  ONE(3,O_CROW,CR_12);M.scale=5;ms(30);crow();is("no crow: nothing kept for it","");
+  crow_here=1;ms(30);crow();is("crow used: its script stops","crow.reset()\n");
+  run_cmd(C_PLAY);ms(20);crow();is("crow 1/2: pitch, then a pulse","output[1].volts=0 output[2].action=pulse(0.01,5) output[2]()\n");
+  run_cmd(C_PLAY);ms(5);run_cmd(C_PLAY);ms(20);crow();is("  again: no need to set the pulse up","output[1].volts=0 output[2]()\n");run_cmd(C_PLAY);ms(5);
+  c->och=CR_34E;run_cmd(C_PLAY);ms(20);crow();is("crow 3/4E: an envelope as long as LEN","output[3].volts=0 output[4].action=ar(0.002,0.5,5) output[4]()\n");run_cmd(C_PLAY);ms(5);
+  c->och=CR_T1;run_cmd(C_PLAY);ms(20);crow();is("crow TR1","output[1].action=pulse(0.01,5) output[1]()\n");run_cmd(C_PLAY);ms(5);
+  c->out=O_JF;c->och=0;ms(30);crow();is("Just Friends: synth mode","ii.pullup(true) ii.jf.mode(1)\n");
+  c->note[0]=7;run_cmd(C_PLAY);ms(20);crow();is("JF note","ii.jf.play_voice(1,0.417,5)\n");ms(600);crow();is("JF let go after LEN","ii.jf.play_voice(1,0,0)\n");run_cmd(C_PLAY);ms(5);
+  c->out=O_WS;c->och=2;ms(30);crow();is("W/: JF back to its jacks, W/ plucked","ii.jf.play_voice(0,0,0) ii.jf.mode(0)\nii.pullup(true) ii.wsyn.ar_mode(1)\n");
+  run_cmd(C_PLAY);ms(20);crow();is("W/ note","ii.wsyn.play_voice(2,0.417,5)\n");run_cmd(C_PLAY);ms(5);
+  c->out=O_MIDI;c->och=1;M.mclk=0;M.cin=1;ms(30);crow();is("IN 1 on CLK","input[1].mode('change',1,0.1,'rising')\n");
+  log_[0]=0;run_cmd(C_PLAY);ms(900);is("  waits for crow's clock","");
+  crow_in_((const uint8_t*)"^^change(1,1)\n\r^^stre",21);ms(5);is("  an edge is a step","90.53.127 ");
+  M.cin=0;run_cmd(C_PLAY);ms(30);crow();M.cclk=4;ms(30);crow();run_cmd(C_PLAY);ms(300);crow();is("CCLK: a pulse a step on OUT 4","output[4].action=pulse(0.01,5) output[4]()\noutput[4]()\n");run_cmd(C_PLAY);ms(5);M.cclk=0;
+  /* MIDI clock in at 120 BPM (20.8 ms a pulse), our own BPM 60 */
+  ONE(3,O_MIDI,1);M.c[0].rate=2;c->len=1;M.mclk=1;log_[0]=0;run_start_in(1);{int now=1000;for(i=0;i<25;i++){run_pulse_in(now);ms(21);now+=21;}}
+  {int on=0;char*q=log_;while((q=strstr(q,"90."))){on++;q++;}printf("%s follows MIDI clock: %d notes in 5 steps, none sent back\n",on==3&&!strstr(log_,"F8")?"ok  ":"FAIL",on);if(on!=3||strstr(log_,"F8"))bad=1;}
+  run_stop_in();fuzz=1;ui_map(0);srand(1);
+  for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
+    if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
+    if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
+    if(cur<0||cur>127){puts("FAIL cursor");return 1;}}
+  printf("ok   300000 random moves, peak %.2f, map_t %zu B\n",pk,sizeof(map_t));
+  puts(bad?"FAILED":"all passed");return bad;}

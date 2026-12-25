@@ -1,0 +1,49 @@
+name: Device build
+# Tests Insula on the PC, then builds its FM-1 package with Tessera's platform, as Soft Wax's workflow does.
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      JIELI_TOOLCHAIN: ${{ github.workspace }}/.deps/jieli/toolchain
+      AC79_SDK: ${{ github.workspace }}/.deps/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Rastapopolix/tessera
+          ref: 53e1035ab2e68e2853a67690be1d9325b9318ccb
+          path: tessera
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libharfbuzz-dev libfribidi-dev libraqm-dev clang
+          python -m pip install Pillow
+      - run: ./test.sh
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: jieli-linux-sdk-d179b448-v1
+      - name: Fetch pinned SDK and toolchain
+        run: |
+          [ -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" ] || tessera/tools/get_toolchain.sh "$GITHUB_WORKSPACE/.deps/jieli"
+          [ -d "$AC79_SDK/.git" ] || git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
+      - name: Build
+        shell: bash
+        env:
+          MELODEE_DUAL_CORE: '1'
+        run: |
+          set -o pipefail
+          python3 tessera/tools/build.py --app . 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: insula
+          path: |
+            tessera/build/insula*.fwsc
+            build.log
