@@ -74,6 +74,8 @@ int main(void){
    {uint16_t ui_pal(int);int n=0;ui_btn(B_GLO,1);ui_btn(B_GLO,1);for(k=0,ok=M.ink==0;k<12;k++){n+=ui_pal(0)!=0;ok=ok&&ui_pal(1)!=ui_pal(0)&&ui_pal(2)!=ui_pal(1)&&ui_pal(3)!=ui_pal(2);ui_enc(K_PRESETS,1);}ok=ok&&n==6&&M.ink==0;
     ui_enc(K_PRESETS,-1);ok=ok&&M.ink==11;{map_t m=M;ui_take(&m);ok=ok&&M.ink==11;}ui_enc(K_PRESETS,1);printf("%s twelve inks, six of them on paper\n",ok?"ok  ":"FAIL");if(!ok)bad=1;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
    {map_t m=M;ui_enc(K_1,3);ui_enc(K_4,2);ok=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);printf("%s  its knobs change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
+  {static const uint32_t T[]={0xFF9028,0xF0F0F0,0x60FF80,0x88C0FF,0xC096FF,0xFFB0D8,0x643C08,0,0x105422,0x1E328C,0x642882,0x8C102E};uint16_t ui_pal(int);int k,ok=1;uint8_t was=M.ink;  /* Tessera's inks */
+   for(k=0;k<12;k++){uint32_t c=T[k];M.ink=k;ok&=ui_pal(1)==(uint16_t)((c>>19&31)<<11|(c>>10&63)<<5|(c>>3&31))&&ui_pal(0)==(k<6?0:0xEF5B);}M.ink=was;printf("%s every ink is one of Tessera's, on its black or its paper\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   fuzz=1;ui_map(0);srand(1);
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();

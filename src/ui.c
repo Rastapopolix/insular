@@ -209,7 +209,7 @@ void ui_enc(int e, int d)
         cstep = 0; if (page > P_OUT) page = P_CELL; return;
     }
     if (e == K_ALGO) { change(0x9000u); ui_map(((map_no % NMAP + d) % NMAP + NMAP) % NMAP); return; }
-    if (e == K_PRESETS && page == P_CITY) { static const char *const IN[NINK] = {"YELLOW", "WHITE", "GREEN", "BLUE", "LILAC", "PINK", "SEPIA", "BLACK", "FOREST", "NAVY", "PLUM", "CRIMSON"}; M.ink = (uint8_t)((M.ink % NINK + d % NINK + NINK) % NINK); say(IN[M.ink]); return; }
+    if (e == K_PRESETS && page == P_CITY) { static const char *const IN[NINK] = {"ORANGE", "WHITE", "GREEN", "BLUE", "LILAC", "PINK", "SEPIA", "BLACK", "FOREST", "NAVY", "PLUM", "CRIMSON"}; M.ink = (uint8_t)((M.ink % NINK + d % NINK + NINK) % NINK); say(IN[M.ink]); return; }
     if (e == K_PRESETS) {
         page = P_CELL;
         if (carry >= 0) return;
@@ -305,8 +305,10 @@ int ui_take(const map_t *in)
 /* ---- the screen: Tessera's Mono look. 120 x 120 cells of 2 x 2 pixels, one ink on black and its dim, the 5 x 7
  * face; header 0..9, dials 11..46, the picture (the map, 16 x 8 squares of 7) 52..107, tabs 111..119 ---- */
 #define RGB(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
-static const uint16_t INKS[NINK][2] = {{RGB(255, 210, 32), RGB(213, 178, 24)}, {RGB(240, 236, 224), RGB(176, 172, 164)},
-    {RGB(98, 255, 131), RGB(82, 214, 106)}, {RGB(139, 194, 255), RGB(115, 161, 213)}, {RGB(197, 149, 255), RGB(164, 125, 213)}, {RGB(255, 128, 176), RGB(210, 106, 146)},
+/* Tessera's own inks, exactly (tools/gen_ui_palettes.py MONO_INK), each with 84 % of it for the dim, as its MID (tests/test.c) */
+static const uint16_t INKS[NINK][2] = {{RGB(255, 144, 40), RGB(214, 121, 34)}, {RGB(240, 240, 240), RGB(202, 202, 202)},
+    {RGB(96, 255, 128), RGB(81, 214, 108)}, {RGB(136, 192, 255), RGB(114, 161, 214)},
+    {RGB(192, 150, 255), RGB(161, 126, 214)}, {RGB(255, 176, 216), RGB(214, 148, 181)},
     /* on paper (gen_ui_palettes.py LIGHT_INKS); the dim is the ink seven tenths over it */
     {RGB(100, 60, 8), RGB(141, 112, 72)}, {RGB(0, 0, 0), RGB(71, 70, 66)}, {RGB(16, 84, 34), RGB(82, 128, 90)}, {RGB(30, 50, 140), RGB(92, 105, 164)},
     {RGB(100, 40, 130), RGB(141, 98, 157)}, {RGB(140, 16, 46), RGB(169, 81, 98)}};

@@ -1,6 +1,6 @@
 /* Insular's pages, after Soft Wax's: Tessera's face, one ink on black, dotted rules. --ink is the FM-1's ink (site.js) */
 @font-face { font-family: "Tessera Mono"; font-display: block; src: url("tessera-mono.woff") format("woff"); }
-:root { --bg: #000; --ink: #ffd220; --dim: color-mix(in srgb, var(--ink) 72%, #000); --lo: color-mix(in srgb, var(--ink) 30%, #000); --text: #e6e0d0;
+:root { --bg: #000; --ink: #ff9028; --dim: color-mix(in srgb, var(--ink) 72%, #000); --lo: color-mix(in srgb, var(--ink) 30%, #000); --text: #f0f0f0;
   --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--bg); scroll-padding-top: 16px; }
