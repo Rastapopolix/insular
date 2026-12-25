@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Try Insular</title>
-<meta name="claude:search" content="A playable prototype of a map sequencer for the M-VAVE FM-1 synthesizer, in the browser. You place cells on a 16 by 8 map with two knobs or the FM-1's keys, open their ports and hear signals travel between them, where distance becomes rhythm. A line-drawn FM-1 in one-ink pixel style, orange on black, like the Tessera firmware. After the norns script arcologies.">
+<meta name="claude:search" content="A playable prototype of a map sequencer for the M-VAVE FM-1 synthesizer, in the browser. You place cells on a 16 by 8 map with two knobs or the FM-1's keys, open their ports and hear signals travel between them, where distance becomes rhythm. The FM-1 as it looks, in its eight shell colours, with a one-ink pixel screen like the Tessera firmware. After the norns script arcologies.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <script src="../theme.js"></script>
 <style>
 @font-face { font-family: "Tessera Mono"; font-display: block; src: url("data:font/woff;base64,d09GRgABAAAAAAwoAAoAAAAAOAQAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAABPUy8yAAABZAAAADEAAABgRDvlomNtYXAAAAGoAAAAqQAAANRq0Gl3Z2x5ZgAAAywAAAZ+AAAvMvmORTRoZWFkAAAA9AAAADYAAAA2K18/OGhoZWEAAAEsAAAAHgAAACQEsgJaaG10eAAAAZgAAAANAAAA1gJYAABsb2NhAAACVAAAANYAAADWSkQ+R21heHAAAAFMAAAAGAAAACAAfgBObmFtZQAACawAAAD5AAABVkEZmDhwb3N0AAAKqAAAAX8AAANs143PEgABAAAAAQAAKL0HoV8PPPUAAQMgAAAAAOUq/gAAAAAA5Sr+AAAA/5wB9AOEAAAAAwACAAAAAAAAeJxjYGRgYNrzfw6QjGBgYEhh/MIAFEEBjABqGwQQAAB4nGNgZGBgyGLwYRBmAAEmBjQAABSwAM14nGNgYYpgnMDAysDCQAA0MDAwI/PtgYDhAIOCghrTnv9zgJItDCloWhQYGAANiQcCAAAAeJxjimAYhgAAS7oAWwAAAHicY2BgYGJgYGAGYhEgyQimWRgOAGktBgUgi4shgaGKoY5hIcNqhu0MuxmOMJxnuM5wh+E+wxOG9wzfGP4oiChIKsgqqP3/D9SjwJDIUA1Xu5/hOMNFhptAtQ8YnjN8ZPipIKwgoSADUvv/4f+D/4//X/p/zv+J//v+d//v/N/xv/1/6//s/5n/M/6nA81ieOD9wBnsIvyAi4EHykpl4GNIY+AAAGQqOusAAAAAAAAAAAAAKABEAI4AyAD/AUwBYwGQAbwB9QIZAjACPAJNAnACwALuAyIDVQOPA8QD/wQsBHQErwTMBO4FGgUtBVkFhwXSBh8GZgahBuwHGwdKB5EH4ggQCEQIkgi/CR4JeAnFCgAKVQqgCs8K/QtOC54MAQxQDJQMwgzxDRENQA1iDW0Nfg2rDdgOBA4lDk0OiQ6VDtEO/w9WD64QCxBuEMYRBhFBEX0RvRH4EjESaxKqEuMTUxOqFAIUXxTCFRoVUhWvFg0WbxbMFxsXKBc/F2IXhBeZAAB4nL1aS5IiNxCVaGPsNnYPQRBeeGETXnhhIhwTBDGLWcxiFrOYC8wBdIA+hA/AAXwUH0AH4CissZX6lH6ZKanArg66igKUT5kvP0qV+FpoIeRh8bd4EivxnXgRW/GjENvTcbdCXlrFY/FFZYf5TIivhJJXeU7Gs2MdzWvpz/Dd2yUfQKyFOeS1wPGT+Fn8Kn4Tv4s/6nGWpz1xXci5vcrr7TW7uCD4y0N8y2DyGopS4XqVoHHa0vJ8W4Nu5AFUd1vLs2YEC17mxlvhiFgm3NPmUNOfOThp3ze1fnQzLXWbSj0inyttVKyVVTYAsbZYw52LbmveQHsyPDonvMwYCQOmajTfMJPJWOfmISSiqZ1/ycMEjYIk6JG3yUilhPBzrShjWzsbT1l8obi1zLS7L94DtyyJLakPVs+W1vJK2XqJSJy0GiQEH79djKfA+OV4AiwDEUMegmXeVZbR8dvSftdEBPNtw9/9zlwfzAcLN4qJPjDKNAYw1v8UxYvZU54nvtdoOxnuZr9HmFyye++1pazWzVyA1to6OVDcwDfXcNuYpYPnLL+wCAxxBhx74hglRohvyLlnM8YkTLNTQbdgCWIOjJyNj4Sp36ValFfHlrbO+MgYeFFab5nIB3/XPiHY2ATCuWDEanAzecx+igH5zIAThptdk2vnmmVinZSrQZ52EddInGjZZCF4Hio1s1vlb9dACkWqD+IC63eVz4V5YPdSX/OT6p9kl35xuavErjWGs3L5jNGvqYZMDDskMazya5ujzeFDl/Z4ly4+4tG6/r2KwS8GX2fdjqy4O1VZUTO2XZhhDV55dbHbeYJjPER6Xwm6yIZwa1tIrDKn5hInzVkuphXxDJua7q1Cy1xR5+Zwb1dwF65DovBvjHlaZegcVLQ3uXPJ5rUNV8l7+N9G1vTyzYCXF5FrXb9vOPmQj6fswOKMO9ohtMc6m1O+OsEskmYsA8NXz4VFXAndUVnwkb3MJeHa5SyfQ+BM5Pw5ox+r0UkPH84dq8TnuNyhgtOlUbyVOboqyA1pVdYHC+POcUK+hqSyuNVLXMzTRWSjhixHTlmuowRXcNGpcoaWy7p8hdxLtOzXogaDW95M7tWlX5LtdI2ejkD60ZuOWb8T78UHeu7YNc02k/ySDKRUGV26FBJs9tKJHvWO9hqr9hK3uPKw7aJrEPUduZT27yqXVv97Anar80Pn0bgORvInHFz2+qHLhk2dkH0gQjfBhr39oL7ajNMSxjFCYwPRoV2Nuvo6XSMCY1xX0NajdGHD1Lqbwvb5+sx3hhRj/bvzGusPtCuM9EYejjB0LnlsSpGrj1yDm+7o/ZHHScXx8pp2pPT0Shr9sVou+8BM5I5t4NThenTcscJo2ztZBWK2Vk2FNTyRqgFip0QzRQBfv+Fe7rJO4uZ0FxDto25O+RocXm6cqoM6XF2GGDAdtwuLTp4LvU59jpRVKX3ywaDHDLYRsGsg3nq9Q4cZes1+5KnrEG3dv2uwS862P8KzBnSG7aqxXd18b40curkfkeLN9yMcbGLcZdbTQewwxU4/de16m3GEO3cS89mbST47q2aIoucju4ERY3r2rFHR2eGVY88ES6OHg/mzOxZbO4LdsWjg2RDyq4oogoiwGDhchVFrdeoGqxBwk3Srq8F99ff0Z6v6C5wa7DLZlWW70fT0CzX9OWij946hdZ3PB+J96cL7vox3Y6h9XLw8DndclzaRf6B35bs5ol3loh87hWRt08PuWcgH9V65X4nXRJh//iJrna4OZtbrLruYjao2rEBRfU0xIF915tfKbxwXTUTOZoKXGvf1mK7lwa4jR+U+s+xAfRKTHuqSMfE92m5JVqxclG2gbVs/8DZeMTWtmh5mcYd507IvIzGN1WQV7ePygMxnRiZiW0pyjK3dsrt03JKraKm4Wbfd8fqj+CQ+49XT7A7dFMGzQMg06/qDuJ/fQ+oUpmOB1ClYz+L/rFNotHidcgfeB9YpNGqqTpmP+7+oUxiO0HXKPVN4WJ3CsntI7806hX12rdynwDpEaE+IfnJtiJ+7Lq2gWoLH53pal9307Ece65xx5L7+eTT2Qd+iuoADsYHn5xzXGmLOXPRqGHvDw+56MreV0eOTuW5LtMja5kZHW1bCU03yHHoktt9nmyT8c7vWzsn4vvt3rrt/ZaT2OraBrNgtEfgo5TMXcDY18kWhHXKYx9RDtLjfnmLlk37xX3U69SsAAHicLY29asMwFIWP09JSKJ07arQH/+BAloxOyZKUNHjIFkSQLYEtBckh+BX6mH2MTj2pI3G55+p+5wjAEz4RYTofrElHeOU06Rme8YUHRI8vnL5xuOsI7/i56xne8Fu58+hNqwcRV4koi3Ihaq2cWEljTViK9W6TzrMidbYbRdwY31+lV3nwp7x3x8bZIdNJrUJQXoqts26v2ksnPSo4nDHCw6CFxgCBmK8Je4mCtaCquVEkBVaQJC0rYMl5jR02SDFHRjolY9Ex75bSkPLocaXH05/T43Fi78kdub/RA52a/9UkAq8iI+nf/m8d9nxpcWEqU/4ADCo/8wAAAHicfc/XVhRBFEDROSjmnLOCAbM9faumBxPOVIE5YAZzRPn/D1CO7/bDWb1W3951qzfR+/+z2usxwTrWM8kGNrKJzWxhK9vYzg52sovd7GEv+9jPAQ5yiMMc4SjHOM4JTnKKKaY5zRnOco4ZznOBi1ziMle4yjUa+rQEicyAjiGzXOcGN7nFbea4w4gxhco8C9zlHvd5wEMe8ZgnPOUZizznBS95xWve8JYllnnHez7wkU985gtf+cZ3fvCTFX7xm9XJlaZpG9u3rQ2bbLYD29mhnbUjO7bFVjtvF9Ya+qEf+qEf+qEf+qEf+qEf+qEf+qEf+qGf9JN+0k/6ST/pJ/2kn/STftJP+kk/6Sf9pJ/1s37Wz/pZP+tn/ayf9bN+1s/6WT/rZ/2sP9DvnOmc6ZzpnBl57sivY/3xv3f/Lf5bnCnuVtytuFtxvrhPcZ/iPkWheFbxrOJZRbOqVbWqVtWqN63etCpXzapZNatm/eu0TT/s0BZb19oO/gBtT5nEAA==") format("woff"); }
@@ -22,41 +23,14 @@ p{margin:0 0 12px;max-width:66ch}a{color:var(--ink)}
 header{padding-block:20px 14px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 header p{margin:0;flex:1 1 320px}
 .stage{padding-block:0 26px}
-#fm{container-type:inline-size;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-size:16px;line-height:1}
-.body{border:2px solid var(--ink);padding:18px;display:grid;gap:14px 20px;grid-template:"l s k" auto "l s b" 1fr "p p p" auto/178px 256px minmax(0,1fr)}
-.l{grid-area:l;display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;align-content:start}.k{grid-area:k;display:grid;grid-template-columns:repeat(4,1fr)}
-.s{grid-area:s;border:2px solid var(--dim);padding:6px;align-self:start}
-canvas{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}
-.kn{display:grid;justify-items:center;gap:7px;color:var(--dim);touch-action:none;cursor:ns-resize}
-.kn i{width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);position:relative;transform:rotate(var(--a,0deg))}
-.kn i::after{content:"";position:absolute;left:20px;top:0;width:2px;height:21px;background:var(--ink)}
-.b{grid-area:b;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-self:end}
 button{font:inherit;cursor:pointer;border-radius:0;background:var(--bg);border:2px solid var(--lo);color:var(--dim);touch-action:none;padding:0}
-.b button,.o button{height:46px;border-color:var(--dim)}
-.o{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
-.b button.lit{color:var(--bg);background:var(--ink);border-color:var(--ink)}
-#fm button.dn{background:var(--dim);color:var(--bg)}
-.p{grid-area:p;border-top:2px dotted var(--dim);position:relative;height:172px}
-.p button{position:absolute}
-.p button::before{content:"";position:absolute;left:50%;top:14%;width:6px;margin-left:-3px;height:36%;border:1px solid var(--lo)}
-.p button span{position:absolute;left:0;right:0;bottom:9px}
-.p .dim{border-color:var(--dim)}.p .dim::before{background:var(--lo);border-color:var(--dim)}.p .lit{border-color:var(--ink);color:var(--bg);background:var(--ink)}.p .lit::before{background:var(--bg);border-color:var(--bg)}
 :focus-visible{outline:2px solid var(--text);outline-offset:3px}
 .under{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}.under p{margin:0}
-@container(max-width:700px){
- .body{grid-template:"s l" auto "k k" auto "b b" auto "p p" auto/minmax(0,1fr) 84px;padding:9px;gap:12px 10px}
- .l{grid-template-columns:1fr;gap:6px;align-content:space-between}.l .m{display:none}.kn{gap:5px}.l .kn i{width:42px;height:42px}.l .kn i::after{left:18px;height:19px}.s{padding:3px}.o{margin:0;gap:5px}
- .b{gap:5px}.b button,.o button{border-width:1px;overflow-wrap:anywhere}
- .p{height:176px}.p button{border-width:1px}.p button::before{top:9%;height:30%}.p button span{left:calc(50% - 6px);right:auto;width:13px;bottom:4px;height:34px;overflow-wrap:anywhere;text-align:left}
-}
 </style>
 <nav class="band top" aria-label="Pages"><a href="../">Insular</a><a href="../install/">Install</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><button type="button" id="theme">DAY</button></nav>
 <header class="band"><h1>Insular</h1><p>Build a small city on the FM-1 and let signals walk its streets. Distance is the rhythm. Press PLAY, then change something.</p></header>
-<main><section class="band stage" aria-label="The FM-1"><div id="fm"><div class="body">
-<div class="l" id="l"></div><div class="s"><canvas id="cv" width="240" height="240" role="img" aria-label="The FM-1's screen: the map above, the chosen cell below"></canvas></div>
-<div class="k" id="k"></div><div class="b" id="b"></div><div class="p" id="p"></div>
-</div></div>
-<div class="under"><p id="st" aria-live="polite">SELECT moves across: drag it sideways. ALGO moves up and down: drag it that way.</p><p>No sound on an iPhone? Turn silent mode off.</p></div></section>
+<main><section class="band stage" aria-label="The FM-1"><div id="fm"></div>
+<div class="under"><p>ALGORITHM moves down the map as it turns right, so drag it the way you want to go. Shift-click holds a button or a key down.</p><p>No sound on an iPhone? Turn silent mode off.</p></div></section>
 <style>
 .do{border-block:2px solid var(--ink)}.spy{border:2px solid var(--dim);padding:12px;margin:14px 0 0;min-height:11.5em;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}ol{margin:0;padding-left:1.3em;max-width:68ch}ol li{margin-bottom:7px;padding-left:4px}
 .five{display:grid;grid-template-columns:repeat(5,1fr);gap:20px}.five svg{width:64px;height:64px;display:block;margin-bottom:8px}.five p{margin:0}.five b{display:block;font-size:16px;line-height:1.3;margin-bottom:4px}
@@ -83,15 +57,15 @@ dl{display:grid;grid-template-columns:minmax(118px,auto) minmax(0,1fr);gap:7px 2
 <p>The other cells, and saving on the FM-1: a map there is gone at power-off. This page keeps your last one. It has not run on a real FM-1.</p>
 <p>The idea is Tyler Etters' <a href="https://norns.community/arcologies/">arcologies</a> for monome norns. One rule differs: here a closed port is a wall, except on a GATE.</p></div></div></section></main>
 <script id="w" type="text/plain">@@WASM@@</script>
-<script>
+<script type="module">
+@@SHELL@@
 {
-const $=i=>document.getElementById(i),B=['FX','SEL','ENV','LFO','EDIT','GLO','HOME','SAVE','ARP','SEQ','PLAY','REC','OCT-','OCT+'],E=['SELECT','ALGORITHM','PRESETS','KNOB 1','KNOB 2','KNOB 3','KNOB 4'];
-const kn=(i,n,c='')=>`<div class="kn ${c}" id="e${i}" data-e="${i}" role="slider" tabindex="0" aria-label="${n}" aria-valuenow="0" aria-valuetext="turns without end"><i></i>${n==='ALGORITHM'?'ALGO':n}</div>`;
-const bt=i=>`<button id="b${i}" data-b="${i}" class="dim">${B[i]}</button>`;
-$('l').innerHTML=kn(7,'MASTER','m')+kn(0,E[0])+kn(2,E[2])+kn(1,E[1])+`<div class="o">${bt(12)+bt(13)}</div>`;
-$('k').innerHTML=[3,4,5,6].map(i=>kn(i,E[i])).join('');$('b').innerHTML=B.slice(0,12).map((_,i)=>bt(i)).join('');
-const WH=[0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26],BK=[1,3,5,8,10,13,15,17,20,22,25],BP=[0,1,2,4,5,7,8,9,11,12,14],XT=['◀','▶','♪'];
-$('p').innerHTML=BK.map((k,i)=>`<button data-k="${k}" id="k${k}" aria-label="${i<8?'Row '+(i+1):['Previous cell','Next cell','Hear cell'][i-8]}" style="top:9px;height:44%;width:5.2%;left:${1.3+(BP[i]+.58)*6.09}%"><span>${i<8?i+1:XT[i-8]}</span></button>`).join('')+WH.map((k,i)=>`<button data-k="${k}" id="k${k}" aria-label="Column ${i+1}" style="bottom:9px;height:46%;width:5.4%;left:${1.3+i*6.09+.35}%"><span>${i+1}</span></button>`).join('');
+const $=i=>document.getElementById(i);
+const key={},PORT=' PORT';WHITE.forEach((k,i)=>{key[k]='COLUMN '+(i+1)});BLACK.forEach((k,i)=>{key[k]=i<8?'ROW '+(i+1):['PREVIOUS CELL','NEXT CELL','HEAR THE CELL'][i-8]});
+let x,ac,gain,vol=.8,heard=0,wake=()=>{};
+const fm=fm1($('fm'),{screen:"The FM-1's screen: the map above, the chosen cell below",hint:'Press GLO, turn ALGORITHM for another map',down:[1],
+ names:{btn:['UNDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CLOCK','WEST'+PORT,'SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['ACROSS THE MAP','UP AND DOWN THE MAP','KIND OF CELL']},
+ start:()=>wake(),button:(b,d)=>{wake();x.btn(b,d)},key:(k,d)=>{wake();x.key(k,d)},turn:(i,d)=>{wake();x.enc(i,d)},master:v=>{vol=v*v*1.5;if(gain)gain.gain.value=vol}});
 const G=[[21,14,27,14,21],[31,21,31,21,21],[4,14,14,31,4],[31,17,21,17,31],[14,27,17,17,17]];
 $('five').innerHTML=[['FOUNT','Sends a signal from every open port, each RATE steps. LATE shifts it.','HIVE'],['GATE','Splits a signal to its other open ports. Hit on a shut side, every port swaps.','GATE'],['BELL','Rings one note and passes the signal on.','SHRINE'],['COURT','Holds up to 8 notes and plays the next one on each visit.','TOPIARY'],['TUNNEL','What goes in comes out of every other tunnel on its NET.','TUNNEL']].map((f,i)=>`<div><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="M0 3h1v1H0zM6 3h1v1H6z${G[i].map((r,y)=>[0,1,2,3,4].map(x=>r&16>>x?`M${1+x} ${1+y}h1v1h-1z`:'').join('')).join('')}"/></svg><b>${f[0]}</b><p>${f[1]} In arcologies: ${f[2]}.</p></div>`).join('');
 const dl=a=>a.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('');
@@ -99,8 +73,8 @@ $('ctl').innerHTML=dl([['SELECT','Move across the map'],['ALGORITHM','Move down 
 $('kb').innerHTML=dl([['A to K, Z to ,','Columns 1 to 8, 9 to 16'],['1 to 8','Rows'],['Arrow keys','Ports; with Shift, move the cursor'],['Space, Enter','PLAY, REC'],['Backspace','Undo'],['[ and ]','Previous, next cell'],['- and =','PRESETS']]);
 
 const bin=Uint8Array.from(atob($('w').textContent),c=>c.charCodeAt(0));
-WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
- const u8=()=>new Uint8Array(x.memory.buffer),cx=$('cv').getContext('2d'),im=cx.createImageData(240,240),px=new Uint32Array(im.data.buffer);
+WebAssembly.instantiate(bin,{}).then(({instance})=>{x=instance.exports;
+ const u8=()=>new Uint8Array(x.memory.buffer),cx=fm.canvas.getContext('2d'),im=cx.createImageData(240,240),px=new Uint32Array(im.data.buffer);
  const rgba=v=>{const r=v>>11,g=v>>5&63,b=v&31;return(0xff000000|(b<<3|b>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0};
  x.boot(44100);
  const KEY='insular-map-2',OLD='insular-map-1',n=x.mapsize();
@@ -112,46 +86,33 @@ WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
  const look=()=>x.ink(document.documentElement.classList.contains('day')?1:0);look();addEventListener('themechange',look);
  let last=dump();setInterval(()=>{if(x.carrying())return;const s=dump();if(s!==last){last=s;try{localStorage.setItem(KEY,s)}catch(e){}}},1500);
  /* sound: a script node, since a worklet file may not load in this frame; without it the clock below runs the map */
- let ac,gain,vol=.8,heard=0;
- const wake=()=>{
+ wake=()=>{
   if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
    try{ac=new A();x.rate(ac.sampleRate);gain=ac.createGain();gain.gain.value=vol;const sp=ac.createScriptProcessor(1024,0,2);
    sp.onaudioprocess=e=>{heard=performance.now();x.render(1024);const f=new Float32Array(x.memory.buffer);e.outputBuffer.getChannelData(0).set(f.subarray(x.left()>>2,(x.left()>>2)+1024));e.outputBuffer.getChannelData(1).set(f.subarray(x.right()>>2,(x.right()>>2)+1024))};
-   sp.connect(gain);gain.connect(ac.destination);window._sp=sp}catch(e){ac=null;$('st').textContent='This browser gave no sound; the map still runs.'}}
+   sp.connect(gain);gain.connect(ac.destination);window._sp=sp}catch(e){ac=null;$('spy').textContent='This browser gave no sound; the map still runs.'}}
   if(ac&&ac.state!=='running')ac.resume().catch(()=>{})};
- const ang=Array(8).fill(0);ang[7]=60;
- const turn=(i,d)=>{wake();ang[i]+=d*15;if(i===7){ang[7]=Math.max(-135,Math.min(135,ang[7]));vol=((ang[7]+135)/270)**2*1.5;if(gain)gain.gain.value=vol}else x.enc(i,d);$('e'+i).style.setProperty('--a',ang[i]+'deg');$('e'+i).setAttribute('aria-valuenow',Math.round(ang[i]/15))};
- $('e7').style.setProperty('--a','60deg');
- document.querySelectorAll('.kn').forEach(el=>{const i=+el.dataset.e;let y=null,a=0;const pos=e=>i===1?-e.clientY:e.clientY-e.clientX;
-  el.onpointerdown=e=>{wake();el.setPointerCapture(e.pointerId);y=pos(e);a=0};
-  el.onpointermove=e=>{if(y===null)return;const v=pos(e);a+=y-v;y=v;const s=Math.trunc(a/11);if(s){a-=s*11;turn(i,s)}};
-  el.onpointerup=el.onpointercancel=()=>{y=null};
-  let w=0;el.addEventListener('wheel',e=>{e.preventDefault();w+=i===1?e.deltaY:-e.deltaY;const s=Math.trunc(w/40);if(s){w=0;turn(i,Math.sign(s))}},{passive:false});
-  el.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key]*(i===1&&/n$|p$/.test(e.key)?-1:1);if(d){e.preventDefault();e.stopPropagation();turn(i,d)}}});
- const press=(el,d)=>{el.classList.toggle('dn',!!d);if(el.dataset.k)x.key(+el.dataset.k,d);else x.btn(+el.dataset.b,d)};
- document.querySelectorAll('#fm button').forEach(el=>{el.onpointerdown=e=>{e.preventDefault();wake();press(el,1)};
-  el.onpointerup=el.onpointercancel=el.onpointerleave=()=>{wake();if(el.classList.contains('dn'))press(el,0)};
-  el.onclick=e=>{if(e.detail===0){wake();press(el,1);press(el,0)}};el.oncontextmenu=e=>e.preventDefault()});
- const C='asdfghjkzxcvbnm,',P={' ':10,Enter:11,Backspace:0,ArrowUp:1,ArrowLeft:6,ArrowDown:7,ArrowRight:8};
- addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.length>1?e.key:e.key.toLowerCase(),onb=e.target.closest&&e.target.closest('a,button');
-  if(onb&&(k==='Enter'||k===' '))return;let i;if(e.shiftKey&&k.startsWith('Arrow')){e.preventDefault();turn(/t$/.test(k)?0:1,/Right|Down/.test(k)?1:-1);return}
-  if((i=C.indexOf(k))>=0&&k.length===1)x.key(WH[i],1);else if(k>='1'&&k<='8'&&k.length===1)x.key(BK[k-1],1);
-  else if(k in P){if(e.repeat){e.preventDefault();return}x.btn(P[k],1)}else if(k==='['||k===']')x.key(k===']'?22:20,1);else if(k==='-'||k==='=')turn(2,k==='='?1:-1);else return;
-  e.preventDefault();wake()});
+ const down={},C='asdfghjkzxcvbnm,',P={' ':10,Enter:11,Backspace:0,ArrowUp:1,ArrowLeft:6,ArrowDown:7,ArrowRight:8};
+ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||!fm.isOn())return;const k=e.key.length>1?e.key:e.key.toLowerCase(),onb=e.target.closest&&e.target.closest('a,button');
+  if(onb&&(k==='Enter'||k===' '))return;let i;if(e.shiftKey&&k.startsWith('Arrow')){e.preventDefault();fm.turn(/t$/.test(k)?0:1,/Right|Down/.test(k)?1:-1);return}
+  const at=(i=C.indexOf(k))>=0&&k.length===1?['key',WHITE[i]]:k>='1'&&k<='8'&&k.length===1?['key',BLACK[k-1]]:k in P?['btn',P[k]]:k==='['||k===']'?['key',k===']'?22:20]:null;
+  if(at){if(!e.repeat){down[e.code]=at;fm.press(...at,1)}}else if(k==='-'||k==='=')fm.turn(2,k==='='?1:-1);else return;
+  e.preventDefault()});
+ addEventListener('keyup',e=>{const at=down[e.code];if(at){delete down[e.code];fm.press(...at,0)}});
  const said=[],nm=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];let clk=0;
  const spy=()=>{let add=[];const k=x.crow_text();if(k)add=new TextDecoder().decode(u8().subarray(x.crow_buf(),x.crow_buf()+k)).trim().split('\n').map(l=>'crow  '+l);
   const e=x.midi_n(),d=new Uint32Array(x.memory.buffer,x.midi_buf(),64);for(let i=0;i<e;i++){const st=d[i]>>8&255,a=d[i]>>16&127,v=d[i]>>>24;if(st>=0x90&&st<0xa0)add.push('MIDI  ch '+(st-143)+'  '+nm[a%12]+(a/12-1|0)+'  velocity '+v);else if(st===0xFA)add.push('MIDI  start');else if(st===0xFC)add.push('MIDI  stop')}
   if(add.length){said.push(...add);said.splice(0,said.length-7);$('spy').textContent=said.join('\n')}};
- let t0=performance.now();let ik=-1;const lb=[],lk=[],cl=['','dim','lit'];
+ let t0=performance.now();let ik=-1;
  const frame=t=>{requestAnimationFrame(frame);if(t-t0<30)return;const dt=Math.min(t-t0,90);t0=t;
+  const q=x.pal(1);if(q!==ik){ik=q;document.documentElement.classList.toggle('day',x.pal(0)!==0);const v=rgba(q);document.documentElement.style.setProperty('--ink',`rgb(${v&255},${v>>8&255},${v>>16&255})`)}
+  if(!fm.isOn())return;   /* (SWITCH ON: then the power-on, from its first frame) */
   if(t-heard>250)for(let m=dt*44.1|0;m>0;m-=1024)x.render(Math.min(m,1024));
   x.draw();const c4=[0,1,2,3].map(i=>rgba(x.pal(i))),f=new Uint8Array(x.memory.buffer,x.screen(),14400);for(let i=0;i<57600;i++)px[i]=c4[f[(i/480|0)*120+(i%240>>1)]];cx.putImageData(im,0,0);
-  const q=x.pal(1);if(q!==ik){ik=q;document.documentElement.classList.toggle('day',x.pal(0)!==0);const v=rgba(q);document.documentElement.style.setProperty('--ink',`rgb(${v&255},${v>>8&255},${v>>16&255})`)}
   spy();
   const m=u8(),a=x.btns(),k=x.keys();
-  for(let i=0;i<14;i++)if(lb[i]!==m[a+i]){lb[i]=m[a+i];const c=$('b'+i).classList;c.remove('dim','lit');if(lb[i])c.add(cl[lb[i]])}
-  for(let i=0;i<27;i++)if(lk[i]!==m[k+i]){lk[i]=m[k+i];const c=$('k'+i).classList;c.remove('dim','lit');if(lk[i])c.add(cl[lk[i]])}};
+  fm.lights(i=>m[a+i],i=>m[k+i])};
  requestAnimationFrame(frame);window._x=x;
-}).catch(e=>{$('st').textContent='It did not start: '+e.message});
+}).catch(e=>{fm.fail('It did not start: '+e.message)});
 }
 </script></body></html>

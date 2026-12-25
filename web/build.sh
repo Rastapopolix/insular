@@ -10,6 +10,6 @@ cp build/insular.wasm build/site/
 python3 - <<'P'
 import base64
 w = base64.b64encode(open("build/insular.wasm", "rb").read()).decode()
-open("build/site/sim/index.html", "w").write(open("web/sim.html").read().replace("@@WASM@@", w))
+open("build/site/sim/index.html", "w").write(open("web/sim.html").read().replace("@@WASM@@", w).replace("@@SHELL@@", open("web/shell.js").read()))
 P
 ls -l build/insular.wasm
