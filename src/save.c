@@ -1,0 +1,131 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The saved maps: eight places in one flash sector, "INM1". The sector is kept whole in RAM (im): a load reads it there,
+ * a save changes it there and the host writes it when the music has stopped (ui.c), since an erase stops the sound.
+ *     0  "INM1", a count of writes, the CRC-32 of all SV_LEN bytes (its own field as 0)
+ *    12  SV_VER, the place saved last (1 .. 8; 0 none: what power-on brings back), 0, 0
+ *    16  each place's length (u16; 0: empty)
+ *    32  the maps, place 1's first, with no gaps; then FF
+ * A map: its head's length, the head (HEAD_), then its placed cells: where, type << 4 | ports, how many bytes, the bytes
+ * (USES). FIXED: only add to the end of HEAD_ or of a cell's list; a new cell takes the next type. A cell that isn't
+ * known is stepped over by its length, and a value that isn't there keeps its default.
+ * One sector, so no second copy: a power cut during a write can lose every map in it. */
+#include "save.h"
+#ifndef INS_POOL
+#define INS_POOL
+#endif
+#define SV_MAGIC 0x314D4E49u                                   /* "INM1" */
+#define SV_VER 1u
+#define SV_MAPS 32u                                            /* where they start */
+#define SV_ROOM (SV_LEN - SV_MAPS)
+#define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
+#define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
+static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin)};
+#define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
+static const uint8_t USES[T_COUNT][14] = {                     /* what each cell keeps: places in cell_t */
+    {0}, {AT(rate), AT(late)}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len)},
+    {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len)}, {AT(net)}};
+static const uint8_t NUSE[T_COUNT] = {0, 2, 0, 5, 14, 1};
+#define REC_MAX (1u + sizeof HEAD_ + NCELL * 17u)
+_Static_assert(REC_MAX <= SV_ROOM, "a full map of courts fits");
+_Static_assert(T_COUNT <= 16, "a type in four bits");
+static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
+static uint8_t state;                                          /* SV_* below */
+enum { ST_NONE, ST_BLANK, ST_OURS, ST_OTHER, ST_NEWER };       /* no flash; nothing there; maps; something else's, or torn; a later Insular's */
+
+static uint32_t r16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+static void w16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static uint32_t r32(const uint8_t *p) { return r16(p) | r16(p + 2) << 16; }
+static void w32(uint8_t *p, uint32_t v) { w16(p, v); w16(p + 2, v >> 16); }
+static uint32_t crc(void)
+{
+    uint32_t c = 0xFFFFFFFFu, i, j;
+    for (i = 0; i < SV_LEN; i++) {
+        c ^= i >= 8u && i < 12u ? 0u : im[i];
+        for (j = 0; j < 8u; j++) c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
+    }
+    return ~c;
+}
+static uint32_t len_(int n) { return r16(im + 14 + 2 * n); }   /* place n, 1 .. SV_N */
+static uint32_t at_(int n) { uint32_t a = SV_MAPS; int i; for (i = 1; i < n; i++) a += len_(i); return a; }
+static void none(void) { uint32_t i; for (i = 0; i < SV_LEN; i++) im[i] = i < SV_MAPS ? 0u : 0xFFu; }
+
+void sv_boot(void)                                             /* what the sector holds; nothing is written */
+{
+    uint32_t i, ff = 1, zero = 1;
+    if (!sv_host_read(im)) { none(); state = ST_NONE; return; }
+    for (i = 0; i < SV_LEN; i++) { ff &= im[i] == 0xFFu; zero &= !im[i]; }
+    state = ST_OTHER;
+    if (ff || zero) state = ST_BLANK;
+    else if (r32(im) == SV_MAGIC && r32(im + 8) == crc()) state = im[12] == SV_VER && at_(SV_N + 1) <= SV_LEN ? ST_OURS : im[12] > SV_VER ? ST_NEWER : ST_OTHER;
+    if (state != ST_OURS) none();
+}
+int sv_used(int n) { return n >= 1 && n <= SV_N && len_(n) != 0; }
+int sv_last(void) { return sv_used(im[13]) ? im[13] : 0; }
+int sv_free(void) { int n; for (n = 1; n <= SV_N; n++) if (!len_(n)) return n; return 0; }
+
+static uint32_t pack(const map_t *m)                           /* into rec; 0: no cells */
+{
+    const uint8_t *b = (const uint8_t *)m;
+    uint32_t i, k, n = 0, cells = 0;
+    rec[n++] = (uint8_t)sizeof HEAD_;
+    for (k = 0; k < sizeof HEAD_; k++) rec[n++] = b[HEAD_[k]];
+    for (i = 0; i < NCELL; i++) {
+        const cell_t *c = &m->c[i];
+        if (!c->type || c->type >= T_COUNT) continue;
+        cells++;
+        rec[n++] = (uint8_t)i; rec[n++] = (uint8_t)(c->type << 4 | (c->ports & 15u)); rec[n++] = NUSE[c->type];
+        for (k = 0; k < NUSE[c->type]; k++) rec[n++] = ((const uint8_t *)c)[USES[c->type][k]];
+    }
+    return cells ? n : 0;
+}
+int sv_get(int n, map_t *m)                                    /* 1: place n's map in m (its values not yet checked: ui.c does) */
+{
+    const uint8_t *p, *e;
+    uint32_t i, k, h;
+    if (!sv_used(n)) return 0;
+    p = im + at_(n); e = p + len_(n);
+    for (i = 0; i < sizeof *m; i++) ((uint8_t *)m)[i] = 0;
+    m->ver = 2;
+    for (i = 0; i < NCELL; i++) cell_init(&m->c[i], T_NONE);
+    h = *p++;
+    if (h > (uint32_t)(e - p)) return 0;
+    for (k = 0; k < h && k < sizeof HEAD_; k++) ((uint8_t *)m)[HEAD_[k]] = p[k];
+    for (p += h; e - p >= 3; p += k) {
+        uint32_t at = p[0], t = p[1] >> 4, ports = p[1] & 15u;
+        k = p[2]; p += 3;
+        if (k > (uint32_t)(e - p)) break;
+        if (at >= NCELL || !t || t >= T_COUNT) continue;       /* (a later Insular's cell: left out) */
+        m->c[at].type = (uint8_t)t; m->c[at].ports = (uint8_t)ports;
+        for (i = 0; i < k && i < NUSE[t]; i++) ((uint8_t *)&m->c[at])[USES[t][i]] = p[i];
+    }
+    return 1;
+}
+int sv_put(int n, const map_t *m, int over)                    /* m into place n, in RAM: sv_write puts it in the flash. A map without cells empties the place */
+{
+    uint32_t len, was, at, end, i;
+    if (n < 1 || n > SV_N) return SV_FULL;
+    if (state == ST_NONE) return SV_NOFLASH;
+    if (state == ST_NEWER) return SV_NEWER;
+    len = pack(m);
+    was = len_(n);
+    if (!len && !was) return SV_NOTHING;
+    if (state == ST_OTHER && !over) return SV_OTHER;
+    at = at_(n); end = at_(SV_N + 1);
+    if (end - was + len > SV_LEN) return SV_NOROOM;
+    if (len < was) for (i = at + was; i < end; i++) im[i - was + len] = im[i];
+    if (len > was) for (i = end; i-- > at + was;) im[i - was + len] = im[i];
+    for (i = 0; i < len; i++) im[at + i] = rec[i];
+    for (i = end - was + len; i < SV_LEN; i++) im[i] = 0xFF;
+    w16(im + 14 + 2 * n, len);
+    if (len) im[13] = (uint8_t)n; else if (im[13] == n) im[13] = 0;
+    state = ST_OURS;
+    return len ? SV_OK : SV_CLEARED;
+}
+int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
+{
+    if (state != ST_OURS) return 0;
+    w32(im, SV_MAGIC); w32(im + 4, r32(im + 4) + 1u);
+    im[12] = SV_VER; im[14] = im[15] = 0;
+    w32(im + 8, crc());
+    return sv_host_write(im);
+}

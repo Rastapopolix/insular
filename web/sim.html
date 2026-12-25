@@ -78,7 +78,7 @@ dl{display:grid;grid-template-columns:minmax(118px,auto) minmax(0,1fr);gap:7px 2
 <section class="band do"><h2>Five kinds of cell</h2><div class="five" id="five"></div></section>
 <section class="band"><div class="two"><div><h2>The panel</h2><dl id="ctl"></dl></div><div><h2>From a computer keyboard</h2><dl id="kb"></dl>
 <h2 style="margin-top:30px">What this version leaves out</h2>
-<p>The other cells, and saving on the FM-1: a map there is gone at power-off. This page keeps your last one. It has not run on a real FM-1.</p>
+<p>The other cells. It has not run on a real FM-1.</p>
 <p>The idea is Tyler Etters' <a href="https://norns.community/arcologies/">arcologies</a> for monome norns. One rule differs: here a closed port is a wall, except on a GATE.</p></div></div></section></main>
 <script id="w" type="text/plain">@@WASM@@</script>
 <script>
@@ -93,20 +93,21 @@ $('p').innerHTML=BK.map((k,i)=>`<button data-k="${k}" id="k${k}" aria-label="${i
 const G=[[21,14,27,14,21],[31,21,31,21,21],[4,14,14,31,4],[31,17,21,17,31],[14,27,17,17,17]];
 $('five').innerHTML=[['FOUNT','Sends a signal from every open port, each RATE steps. LATE shifts it.','HIVE'],['GATE','Splits a signal to its other open ports. Hit on a shut side, every port swaps.','GATE'],['BELL','Rings one note and passes the signal on.','SHRINE'],['COURT','Holds up to 8 notes and plays the next one on each visit.','TOPIARY'],['TUNNEL','What goes in comes out of every other tunnel on its NET.','TUNNEL']].map((f,i)=>`<div><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="M0 3h1v1H0zM6 3h1v1H6z${G[i].map((r,y)=>[0,1,2,3,4].map(x=>r&16>>x?`M${1+x} ${1+y}h1v1h-1z`:'').join('')).join('')}"/></svg><b>${f[0]}</b><p>${f[1]} In arcologies: ${f[2]}.</p></div>`).join('');
 const dl=a=>a.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('');
-$('ctl').innerHTML=dl([['SELECT','Move across the map'],['ALGORITHM','Move down the map (clockwise) or up'],['White keys','Jump to a column, 1 to 16'],['Black keys','Jump to a row, 1 to 8. The last three: previous cell, next cell, hear it'],['REC','Place a cell, or take it away'],['SEL, HOME, SAVE, ARP','The north, west, south and east ports: they sit like arrow keys'],['Knobs 1 to 4','The chosen cell; on a gate, its four ports. After GLO: BPM, root, scale, echo'],['PRESETS','Which kind of cell. After GLO: the ink, six colours'],['GLO twice','SETUP: USB host for crow, MIDI clock out, a crow clock output, and crow input 1 as the clock'],['EDIT','Pick a cell up, then put it down'],['ENV','Where a bell or court plays: FM-1, MIDI, CROW, JF, W/'],['LFO','Copy a cell; on an open square, paste it'],['OCT-, OCT+','The cell an octave down or up'],['FX','Undo, eight deep'],['SEQ','One step, while stopped'],['GLO, then ALGORITHM','The four maps. FX brings yours back']]);
+$('ctl').innerHTML=dl([['SELECT','Move across the map'],['ALGORITHM','Move down the map (clockwise) or up'],['White keys','Jump to a column, 1 to 16'],['Black keys','Jump to a row, 1 to 8. The last three: previous cell, next cell, hear it'],['REC','Place a cell, or take it away'],['SEL, HOME, SAVE, ARP','The north, west, south and east ports: they sit like arrow keys'],['Knobs 1 to 4','The chosen cell; on a gate, its four ports. After GLO: BPM, root, scale, echo'],['PRESETS','Which kind of cell. After GLO: the ink, six colours'],['GLO twice','SETUP: USB host for crow, MIDI clock out, a crow clock output, and crow input 1 as the clock'],['EDIT','Pick a cell up, then put it down'],['ENV','Where a bell or court plays: FM-1, MIDI, CROW, JF, W/'],['LFO','Copy a cell; on an open square, paste it'],['OCT-, OCT+','The cell an octave down or up'],['FX','Undo, eight deep'],['SEQ','One step, while stopped'],['GLO, then ALGORITHM','The four starter maps, then your saved ones, 1 to 8. FX brings yours back'],['GLO, then SAVE','Save the map. This page keeps them in your browser, not on an FM-1']]);
 $('kb').innerHTML=dl([['A to K, Z to ,','Columns 1 to 8, 9 to 16'],['1 to 8','Rows'],['Arrow keys','Ports; with Shift, move the cursor'],['Space, Enter','PLAY, REC'],['Backspace','Undo'],['[ and ]','Previous, next cell'],['- and =','PRESETS']]);
 
 const bin=Uint8Array.from(atob($('w').textContent),c=>c.charCodeAt(0));
 WebAssembly.instantiate(bin,{}).then(({instance:{exports:x}})=>{
  const u8=()=>new Uint8Array(x.memory.buffer),cx=$('cv').getContext('2d'),im=cx.createImageData(240,240),px=new Uint32Array(im.data.buffer);
  const rgba=v=>{const r=v>>11,g=v>>5&63,b=v&31;return(0xff000000|(b<<3|b>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0};
- x.boot(44100);
+ const SK='insular-saved-1';try{const s=localStorage.getItem(SK);if(s){const d=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(d.length===x.store_len())u8().set(d,x.store())}}catch(e){}
+ x.boot(44100);let sn=x.saved();
  const KEY='insular-map-2',OLD='insular-map-1',n=x.mapsize();
  const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),load=d=>{if(d.length===n&&d[0]===2)u8().set(d,x.map())},dump=()=>btoa(String.fromCharCode(...u8().slice(x.map(),x.map()+n)));
  /* a map from the first version: 18 bytes a cell, now 21 with where it plays */
  const older=d=>{if(d.length!==2312||d[0]!==1)return d;const o=new Uint8Array(n);o.set(d.subarray(0,7));o[0]=2;for(let i=0;i<128;i++){o.set(d.subarray(8+18*i,26+18*i),12+21*i);o[12+21*i+20]=2}return o};
  try{const s=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(s)load(older(bytes(s)))}catch(e){}
- let last=dump();setInterval(()=>{if(x.carrying())return;const s=dump();if(s!==last){last=s;try{localStorage.setItem(KEY,s)}catch(e){}}},1500);
+ let last=dump();setInterval(()=>{if(x.saved()!==sn){sn=x.saved();try{localStorage.setItem(SK,btoa(String.fromCharCode(...u8().slice(x.store(),x.store()+x.store_len()))))}catch(e){}}if(x.carrying())return;const s=dump();if(s!==last){last=s;try{localStorage.setItem(KEY,s)}catch(e){}}},1500);
  /* sound: a script node, since a worklet file may not load in this frame; without it the clock below runs the map */
  let ac,gain,vol=.8,heard=0;
  const wake=()=>{

@@ -2,6 +2,7 @@
  * The FM-1's panel and its 240 x 240 screen: SELECT and ALGORITHM move the cursor
  * across and down; 16 white keys jump to a column, the first 8 black keys to a row. */
 #include "out.h"
+#include "save.h"
 #include "mo_font.h"
 #ifndef INS_POOL
 #define INS_POOL
@@ -20,23 +21,27 @@ static cell_t clip_, carried;
 enum { P_CELL, P_OUT, P_CITY, P_SETUP };                      /* the cell; where it plays (ENV); the map's; the connections (GLO) */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
+static int slot_;                                              /* the place the map is in, 1 .. SV_N; 0: a starter map */
+static uint8_t from_;                                          /* the place this map was loaded from or saved in: another one is not written over unasked */
+static uint8_t wait_, quiet_, sure_;                           /* the place of a save to write; frames since PLAY stopped; SAVE again writes over */
 
 /* ---- undo: whole maps, the last eight changes; one knob's turn counts once ---- */
 #define NUNDO 8
 static map_t undo[NUNDO] INS_POOL;
+static uint8_t un_from[NUNDO];
 static uint32_t un_n, un_at, un_key, un_t;
 static void say(const char *s) { msg = s; msg_t = 45; }
 static void change(uint32_t key)                               /* call before a change; key 0 never joins the last one */
 {
     if (key && key == un_key && ticks - un_t < 45u) { un_t = ticks; return; }
-    undo[un_at] = M; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    undo[un_at] = M; un_from[un_at] = from_; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
     un_key = key; un_t = ticks;
 }
 static void do_undo(void)
 {
     if (!un_n) { say("NO UNDO LEFT"); return; }
     un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; un_key = 0;
-    M = undo[un_at]; carry = -1; say("UNDONE");
+    M = undo[un_at]; from_ = un_from[un_at]; carry = -1; say("UNDONE");
 }
 
 /* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
@@ -82,6 +87,59 @@ void ui_map(int n)
     run_cmd(C_REWIND);
     cur = T[n].n ? T[n].s[0].y * GW + T[n].s[0].x : 3 * GW + 1;
     say(MAPNAME[n]);
+}
+
+/* ---- the saved maps (save.c). On CITY, ALGORITHM goes on past the starter maps to places 1 .. 8: one with a map brings it
+ * in, an empty one leaves the map alone. SAVE there puts the map in the place it is in, or in the first empty one ---- */
+static void tidy(map_t *t);
+static map_t in_ INS_POOL;
+static char said_[16];
+static void say_map(int n, const char *a)                      /* "MAP 3" and a */
+{
+    int i = 0;
+    said_[i++] = 'M'; said_[i++] = 'A'; said_[i++] = 'P'; said_[i++] = ' '; said_[i++] = (char)('0' + n);
+    while (*a && i < 15) said_[i++] = *a++;
+    said_[i] = 0; say(said_);
+}
+static int load(int n)
+{
+    int i;
+    if (!sv_get(n, &in_)) return 0;
+    tidy(&in_);
+    M = in_; from_ = (uint8_t)n; carry = -1; cstep = 0;
+    run_cmd(C_REWIND);
+    for (i = 0; i < NCELL - 1 && !M.c[i].type; i++) {}
+    cur = i;
+    return 1;
+}
+static void write_now(void)
+{
+    int n = wait_;
+    wait_ = 0;
+    if (sv_write()) say_map(n, sv_used(n) ? " SAVED" : " CLEARED"); else say("SAVE FAILED");
+}
+static void save_map(void)
+{
+    static const char *const NO[] = {"", "", "NOTHING TO SAVE", "NO ROOM LEFT", "ALL 8 ARE FULL", "OVERWRITE? SAVE", "NEWER MAPS HERE", "NO FLASH"};
+    int n = slot_ ? slot_ : sv_free(), r, over = sure_ && msg_t;
+    sure_ = 0;
+    if (carry >= 0) { say("PUT CELL DOWN"); return; }
+    r = sv_used(n) && from_ != n && !over ? SV_OTHER : sv_put(n, &M, over);
+    if (r > SV_CLEARED) { say(NO[r]); if (r == SV_OTHER) { sure_ = 1; msg_t = 120; } return; }
+    slot_ = n; from_ = wait_ = (uint8_t)n;
+    if (playing) say_map(n, " AT STOP"); else write_now();
+}
+static void save_frame(void)                                   /* a save made while playing: written 1.5 s after a stop */
+{
+    if (playing) { quiet_ = 0; return; }
+    if (quiet_ < 45u) { quiet_++; return; }
+    if (wait_) write_now();
+}
+void ui_boot(void)                                             /* power-on: the map saved last, or STREET */
+{
+    slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0;
+    sv_boot(); ui_map(0);
+    if (sv_last() && load(sv_last())) { slot_ = sv_last(); say_map(slot_, ""); }
 }
 
 /* ---- actions ---- */
@@ -155,6 +213,7 @@ void ui_btn(int b, int down)
     cell_t *c = &M.c[cur];
     int i;
     if (b < 0 || b >= B_COUNT || !down) return;
+    if (b == B_SAVE && page == P_CITY) { save_map(); return; }
     if (PORT[b]) {
         page = P_CELL;
         if (carry >= 0) return;
@@ -207,7 +266,15 @@ void ui_enc(int e, int d)
         else cur = lim(cur / GW + d, 0, GH - 1) * GW + cur % GW;
         cstep = 0; if (page > P_OUT) page = P_CELL; return;
     }
-    if (e == K_ALGO) { change(0x9000u); ui_map(((map_no % NMAP + d) % NMAP + NMAP) % NMAP); return; }
+    if (e == K_ALGO) {                                          /* the starter maps, then the saved ones */
+        int n = slot_ ? NMAP - 1 + slot_ : map_no % NMAP;
+        n = ((n + d) % (NMAP + SV_N) + NMAP + SV_N) % (NMAP + SV_N);
+        if (n < NMAP) { change(0x9000u); slot_ = from_ = 0; ui_map(n); return; }
+        slot_ = n - NMAP + 1;
+        if (!sv_used(slot_)) { say_map(slot_, " IS EMPTY"); return; }
+        change(0x9000u); load(slot_); say_map(slot_, "");
+        return;
+    }
     if (e == K_PRESETS && page == P_CITY) { static const char *const IN[6] = {"YELLOW", "WHITE", "GREEN", "BLUE", "LILAC", "PINK"}; M.ink = (uint8_t)((M.ink % 6 + d % 6 + 6) % 6); say(IN[M.ink]); return; }
     if (e == K_PRESETS) {
         page = P_CELL;
@@ -274,18 +341,15 @@ void ui_enc(int e, int d)
     }
 }
 
-/* a map from outside (link.c, the web): every value into range, the courts' places kept so the city plays on. 0: not a map */
-int ui_take(const map_t *in)
+/* a map from outside (the flash, link.c, the web): every value into range */
+static void tidy(map_t *t)
 {
-    static map_t t INS_POOL;
     static const uint8_t HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
     int i, k;
-    if (in->ver != 2) return 0;
-    t = *in;
-    t.bpm = (uint8_t)lim(t.bpm, 40, 220); t.root %= 12; t.scale &= 7; t.echo = (uint8_t)lim(t.echo, 0, 90);
-    t.home %= NMAP; t.ink %= 6; t.mclk = !!t.mclk; t.cclk = (uint8_t)lim(t.cclk, 0, 4); t.cin = !!t.cin;
+    t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale &= 7; t->echo = (uint8_t)lim(t->echo, 0, 90);
+    t->home %= NMAP; t->ink %= 6; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = !!t->cin;
     for (i = 0; i < NCELL; i++) {
-        cell_t *c = &t.c[i];
+        cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
         c->ports = c->type ? c->ports & 15 : 0;
         c->rate = (uint8_t)lim(c->rate, 1, 64); c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
@@ -293,10 +357,20 @@ int ui_take(const map_t *in)
         c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); c->walk &= 3; c->net = (uint8_t)lim(c->net, 1, 8);
         c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
         c->at = c->dir = 0;
+    }
+}
+/* one from the editor: the courts' places kept, so the city plays on. 0: not a map */
+int ui_take(const map_t *in)
+{
+    int i;
+    if (in->ver != 2) return 0;
+    in_ = *in; tidy(&in_);
+    for (i = 0; i < NCELL; i++) {
+        cell_t *c = &in_.c[i];
         if (c->type == M.c[i].type && M.c[i].at < c->size) { c->at = M.c[i].at; c->dir = M.c[i].dir; }
     }
     change(0xB000u);                                           /* (live from the editor: a run of them is one UNDO) */
-    M = t; carry = -1; cstep = 0;
+    M = in_; carry = -1; cstep = 0;
     return 1;
 }
 
@@ -418,6 +492,7 @@ void ui_draw(void)
     uint32_t i;
     int h, k, x, y, cx = cur % GW, cy = cur / GW;
     ticks++; if (msg_t) msg_t--;
+    save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
     /* header: what is under the cursor, where it is, the tempo */
@@ -511,6 +586,9 @@ void ui_draw(void)
     if (page == P_SETUP) {                                     /* what is there: inverted */
         if (crow_here) inv("CROW", 4, 112); else text("CROW", 4, 112, DIM);
         text(crow_here ? "CONNECTED" : host_on ? "NOT FOUND" : "HOST IS OFF", 34, 112, DIM);
+    } else if (page == P_CITY && slot_) {                      /* the places: ink, a map in it; faint, empty; inverted, this one */
+        text("MAP", 4, 112, DIM);
+        for (k = 1; k <= SV_N; k++) { if (k == slot_) inv(num(k), 20 + k * 11, 112); else text(num(k), 20 + k * 11, 112, sv_used(k) ? INK : FAINT); }
     } else if (page == P_CITY) for (k = 0; k < NMAP; k++) { if (k == map_no % NMAP) inv(TAB[k], 4 + k * 30, 112); else text(TAB[k], 4 + k * 30, 112, DIM); }
     else {
         int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2;
@@ -528,7 +606,7 @@ void ui_draw(void)
         led_key[WK[cx]] = led_key[BK[cy]] = 2;
         for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
         led_btn[B_PLAY] = playing ? 2 : 1; led_btn[B_REC] = c->type ? 2 : 1; led_btn[B_GLO] = page >= P_CITY ? 2 : 1; led_btn[B_ENV] = page == P_OUT ? 2 : 1; led_btn[B_EDIT] = carry >= 0 ? 2 : 1;
-        led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ ? 2 : 1; led_btn[B_SAVE] = c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;
+        led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ ? 2 : 1; led_btn[B_SAVE] = page == P_CITY ? (wait_ ? 2 : 1) : c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;
     }
 }
 int ui_carrying(void) { return carry >= 0; }

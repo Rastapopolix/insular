@@ -1,10 +1,11 @@
-/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/link.c && ./a.out */
+/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/save.c src/link.c && ./a.out */
 #include "out.h"
+#include "save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,float*,uint32_t,uint32_t,float);
-void ui_map(int); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
+void ui_map(int); void ui_boot(void); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
 extern int cur;
 static char log_[60000]; static int t, bad, fuzz;
 void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
@@ -17,6 +18,33 @@ static void is(const char*n,const char*w){int ok=!strcmp(log_,w);printf("%s %s\n
 static void run(int n){eng_rewind();log_[0]=0;for(t=0;t<n;t++)eng_step(out);}
 static void ms(int n){for(n=n*441/320;n>0;n--)run_block(32);}
 static void crow(void){uint8_t b[65];uint32_t n;log_[0]=0;while((n=crow_take_(b,64))){b[n]=0;strcat(log_,(char*)b);}}
+static uint8_t chip_[SV_LEN];static int wr;                     /* the sector */
+int sv_host_read(uint8_t*b){memcpy(b,chip_,SV_LEN);return 1;}int sv_host_write(const uint8_t*b){memcpy(chip_,b,SV_LEN);wr++;return 1;}
+static void yes(const char*n,int ok){printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok)bad=1;}
+static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rate=1+rand()%64;c->late=rand()%c->rate;for(k=0;k<8;k++)c->note[k]=rand()%36;c->vel=1+rand()%127;c->size=1+rand()%8;c->walk=rand()%4;c->net=1+rand()%8;c->out=O_MIDI;c->och=1+rand()%16;c->len=1+rand()%64;}
+/* what a map sounds like and shows: each cell's own values */
+static int same(const map_t*a,const map_t*b){int i;if(memcmp((char*)a+1,(char*)b+1,9))return 0;for(i=0;i<128;i++){const cell_t*x=a->c+i,*y=b->c+i;if(x->type!=y->type||x->ports!=y->ports)return 0;
+ if(x->type==T_FOUNT&&(x->rate!=y->rate||x->late!=y->late))return 0;if(x->type==T_TUNNEL&&x->net!=y->net)return 0;
+ if(x->type==T_BELL||x->type==T_COURT){if(memcmp(x->note,y->note,x->type==T_BELL?1:8)||x->vel!=y->vel||x->out!=y->out||x->och!=y->och||x->len!=y->len)return 0;if(x->type==T_COURT&&(x->size!=y->size||x->walk!=y->walk))return 0;}}return 1;}
+static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN];
+ memset(chip_,255,SV_LEN);sv_boot();yes("saving: an erased sector is empty",!sv_free()==0&&sv_free()==1&&!sv_last());
+ for(n=1;n<=8;n++){map_clear();for(i=0;i<128;i++)if(rand()%6==0)any(&M.c[i],1+rand()%5);M.bpm=40+n;M.root=n;a[n]=M;fine&=sv_put(n,&M,0)==SV_OK;}
+ sv_write();sv_boot();for(n=1;n<=8;n++)fine&=sv_get(n,&g)&&same(&a[n],&g);yes("  eight maps kept and read back",fine&&sv_last()==8&&!sv_free());
+ for(k=0;k<4000;k++){n=1+rand()%8;map_clear();for(i=0;i<128;i++)if(rand()%20<rand()%9)any(&M.c[i],1+rand()%5);{int r=sv_put(n,&M,0);if(r==SV_OK||r==SV_CLEARED||r==SV_NOTHING)a[n]=M;else fine&=r==SV_NOROOM;}
+  if(k%10==0){sv_write();sv_boot();}for(i=1;i<=8;i++){if(sv_used(i))fine&=sv_get(i,&g)&&same(&a[i],&g);else{int j,c=0;for(j=0;j<128;j++)c+=a[i].c[j].type!=0;fine&=!c;}}}
+ yes("  4000 saves over each other: the other maps untouched",fine);
+ memset(chip_,255,SV_LEN);sv_boot();map_clear();for(i=0;i<128;i++)any(&M.c[i],T_COURT);a[1]=M;fine=sv_put(1,&M,0)==SV_OK&&sv_put(2,&M,0)==SV_NOROOM&&sv_get(1,&g)&&same(&a[1],&g)&&!sv_used(2);yes("  a full map fits; a second is refused, the first safe",fine);
+ map_clear();yes("  an empty map clears the place",sv_put(1,&M,0)==SV_CLEARED&&!sv_used(1)&&!sv_last()&&sv_put(1,&M,0)==SV_NOTHING);
+ put(0,0,T_FOUNT,E_);put(3,0,T_BELL,W_);sv_put(1,&M,0);sv_write();memcpy(keep,chip_,SV_LEN);
+ for(k=0,fine=1;k<SV_LEN;k++){memcpy(chip_,keep,SV_LEN);chip_[k]^=1<<k%8;sv_boot();fine&=!sv_used(1);}yes("  any damaged bit: read as empty",fine);
+ fine=sv_put(1,&M,0)==SV_OTHER&&!sv_used(1)&&sv_put(1,&M,1)==SV_OK;yes("  something else there: only over it when told to",fine);
+ /* a cell of a later Insular (type 9) between two of ours, and a longer bell */
+ {uint8_t*r=keep+32;static const uint8_t t[]={9,100,1,2,0,0,1,0,0,0, 0,0x12,2,8,0, 1,0x9F,4,1,2,3,4, 3,0x38,7,12,90,1,5,3,77,78};uint32_t c=~0u;int j;memset(r,255,SV_LEN-32);memcpy(r,t,sizeof t);keep[16]=sizeof t;keep[17]=0;
+  for(k=0;k<SV_LEN;k++){c^=k>=8&&k<12?0:keep[k];for(j=0;j<8;j++)c=c&1?c>>1^0xEDB88320u:c>>1;}c=~c;for(k=0;k<4;k++)keep[8+k]=c>>8*k;memcpy(chip_,keep,SV_LEN);sv_boot();
+  yes("  a later Insular's cell is left out, the rest read",sv_get(1,&g)&&g.c[0].type==T_FOUNT&&!g.c[1].type&&g.c[3].type==T_BELL&&g.c[3].note[0]==12&&g.c[3].len==3);
+  keep[12]=2;c=~0u;for(k=0;k<SV_LEN;k++){c^=k>=8&&k<12?0:keep[k];for(j=0;j<8;j++)c=c&1?c>>1^0xEDB88320u:c>>1;}c=~c;for(k=0;k<4;k++)keep[8+k]=c>>8*k;memcpy(chip_,keep,SV_LEN);sv_boot();
+  yes("  a later format is never written over",sv_put(1,&M,1)==SV_NEWER);}
+ memset(chip_,255,SV_LEN);sv_boot();wr=0;}
 int main(void){
   static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
   map_clear();put(0,0,1,E_)->rate=16;put(3,0,3,W_|E_);put(7,0,3,W_);run(20);is("distance is time","2:3,0 6:7,0 18:3,0 ");
@@ -57,7 +85,7 @@ int main(void){
    for(k=1;k<nc;k++)tell(f+7+71*k,71);tell(take,6);ok=sx[sxn-2]==1&&M.home==3;printf("%s  one with a part missing is refused\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    map_t junk;for(k=0;k<20000;k++){for(i=0;i<(int)sizeof junk;i++)((uint8_t*)&junk)[i]=rand();junk.ver=2;if(k%100==0){ui_take(&junk);run_cmd(k%200?C_PLAY:C_STEP);ui_draw();}run_block(32);}
    puts("ok     damaged maps are made safe");if(playing){run_cmd(C_PLAY);run_block(32);}}
-  fuzz=1;ui_map(0);srand(1);
+  saves();fuzz=1;ui_boot();srand(1);
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
     if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}

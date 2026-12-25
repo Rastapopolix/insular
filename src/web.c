@@ -2,9 +2,10 @@
  * The browser's host. The output layer runs as on the FM-1 (a crow always "connected"), so the page can show the lines
  * and MIDI it would send; every note is heard on the FM-1's voice too (INS_MONITOR). */
 #include "out.h"
+#include "save.h"
 #define X(n) __attribute__((export_name(#n), used))
 void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
-void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int);
+void ui_map(int); void ui_boot(void); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int);
 extern uint8_t fb[], led_key[], led_btn[], host_on, host_wants;
 static float L[4096], R[4096], SR_ = 44100.f;
 static uint32_t mq[64], mw; static uint8_t cb[256];
@@ -12,7 +13,14 @@ void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
 X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, mem); } run_boot(r); }
-X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_map(0); }
+/* the FM-1's flash sector, here: the page fills it before boot and keeps it when saved() moves on */
+static uint8_t sector[SV_LEN]; static uint32_t saves;
+int sv_host_read(uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) b[i] = sector[i]; return 1; }
+int sv_host_write(const uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) sector[i] = b[i]; saves++; return 1; }
+X(store) uint8_t *store(void) { return sector; }
+X(store_len) uint32_t store_len(void) { return SV_LEN; }
+X(saved) uint32_t saved(void) { return saves; }
+X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_boot(); }
 X(render) void render(uint32_t n)
 {
     uint32_t at;
