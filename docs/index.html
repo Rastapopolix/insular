@@ -13,7 +13,7 @@
 <style>
 .hero { padding: 24px 0 56px; } .hero canvas { width: 100%; aspect-ratio: 120/64; border: 2px solid var(--ink); cursor: pointer; }
 .hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; }
-.by { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; } .by img { width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); } .by p { flex: 1 1 320px; margin: 0; max-width: 66ch; }
+.by { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; } .by img { width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); } .by > div { flex: 1 1 320px; } .by .px { display: block; font-size: 16px; line-height: 1; margin-bottom: 8px; } .by p { margin: 0; max-width: none; } .by p + p { margin-top: 16px; max-width: 48ch; }   /* (the picture as tall as its words: tessera-notes makers-mark.md) */
 </style>
 </head>
 <body>
@@ -39,7 +39,9 @@
 <tr><th>W/ synth</th><td>Over ii too, four plucked voices.</td></tr></table></div></section>
 <section><h2>Where it is now</h2><div class="box"><p><b>This is a first test build.</b> It compiles for the FM-1 and passes its tests on a PC, but nobody has confirmed it on a real FM-1 or a real crow yet.</p>
 <p>The FM-1 doesn't save maps yet: they are gone when you switch off. Keep them in the <a href="editor/">web editor</a>, which reads and sends them over USB.</p></div></section>
-<footer class="by"><img class="pix" src="img/mark.png" width="184" height="184" alt="Theo Dainis's maker's mark: a herdboy playing a flute, riding an ox home, drawn as a street plan"><p>Insular is by Theo Dainis and Claude, GPL-3.0, on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE.</p></footer>
+<footer class="by"><img class="pix" src="img/mark.png" width="184" height="184" alt="Theo Dainis's maker's mark: a herdboy playing a flute, riding an ox home, drawn as a street plan"><div><span class="px">BY THEO DAINIS AND CLAUDE</span>
+<p>Built on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. GPL-3.0.</p>
+<p>The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE. M-VAVE and FM-1 are trademarks of their respective owners.</p></div></footer>
 </div>
 <script type="module">
 import { drawMap } from "./js/site.js"; import { engine } from "./js/engine.js";
