@@ -5,7 +5,7 @@
 #include <string.h>
 void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,float*,uint32_t,uint32_t,float);
 void ui_map(int); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
-extern int cur;
+extern int cur; extern uint8_t ev_cell[];
 static char log_[60000]; static int t, bad, fuzz;
 void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
 void link_byte(uint8_t);void link_run(void);static uint8_t sx[9000];static int sxn;
@@ -57,6 +57,13 @@ int main(void){
    for(k=1;k<nc;k++)tell(f+7+71*k,71);tell(take,6);ok=sx[sxn-2]==1&&M.home==3;printf("%s  one with a part missing is refused\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    map_t junk;for(k=0;k<20000;k++){for(i=0;i<(int)sizeof junk;i++)((uint8_t*)&junk)[i]=rand();junk.ver=2;if(k%100==0){ui_take(&junk);run_cmd(k%200?C_PLAY:C_STEP);ui_draw();}run_block(32);}
    puts("ok     damaged maps are made safe");if(playing){run_cmd(C_PLAY);run_block(32);}}
+  {extern uint8_t fb[];static uint8_t was[14400];int k,ok,moved=0,boat=0;  /* the landmarks and SHORE */
+   ui_map(0);M.cin=0;cur=2*16+3;for(k=0;k<60;k++)ui_draw();ok=fb[21*120+90]!=1;ev_cell[cur]=8;ui_draw();ok=ok&&fb[21*120+90]==1;for(k=0;k<40;k++)ui_draw();ok=ok&&fb[21*120+90]!=1;
+   printf("%s the lantern: dark, lit as a signal passes, dark again\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   for(k=0;k<3;k++)ui_btn(B_GLO,1);ui_draw();memcpy(was,fb,14400);ui_draw();ok=!memcmp(was,fb,14400)&&fb[58*120+60]==1;printf("%s SHORE: still while stopped\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   run_cmd(C_PLAY);for(k=0;k<200;k++){ms(33);ui_draw();moved+=memcmp(was,fb,14400)!=0;for(i=62;i<96;i++)for(j=40;j<60;j++)if(fb[i*120+j]==1&&fb[i*120+j+1]==1&&fb[i*120+j+2]==1&&fb[i*120+j+3]==1&&fb[i*120+j+4]==1&&fb[i*120+j+5]==1)boat++;}
+   run_cmd(C_PLAY);run_block(32);ok=moved>50&&boat;printf("%s  playing, the signals walk it, and one crosses by boat\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   {map_t m=M;ui_enc(K_1,3);ui_enc(K_4,2);ok=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);printf("%s  its knobs change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   fuzz=1;ui_map(0);srand(1);
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13)ui_btn(rand()%14,1);else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();

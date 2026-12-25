@@ -17,7 +17,7 @@ int cur = 0;
 #define map_no M.home
 static int brush = T_FOUNT, cstep, page, carry = -1, clip_ok;
 static cell_t clip_, carried;
-enum { P_CELL, P_OUT, P_CITY, P_SETUP };                      /* the cell; where it plays (ENV); the map's; the connections (GLO) */
+enum { P_CELL, P_OUT, P_CITY, P_SETUP, P_SHORE };             /* the cell; where it plays (ENV); the map's; the connections (GLO) */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
 
@@ -183,7 +183,7 @@ void ui_btn(int b, int down)
         else if (clip_ok) { change(0); *c = clip_; c->at = 0; hear(cur); }
         else say("COPY FIRST");
         break;
-    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_CELL : P_CITY; break;
+    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_SHORE : page == P_SHORE ? P_CELL : P_CITY; break;
     case B_SEQ: run_cmd(C_STEP); break;
     case B_OCTD: case B_OCTU:
         if (c->type == T_BELL || c->type == T_COURT) {
@@ -218,6 +218,7 @@ void ui_enc(int e, int d)
         if (c->type) { change(key); c->type = (uint8_t)t; cstep = 0; }
         return;
     }
+    if (page == P_SHORE) return;
     if (page == P_SETUP) {
         if (e == K_1) { host_wants = d > 0; return; }
         change(0xA000u + (uint32_t)e);
@@ -392,17 +393,7 @@ static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
     if (p & W_) fill(x, y + 3 * k, k, k, ink);
     if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
 }
-/* the chosen cell large, in the place of knobs 3 and 4: an open port a filled block, a shut one a line */
-static void large(const cell_t *c, int ink)
-{
-    int r, b, x = 76, y = 15, p = c->ports;
-    frame(x + 4, y + 4, 21, 21, ink);
-    for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[c->type][r] & (16 >> b)) fill(x + 7 + b * 3, y + 7 + r * 3, 3, 3, ink);
-    if (p & N_) fill(x + 11, y, 7, 4, ink);
-    if (p & S_) fill(x + 11, y + 25, 7, 4, ink);
-    if (p & W_) fill(x, y + 11, 4, 7, ink);
-    if (p & E_) fill(x + 25, y + 11, 4, 7, ink);
-}
+#include "shore.c"                                            /* the cells as Tessera's landmarks; the SHORE page */
 static void dash(int y) { int i; for (i = 0; i < 120; i += 2) px(i, y, DIM); }
 void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
 void ui_draw(void)
@@ -420,6 +411,8 @@ void ui_draw(void)
     ticks++; if (msg_t) msg_t--;
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    sh_step();
+    if (page == P_SHORE) { shore(phase256); goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
     t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "BELL OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
@@ -450,10 +443,10 @@ void ui_draw(void)
     } else if (page == P_CITY) {
         knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
         list(2, "SCL", SCN[M.scale & 7]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
-    } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK); }
+    } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK, 0); }
     else if (!c->type) {
         cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
-        text("REC PLACES", 3, 16, INK); text("PRESETS", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM);
+        text("REC PLACES", 3, 16, INK); text("PRESETS", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM, 0);
     } else if (c->type == T_GATE) {
         static const char *const NE[4] = {"N", "E", "S", "W"};
         for (k = 0; k < 4; k++) list(k, NE[k], c->ports >> k & 1 ? "OPEN" : "SHUT");
@@ -470,7 +463,7 @@ void ui_draw(void)
         if (c->type == T_FOUNT) { knob(0, "RATE", num(c->rate), (c->rate - 1) * 1000 / 63); knob(1, "LATE", num(c->late), c->rate > 1 ? c->late * 1000 / (c->rate - 1) : 0); }
         if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); }
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
-        large(c, INK);
+        large(c, INK, sh_lit[cur]);
     }
     dash(50);
     /* the map: a dot a square, in ink along the cursor's row and column */
@@ -520,6 +513,7 @@ void ui_draw(void)
             else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 18; }
         }
     }
+lights:
     /* the lights: where the cursor is; dim, the columns and rows that hold cells */
     {
         static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};

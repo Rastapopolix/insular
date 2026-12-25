@@ -35,8 +35,12 @@ GLO twice, SETUP: HOST (the USB-C port as host, for crow; off at every power-on)
 step on a crow output), IN 1 (CLK: each rise at crow's input 1 is a step). MIDI clock in (USB, TRS) is always followed.
 The first use of crow sends `crow.reset()`, which stops the script on it until its next power-on.
 
+GLO three times, SHORE: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
+near one; a signal walks along its shore and crosses between them by boat.
+
 ## Files
-`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen;
+`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen; `src/shore.c` the
+cells as Tessera's landmarks, and SHORE;
 `src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
 `src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.
 
