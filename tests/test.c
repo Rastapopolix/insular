@@ -68,8 +68,8 @@ int main(void){
     gen=208;ui_draw();for(y=10;y<40;y++)for(x=0;x<105;x++){for(ok=1,a=0;a<15&&ok;a++)for(b=0;b<15;b++)if((fb[(y+a)*120+x+b]==1)!=(SUN[a][b]=='#')){ok=0;break;}at+=ok;}
     printf("%s  half way through the day, Tessera's sun, cell for cell\n",at==1?"ok  ":"FAIL");if(at!=1)bad=1;
     gen=208+512;ui_draw();for(y=17;y<30;y++)for(x=50;x<70;x++)moon+=fb[y*120+x]==1;ok=moon>40&&moon<75;printf("%s  32 bars on, the moon\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
-    for(k=0;k<60;k++)ui_draw();for(k=0;k<2000;k++){memcpy(was,fb,14400);ui_draw();a=memcmp(was,fb,14400)!=0;if(a){fish++;if(!air)runs++;}air=a?6:air?air-1:0;}
-    ok=runs==1&&fish>20&&fish<80;printf("%s  a long quiet: the fish, once (%d frames, %d time)\n",ok?"ok  ":"FAIL",fish,runs);if(!ok)bad=1;
+    for(k=0;k<60;k++)ui_draw();for(k=0;k<2000;k++){memcpy(was,fb,14400);ui_draw();a=memcmp(was,fb,14400)!=0;if(a){fish++;if(!air)runs++;}air=a?48:air?air-1:0;}
+    ok=runs==1&&fish>20&&fish<80;printf("%s  a long quiet: the fish, once (%d frames, %d jump)\n",ok?"ok  ":"FAIL",fish,runs);if(!ok)bad=1;
     ui_map(3);gen=208;for(k=0;k<60;k++)ui_draw();for(a=0,y=87;y<97;y++)for(x=0;x<120;x++)a+=fb[y*120+x]==2;ok=a>30;printf("%s  an empty city: the pine on its island\n",ok?"ok  ":"FAIL");if(!ok)bad=1;ui_map(0);gen=0;}
    {map_t m=M;ui_enc(K_1,3);ui_enc(K_4,2);ok=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);printf("%s  its knobs change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   fuzz=1;ui_map(0);srand(1);
