@@ -375,9 +375,9 @@ static void label(int i, const char *l) { text(l, 15 + i * 30 - tw(l) / 2, 12, h
 static void knob(int i, const char *l, const char *v, int at) { val(i, v, 39); label(i, l); dial(15 + i * 30, at, INK); }
 static void list(int i, const char *l, const char *v)          /* a choice, not an amount: boxed, no dial */
 {
-    int x = 15 + i * 30 - tw(v) / 2;
-    label(i, l); if (hot_t[i]) fill(x - 3, 21, tw(v) + 6, 15, INK); else frame(x - 3, 21, tw(v) + 6, 15, INK);
-    text(v, x, 25, hot_t[i] ? BG : INK);
+    int n = tw(v), w = n + 4 < 27 ? 27 : n + 4, x = 15 + i * 30 - w / 2;   /* (Tessera's box: 27 wide, wider for five letters) */
+    label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
+    text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
 static const uint8_t GLYPH[T_COUNT][5] = {{0}, {21, 14, 27, 14, 21}, {31, 21, 31, 21, 21}, {4, 14, 14, 31, 4}, {31, 17, 21, 17, 31}, {14, 27, 17, 17, 17}};
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
@@ -472,7 +472,7 @@ void ui_draw(void)
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
         large(c, INK);
     }
-    dash(49);
+    dash(50);
     /* the map: a dot a square, in ink along the cursor's row and column */
     for (i = 0; i < NCELL; i++) {
         x = (int)(i % GW); y = (int)(i / GW);
