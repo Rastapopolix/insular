@@ -1,6 +1,10 @@
 # Insular, v0.1-dev
 
-A map sequencer for the M-VAVE FM-1, after arcologies by Tyler Etters / Northern Information (GPL-3.0, monome norns).
+A map sequencer for the M-VAVE FM-1.
+
+**Inspired by** [arcologies](https://norns.community/arcologies/) for monome norns and grid, by Tyler Etters / Northern
+Information (GPL-3.0): the map of cells and signals, and the order of a beat, come from it.
+
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
