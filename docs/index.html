@@ -15,7 +15,7 @@
 .hero { padding: 24px 0 56px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .two canvas { width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); cursor: pointer; }
 @media (max-width: 560px) { .two { grid-template-columns: 1fr; } #map { display: none; } }   /* (a phone: SHORE; the map is under it, on the FM-1's screens) */
 .cells > div { position: relative; } .cells canvas { width: 100px; height: 64px; display: block; margin: 0 0 14px -8px; } .cells canvas + svg { position: absolute; left: 108px; top: 36px; width: 28px; height: 28px; margin: 0; }
-.hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; }
+.hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; } .hero p + p { margin-top: 12px; }
 .by { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; } .by img { width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); } .by > div { flex: 1 1 320px; } .by .px { display: block; font-size: 16px; line-height: 1; margin-bottom: 8px; } .by p { margin: 0; max-width: none; } .by p + p { margin-top: 16px; max-width: 48ch; }   /* (the picture as tall as its words: tessera-notes makers-mark.md) */
 </style>
 </head>
@@ -24,7 +24,7 @@
 <header class="top"><a class="brand" href="./"><svg class="mk" viewBox="2 2 28 28" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h10v10H2zM2 16h10v14H2zM16 20h14v10H16zM16 2h14v14H16zM18.8 4.8v8.4h8.4V4.8zM21.5 7.5h3v3h-3z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="install/">INSTALL</a><a href="editor/">EDITOR</a><a href="sim/">TRY</a><a href="manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="theme">DAY</button><button type="button" id="ink">INK</button></nav></header>
 <div class="hero">
   <div class="two"><canvas id="map" class="pix" width="120" height="120" role="img" aria-label="The FM-1's map: signals leave a fountain and light the lanterns and sound the courts along its streets; the cell just reached is shown large"></canvas><canvas id="shore" class="pix" width="120" height="120" role="img" aria-label="The same city from the water, on SHORE: each lantern lights as a signal passes, each court nine tiles, the moon or the sun above"></canvas></div>
-  <div class="row"><div><h1>Insular</h1><p>A map sequencer for the M-VAVE FM-1. You build a small city, and signals walk its streets. Distance is the rhythm.</p></div>
+  <div class="row"><div><h1>Insular</h1><p>A map sequencer for the M-VAVE FM-1. You build a small city, and signals walk its streets. Distance is the rhythm.</p><p>Inspired by <a href="https://norns.community/arcologies/">arcologies</a> for norns, by Tyler Etters.</p></div>
   <div class="btns"><button class="btn solid" id="play" type="button">PLAY THIS CITY</button><a class="btn" href="editor/">MAKE ONE</a><a class="btn" href="install/">INSTALL</a></div></div>
 </div>
 <section><h2>How it plays</h2>
@@ -42,6 +42,7 @@
 <tr><th>W/ synth</th><td>Over ii too, four plucked voices.</td></tr></table></div></section>
 <section><h2>Where it is now</h2><div class="box"><p><b>This is a first test build.</b> It compiles for the FM-1 and passes its tests on a PC, but nobody has confirmed it on a real FM-1 or a real crow yet.</p>
 <p>The FM-1 doesn't save maps yet: they are gone when you switch off. Keep them in the <a href="editor/">web editor</a>, which reads and sends them over USB.</p></div></section>
+<section id="inspired"><h2>Inspired by</h2><p>Insular is inspired by <a href="https://norns.community/arcologies/">arcologies</a>, Tyler Etters' script for monome norns and grid (Northern Information). A map of cells that send signals to each other, with distance as the rhythm, is its idea, and so is the order things happen in on each beat. Insular brings that to the FM-1's knobs and small screen, with its own city, sounds and rules.</p><p>If you have a norns and a grid, try the original: it does a good deal that Insular doesn't. Its code is <a href="https://github.com/northern-information/arcologies">on GitHub</a>.</p></section>
 <!-- the row of projects: the same on every project's page, from Tessera's site (tessera web/family/family.js); the links show if it can't load -->
 <section aria-labelledby="family"><h2 id="family">The whole family</h2>
 <div data-family="insular"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/carpincho/">Carpincho</a>, <a href="https://rastapopolix.github.io/tessera/plugin/">Cosmati</a>, <a href="https://rastapopolix.github.io/spalla/">Spalla</a>.</p></div>
@@ -49,7 +50,7 @@
 </section>
 <footer class="by"><img class="pix" src="img/mark.png" width="184" height="184" alt="Theo Dainis's maker's mark: a herdboy playing a flute, riding an ox home, the ox drawn as a town's blocks and courts"><div><span class="px">BY THEO DAINIS AND CLAUDE</span>
 <p>Built on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. GPL-3.0.</p>
-<p>The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE. M-VAVE and FM-1 are trademarks of their respective owners.</p></div></footer>
+<p>Inspired by <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE. M-VAVE and FM-1 are trademarks of their respective owners.</p></div></footer>
 </div>
 <script type="module">
 import { paint } from "./js/site.js"; import { engine } from "./js/engine.js";
