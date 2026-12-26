@@ -12,10 +12,11 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <style>
-.hero { padding: 24px 0 56px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .two canvas { width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); cursor: pointer; }
+.hero { padding: 24px 0 56px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } .hero .two { max-width: clamp(600px, calc(200vh - 640px), 100%); } .two canvas { width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); cursor: pointer; }
+/* (.hero .two: as wide as leaves the buttons on the first screen) */
 @media (max-width: 560px) { .two { grid-template-columns: 1fr; } #map { display: none; } }   /* (a phone: SHORE; the map is under it, on the FM-1's screens) */
 .cells > div { position: relative; } .cells canvas { width: 100px; height: 64px; display: block; margin: 0 0 14px -8px; } .cells canvas + svg { position: absolute; left: 108px; top: 36px; width: 28px; height: 28px; margin: 0; }
-.hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; } .hero p + p { margin-top: 12px; }
+.hero .row { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; align-items: end; margin-top: 28px; } .hero .row > :first-child { flex: 1 1 320px; } .hero h1 { margin: 0 0 12px; } .hero p { margin: 0; max-width: 46ch; } .hero p + p { margin-top: 12px; }
 .by { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; } .by img { width: 184px; height: 184px; flex: none; border: 2px solid var(--ink); } .by > div { flex: 1 1 320px; } .by .px { display: block; font-size: 16px; line-height: 1; margin-bottom: 8px; } .by p { margin: 0; max-width: none; } .by p + p { margin-top: 16px; max-width: 48ch; }   /* (the picture as tall as its words: tessera-notes makers-mark.md) */
 </style>
 </head>
