@@ -139,6 +139,12 @@ static void next_cell(int d)
     }
 }
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static void inv(const char *s, int x, int y);
+static int tw(const char *s);
+static void text(const char *s, int x, int y, int c);
+static void fill(int x, int y, int w, int h, int c);
+enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
+#include "help.c"
 
 void ui_key(int k, int down)
 {
@@ -146,6 +152,7 @@ void ui_key(int k, int down)
     static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
     static const int8_t BL[27] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
     if (k < 0 || k > 26 || !down) return;
+    if (hp_on) { hp_id = (uint8_t)(WH[k] >= 0 ? 30 : BL[k] < 8 ? 31 : 24 + BL[k]); return; }
     if (WH[k] >= 0) cur = cur / GW * GW + WH[k];
     else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
     else if (BL[k] == 8) { next_cell(-1); return; }
@@ -159,7 +166,14 @@ void ui_btn(int b, int down)
     static const uint8_t PORT[B_COUNT] = {[B_SEL] = N_, [B_HOME] = W_, [B_SAVE] = S_, [B_ARP] = E_};
     cell_t *c = &M.c[cur];
     int i;
-    if (b < 0 || b >= B_COUNT || !down) return;
+    if (b < 0 || b >= B_COUNT) return;
+    if (b == B_OCTU) {                                         /* the octave when it is let go, unless it was held for help */
+        if (down) { hp_on = 1; hp_id = 0; hp_t = ticks; return; }
+        if (!hp_on) return;
+        down = !hp_show(); hp_on = 0;
+    }
+    if (!down) return;
+    if (hp_on) { hp_id = (uint8_t)(10 + b); return; }
     if (PORT[b]) {
         page = P_CELL;
         if (carry >= 0) return;
@@ -207,6 +221,7 @@ void ui_enc(int e, int d)
     uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
     if (!d) return;
     boot_n = 0;
+    if (hp_on) { if (e >= 0 && e < K_COUNT) hp_id = (uint8_t)(1 + e); return; }
     ui_hot(e);
     if (e == K_ALGO || (e == K_PRESETS && page != P_CITY)) {        /* the cursor: PRESETS across, ALGORITHM down; they stop at the edges */
         if (e == K_PRESETS) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
@@ -319,7 +334,6 @@ static const uint16_t INKS[NINK][2] = {{RGB(255, 144, 40), RGB(214, 121, 34)}, {
     {RGB(100, 60, 8), RGB(141, 112, 72)}, {RGB(0, 0, 0), RGB(71, 70, 66)}, {RGB(16, 84, 34), RGB(82, 128, 90)}, {RGB(30, 50, 140), RGB(92, 105, 164)},
     {RGB(100, 40, 130), RGB(141, 98, 157)}, {RGB(140, 16, 46), RGB(169, 81, 98)}};
 #define PAPER RGB(236, 232, 220)
-enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
 #define MX 4
 #define MY 52
 static int light(void) { return M.ink % NINK >= NINK / 2; }     /* on paper: SHORE by day */
@@ -428,6 +442,7 @@ void ui_draw(void)
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
     sh_step();
+    if (hp_show()) { hp_view(); goto lights; }
     if (page == P_SHORE) { shore(phase256); goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
     t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
@@ -435,7 +450,10 @@ void ui_draw(void)
     else {
         text(t, 1, 1, INK);
         if (page < P_CITY) { pair(cx + 1, ':', cy + 1); text(nb, 92 - tw(nb), 1, DIM); }
-        else if (page == P_SETUP && host_cpu) { t = num(host_cpu); text(t, 50, 1, DIM); text("%", 51 + tw(t), 1, DIM); }
+        else {                                                 /* GLO's three pages: which */
+            text(page == P_CITY ? "1/3" : "2/3", 5 + tw(t), 1, DIM);
+            if (page == P_SETUP && host_cpu) { t = num(host_cpu); text(t, 86 - tw(t), 1, DIM); text("%", 87, 1, DIM); }
+        }
     }
     t = num(M.bpm); text(t, 120 - tw(t), 1, DIM);
     if (playing) { for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); } else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }

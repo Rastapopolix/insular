@@ -35,6 +35,8 @@ ENV on a LANTERN or COURT: where it plays.
 | JF | ANY, 1-6 | `ii.jf.play_voice`, synth mode; let go after LEN |
 | W/ | ANY, 1-4 | `ii.wsyn.play_voice`, AR mode |
 
+OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
+
 GLO twice, SETUP: HOST (the USB-C port as host, for crow; off at every power-on), MCLK (MIDI clock out), CCLK (a pulse a
 step on a crow output), IN 1 (CLK: each rise at crow's input 1 is a step). MIDI clock in (USB, TRS) is always followed.
 The first use of crow sends `crow.reset()`, which stops the script on it until its next power-on.

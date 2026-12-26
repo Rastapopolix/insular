@@ -20,6 +20,8 @@ static void audio(unsigned ms_)                          /* the interrupt's bloc
     fm1_ms += ms_;
 }
 static void btn(unsigned id) { fm1_in.pressed |= 1u << id; app_frame(fm1_ms += 40); }
+static void hold(unsigned id) { fm1_in.pressed |= 1u << id; fm1_in.buttons |= 1u << id; app_frame(fm1_ms += 40); }
+static void let(unsigned id) { fm1_in.buttons &= ~(1u << id); app_frame(fm1_ms += 40); }
 static void key(unsigned k) { fm1_in.notes_pressed |= 1u << k; app_frame(fm1_ms += 40); }
 static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
 static char got[2000]; static void crow_read(void) { unsigned n = 0, k; while (n < 1900 && (k = crow_take((uint8_t *)got + n, 64))) n += k; got[n] = 0; }
@@ -50,6 +52,20 @@ int main(void)
     btn(12); audio(20); ok("PLAY again: stopped", !playing);
     enc(6, 3); enc(1, 1); ok("PRESETS across, ALGORITHM down", ins_cur == 3 * 16 + 3);
     key(26); key(1); ok("keys jump: column 16, row 1", ins_cur == 15);
+    /* help: OCT+ held. Every card fits; what is touched does nothing; a tap is still the octave */
+    { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL}; int p, k, id, n = 0, wrong = 0, seen = 0;
+      static const uint8_t ins_SCALE_[8] = {7, 7, 7, 7, 5, 5, 5, 6}; ui_map(3);
+      for (p = 0; p < 6; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
+          if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
+          ins_page = p == 5 ? 0 : p; ins_carry = p == 5 ? 0 : -1; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
+          hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
+          if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
+      }
+      ins_page = 0; ins_carry = -1; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
+      ui_map(0); ui_goto(2 * 16 + 3); was = ins_M; hold(1); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); ok("OCT+ held: help", hp_show() && !hp_id);
+      for (i = 0; i < 7; i++) enc(i, 2); for (i = 2; i < 14; i++) btn(i); btn(0); for (i = 0; i < 27; i++) key(i); let(1); audio(20);
+      ok("  nothing touched does anything", !memcmp(&was, &ins_M, sizeof was) && ins_cur == 2 * 16 + 3 && !playing && !hp_show() && !ins_page);
+      btn(1); ok("  tapped: the notes an octave up", ins_M.c[ins_cur].note[0] == was.c[ins_cur].note[0] + ins_SCALE_[ins_M.scale & 7]); btn(0); ok("  OCT-: back", !memcmp(&was, &ins_M, sizeof was)); ui_map(0); ui_goto(15); }
     /* a street of our own: GLO, SELECT to EMPTY, REC, PRESETS along, SELECT to LANTERN, REC, ENV, OUT to JF */
     btn(7); enc(0, 3); btn(7); btn(7); btn(13); enc(6, 1); enc(0, 2); btn(13);
     ok("a fountain and a lantern placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
