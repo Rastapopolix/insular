@@ -2,6 +2,8 @@
 
 A map sequencer for the M-VAVE FM-1.
 
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
 **Inspired by** [arcologies](https://norns.community/arcologies/) for monome norns and grid, by Tyler Etters / Northern
 Information (GPL-3.0): the map of cells and signals, and the order of a beat, come from it.
 
