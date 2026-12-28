@@ -1,23 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the next value or
- * in, OCT- back. MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it:
+ * in, OCT- back. Every row is in sight, twelve at most; what one is for is its card, OCT+ held (help.c, su_name and su_says). MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it:
  *   menu_, row_         0 shut, 1 the list, 2 MIDI + CROW, 3 MONITOR; the row, an SU_
  *   SU_A, SU_B, SU_NB   the rows of the two lists, by their SU_ (SU_NB 0: no second list)
  *   su_value(row)       its own rows' values; 0: one of these
  *   su_change(row, d)   and changing them, d 0 the next one round; 0: one of these
  *   su_outs(o, b)       who has crow's output o, in at most three letters; 1 more than one
- *   su_foot(row), SU_SEL (the ink of what is chosen), SU_INV(words); SU_HEAD if it has a header of its own, which stays in sight (Ferric: the tape's time)
+ *   su_foot(), SU_QUIET (it has nothing pressing to say), su_host() (words for the foot when crow is there, or 0)
+ *   SU_SEL (the ink of what is chosen), SU_INV(words); SU_HEAD if it has a header of its own, which stays in sight (Ferric: the tape's time)
  * To add a row: an SU_, its line in SU_ROW, its value and its change, and a place in SU_A or SU_B. */
-static uint8_t su_top[2];                                      /* each list's first row in sight */
+static uint8_t su_new;                                         /* nothing changed since it was opened: the foot says where the help is */
 uint8_t ui_spin = 1; int8_t ui_batt = -1;
 static const struct { const char *name, *says; } SU_ROW[SU_COUNT] = {
     {"COLOR", SU_COLORS}, {"DAY OR NIGHT", "ON PAPER, OR ON BLACK."}, {"KNOB ACCEL", "A FAST TURN GOES FURTHER, WHERE A KNOB HAS FAR TO GO."},
-    {"LIGHTS", "THE KEYS AND BUTTONS THAT ARE NOT LIT."}, {"SCREEN OFF", "AFTER THIS LONG UNTOUCHED. A TOUCH BRINGS IT BACK."}, {"IDLE", "THIS PICTURE AFTER A MINUTE UNTOUCHED."},
-    {"BATTERY", "OF THREE BARS. USB: IT IS NOT RUNNING ON IT."}, {"MIDI + CROW", "THE CLOCKS, THE KEY, THE USB HOST, CROW."}, {"MONITOR", "THE LAST THING IN AND OUT, BY MIDI AND CROW."},
-    {"ABOUT", "WHO MADE IT, THE BUILD, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
-    {"MIDI SETS KEY", "A NOTE COMING IN SETS THE KEY."}, {"KEY CHANNEL", "WHERE MIDI SETS KEY LISTENS."}, {"CROW CLOCK", "A PULSE EACH STEP."}, {"CROW GLIDE", "PITCH SLIDES, UP TO A SECOND."},
+    {"LIGHTS", "HOW BRIGHT THE KEYS AND BUTTONS ARE THAT ARE NOT LIT."}, {"SCREEN OFF", "GOES DARK WHEN UNTOUCHED THIS LONG. THE FIRST TOUCH ONLY BRINGS IT BACK."}, {"IDLE", SU_PICTURE " COMES UP AFTER A MINUTE UNTOUCHED."},
+    {"BATTERY", "WHAT IS LEFT, OF THREE BARS. USB: IT IS NOT RUNNING ON THE BATTERY."}, {"MIDI + CROW", "THE CLOCKS, THE KEY, THE USB HOST, CROW."}, {"MONITOR", "THE LAST THING IN AND OUT, BY MIDI AND CROW."},
+    {"ABOUT", "WHO MADE IT, THE BUILD, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR FROM THE USB PORT. A COMPUTER DOES NOT SEE THE FM-1 THEN. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
+    {"MIDI SETS KEY", "A NOTE COMING IN SETS THE KEY."}, {"KEY CHANNEL", "THE CHANNEL MIDI SETS KEY LISTENS TO."}, {"CROW CLOCK", "A PULSE EACH STEP, ON THIS OUTPUT OF CROW."}, {"CROW GLIDE", "PITCH SLIDES, UP TO A SECOND."},
     {"CROW 0 VOLTS", "THE NOTE AT 0 V ON CROW'S OWN OUTPUTS."}, {"CROW IN 1", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."}, {"CROW IN 2", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."},
-    {"LOOP MARK", "LIVE: AS THE HEAD PASSES. PUT: AFTER, AND IT JUMPS."}, {"MARK EARLY", "FOR LIVE: SENT THIS FAR AHEAD."}};
+    {"LOOP MARK", "LIVE: AS THE HEAD PASSES. PUT: AFTER, AND IT JUMPS."}, {"MARK EARLY", "FOR LIVE: THE MARK IS SENT THIS FAR AHEAD."}};
+static const char *su_name(int r) { return SU_ROW[r % SU_COUNT].name; }
+static const char *su_says(int r) { return SU_ROW[r % SU_COUNT].says; }
 static char su_b[24]; static int su_n;                         /* words put together */
 static void su_s(const char *s) { while (*s && su_n < 23) su_b[su_n++] = *s++; su_b[su_n] = 0; }
 static void su_i(int v) { char t[4]; int k = 0; do t[k++] = (char)('0' + v % 10); while ((v /= 10) && k < 3); while (k && su_n < 23) su_b[su_n++] = t[--k]; su_b[su_n] = 0; }
@@ -25,7 +28,7 @@ static void su_note(int m) { static const char N[] = "C C#D D#E F F#G G#A A#B ";
 static const uint8_t *su_list(int *n) { *n = menu_ == 2 ? SU_NB : (int)sizeof SU_A; return menu_ == 2 ? SU_B : SU_A; }
 static int su_at(void) { int n, i; const uint8_t *l = su_list(&n); for (i = 0; i < n - 1 && l[i] != row_; i++) {} return i; }
 static void su_open(int m) { menu_ = (uint8_t)m; if (m == 2) row_ = SU_B[0]; }
-static void su_hold(void) { menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; }   /* HOME held: in, or all the way out */
+static void su_hold(void) { menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }   /* HOME held: in, or all the way out */
 static void su_back(void) { if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
 static const char *su_say(int r)
 {
@@ -51,7 +54,9 @@ static uint8_t su_to(int v, int d, int lo, int hi) { v = d ? v + d : v >= hi ? l
 static void row_set(int d)
 {
     const int s = d > 0 ? 1 : d < 0 ? -1 : 0;
-    if (menu_ == 3 || su_change(row_, s)) return;
+    if (menu_ == 3) return;
+    if (row_ < SU_WIRES || row_ > SU_ABOUT) su_new = 0;         /* (going in changes nothing) */
+    if (su_change(row_, s)) return;
     switch (row_) {
     case SU_ACCEL: Own.accel = su_to(Own.accel, s, 0, 1); break;
     case SU_LIGHTS: Own.lights = su_to(Own.lights, s, 0, 3); break;
@@ -75,16 +80,6 @@ static void menu_enc(int e, int d)
     if (e == K_1 || e == K_SELECT || e == K_PRESETS) { int i = su_at() + (d > 0 ? 1 : -1); row_ = l[i < 0 ? 0 : i >= n ? n - 1 : i]; }
     else if (e == K_2) row_set(d);
 }
-static void su_words(const char *s, int y)                     /* whole words, lines of nineteen, ten rows apart, three at most */
-{
-    static char w[3][20]; int n, l, cut, i;
-    for (n = 0; *s && n < 3; n++) {
-        for (l = cut = 0; l < 19 && s[l];) { l++; if (!s[l] || s[l] == ' ') cut = l; }
-        for (i = 0; i < cut; i++) w[n][i] = s[i];
-        w[n][cut] = 0; text(w[n], 2, y + 10 * n, 1); s += cut;
-        while (*s == ' ') s++;
-    }
-}
 static const char *su_midi(uint32_t m)                         /* "C4 ON CH1" */
 {
     const int st = (int)(m & 255u), a = (int)(m >> 8 & 127u), v = (int)(m >> 16 & 127u), k = st >> 4;
@@ -98,7 +93,7 @@ static const char *su_midi(uint32_t m)                         /* "C4 ON CH1" */
 }
 static void menu_view(void)
 {
-    static char q_[8], o_[4][8]; int n, i, k, at; const uint8_t *l = su_list(&n); const char *v;
+    static char o_[4][8]; int n, i, k; const uint8_t *l = su_list(&n); const char *v;
 #ifdef SU_HEAD
     SU_HEAD; fill(0, 109, 120, 1, 1);
 #else
@@ -116,24 +111,18 @@ static void menu_view(void)
         text("SENT", 2, 74, 2); text(*mon_out ? mon_out : "-", 2, 84, 1); text("IN", 2, 96, 2); { static char w[17]; const char *s = !*mon_in ? "-" : mon_in + (mon_in[0] == '^' ? 2 : 0); for (i = 0; i < 16 && s[i]; i++) w[i] = s[i]; w[i] = 0; text(w, 20, 96, 1); } text("OCT-: BACK", 2, 112, 2);
         return;
     }
-    at = su_at(); { uint8_t *t = &su_top[menu_ == 2]; if (*t > at) *t = (uint8_t)at; if (*t + 5 < at) *t = (uint8_t)(at - 5); k = *t; }
-    su_n = 0; su_i(at + 1); su_s("/"); su_i(n); for (i = 0; i < 7 && su_b[i]; i++) q_[i] = su_b[i]; q_[i] = 0;
-#ifndef SU_HEAD
-    if (!(msg_t > 0)) text(q_, 119 - tw(q_), 1, 2);
-#endif
-    for (i = 0; i < 6 && k + i < n; i++) {
-        const int r = l[k + i], y = 11 + 10 * i, on = r == row_;
-        v = su_say(r); if (on) fill(0, y, 120, 9, SU_SEL);
-        text(SU_ROW[r].name, 2, y + 1, on ? 0 : 1); text(v, 118 - tw(v), y + 1, on ? 0 : 2);
+    { const int high = n > 10 ? 8 : 9, top = n > 10 ? 11 : 13;
+      for (i = 0; i < n; i++) {
+        const int r = l[i], y = top + high * i, on = r == row_;
+        v = su_say(r); if (on) fill(0, y, 120, high, SU_SEL);
+        text(SU_ROW[r].name, 2, y + (n > 10 ? 0 : 1), on ? 0 : 1); text(v, 118 - tw(v), y + (n > 10 ? 0 : 1), on ? 0 : 2);
+      } }
+    if (menu_ == 2) {                                          /* who has each of crow's outputs */
+        dash(96);
+        for (i = 0; i < 4; i++) { static char w[4]; w[0] = 0; k = su_outs(i, w); su_n = 0; su_i(i + 1); su_s(":"); su_s(k ? "!!" : *w ? w : "-"); for (n = 0; n < 7 && su_b[n]; n++) o_[i][n] = su_b[n]; o_[i][n] = 0; text(o_[i], 2 + 30 * i, 100, k || *w ? 1 : 2); }
     }
-    dash(73);
-#ifdef SU_HEAD
-    (void)q_; fill(120 * k / n, 73, 120 * (6 < n ? 6 : n) / n, 1, 1);    /* (its header has no room for the row's number: how far down the list these six are) */
-#endif
-    if (row_ == SU_HOST && host_on) { text(crow_here ? "CROW IS CONNECTED" : "NO CROW FOUND YET", 2, 77, 1); su_host(87); }
-    else su_words(SU_ROW[row_].says, 77);
-    if (row_ == SU_CCLK || row_ == SU_GLIDE) for (i = 0; i < 4; i++) { static char w[4]; w[0] = 0; k = su_outs(i, w); su_n = 0; su_i(i + 1); su_s(":"); su_s(k ? "!!" : *w ? w : "-"); for (n = 0; n < 7 && su_b[n]; n++) o_[i][n] = su_b[n]; o_[i][n] = 0; text(o_[i], 2 + 30 * i, 99, k || *w ? 1 : 2); }
-    text(row_ == SU_HOST ? "NOT KEPT" : su_foot(), 2, 112, 2);
+    v = row_ == SU_HOST && host_on ? !crow_here ? "NO CROW FOUND YET" : su_host() ? su_host() : "CROW IS CONNECTED" : su_new && SU_QUIET ? "HOLD OCT+ FOR HELP" : row_ == SU_HOST ? "NOT KEPT" : su_foot();
+    text(v, 2, 112, 2);
 }
 /* kept with the rest: eleven bytes. FIXED: only add at the end */
 static void own_out(uint8_t *b) { b[0] = Own.accel; b[1] = Own.lights; b[2] = Own.dark; b[3] = Own.idle; b[4] = Own.kin; b[5] = Own.kch; b[6] = Own.glide; b[7] = Own.zero; b[8] = Own.in2; b[9] = Own.user[0]; b[10] = Own.user[1]; }

@@ -4,10 +4,11 @@ static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, S
     SU_B[] = {SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2};
 #define SU_NB 9
 #define SU_COLORS "ONE INK, OR A COLOR FOR EACH KIND OF CELL."
+#define SU_QUIET (!wait_)
 #define SU_PICTURE "SHORE"
 #define SU_SEL INK
 #define SU_INV(s) inv(s, 1, 1)
-#define su_host(y) ((void)(y))
+#define su_host() ((const char *)0)
 static void dash(int y);
 static uint8_t su_to(int v, int d, int lo, int hi);
 static int unkept(void)                                        /* something isn't as it was last kept, or as it starts */

@@ -182,7 +182,7 @@
 #define scale_user ins_scale_user
 #define scale_ ins_scale_
 #define user_bits ins_user_bits
-#define su_top ins_su_top
+#define su_new ins_su_new
 #define SU_ROW ins_SU_ROW
 #define su_b ins_su_b
 #define su_n ins_su_n
@@ -196,7 +196,8 @@
 #define su_back ins_su_back
 #define su_say ins_su_say
 #define su_to ins_su_to
-#define su_words ins_su_words
+#define su_name ins_su_name
+#define su_says ins_su_says
 #define su_midi ins_su_midi
 #define own_out ins_own_out
 #define own_in ins_own_in

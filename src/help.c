@@ -59,10 +59,12 @@ static int hp_page(void)
     if (page == P_OUT && M.c[cur].type) return notes(cur) ? HP_OUT : HP_NOUT;
     return M.c[cur].type;
 }
+static const char *su_name(int r); static const char *su_says(int r);   /* setup.c's: a row of the settings */
 /* a card by its number: 0 the page, 1-7 the knobs from SELECT, 10-23 the buttons, 30-34 the keys */
 static hp_card_t hp_card(int id)
 {
     const int p = hp_page();
+    if ((menu_ == 1 || menu_ == 2) && (!id || id == 1 + K_2)) return (hp_card_t){su_name(row_), su_says(row_)};   /* (KNOB 2 is its value) */
     if (menu_ == 3 && !id) return (hp_card_t){"MONITOR", "THE LAST NOTE OR MESSAGE IN AND OUT BY MIDI, WHETHER CROW IS THERE, AND THE LAST LINE TO IT AND FROM IT."};
     if (id >= 30) return HP_KEYS[id - 30];
     if (p == HP_SET && (id == 10 + B_SAVE || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HP_SETB[id == 10 + B_SAVE ? 0 : id - 10 - B_OCTD + 1];
