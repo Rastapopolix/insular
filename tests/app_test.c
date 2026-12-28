@@ -127,6 +127,7 @@ int main(void)
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }
       ins_page = 0; ins_carry = -1; ins_menu_ = 0; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
+      { int bad = 0; for (id = 0; id < SU_COUNT; id++) { hp_card_t c; ins_menu_ = id < SU_HOST ? 1 : 2; ins_row_ = (uint8_t)id; c = hp_card(0); if (hp_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, hp_card(1 + K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } ins_menu_ = 0; ok("every setting has its card", !bad); }
       ui_map(0); ui_goto(2 * 16 + 3); was = ins_M; hold(1); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); ok("OCT+ held: help", hp_show() && !hp_id);
       for (i = 0; i < 7; i++) enc(i, 2); for (i = 2; i < 14; i++) btn(i); btn(0); for (i = 0; i < 27; i++) key(i); let(1); audio(20);
       ok("  nothing touched does anything", !memcmp(&was, &ins_M, sizeof was) && ins_cur == 2 * 16 + 3 && !playing && !hp_show() && !ins_page);

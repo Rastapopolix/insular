@@ -185,7 +185,7 @@
 #undef scale_user
 #undef scale_
 #undef user_bits
-#undef su_top
+#undef su_new
 #undef SU_ROW
 #undef su_b
 #undef su_n
@@ -199,7 +199,8 @@
 #undef su_back
 #undef su_say
 #undef su_to
-#undef su_words
+#undef su_name
+#undef su_says
 #undef su_midi
 #undef own_out
 #undef own_in
