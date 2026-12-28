@@ -138,8 +138,8 @@ int main(void)
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
     ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
     hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
-    btn(0); enc(2, 1); enc(2, 1); btn(1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
-    { int b0 = ins_M.bpm; enc(2, 1); ok("  KNOB 1: who made it", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, 1); ok("  again: the manual's code", ins_words_ == 2); enc(2, -1); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
+    btn(0); enc(2, 1); enc(2, 1); btn(1); enc(2, 1); enc(2, 1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
+    { int b0 = ins_M.bpm; ok("  after the build and the code", ins_words_ == 2); enc(2, -1); ok("  KNOB 1 left: the manual's code", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
     btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
     ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);

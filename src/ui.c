@@ -26,7 +26,7 @@ static uint8_t menu_, row_, home_on, back_, rest_; static uint32_t home_t, alone
 static uint32_t user_bits(void) { return (uint32_t)Own.user[0] | (uint32_t)Own.user[1] << 8; }
 static void own_(map_t *t) { t->mclk = M.mclk; t->cclk = M.cclk; t->cin = M.cin; }
 extern const char ui_build[];                                  /* the host's: BUILD 12 */
-static uint8_t words_;                                         /* ABOUT, KNOB 1: 0 the mark, 1 who made it, 2 the manual's code */
+static uint8_t words_;                                         /* ABOUT, KNOB 1: 0 who made it, 1 the manual's code, 2 the mark */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
 static int slot_;                                              /* the place the map is in, 1 .. SV_N; 0: a starter map */
@@ -538,15 +538,15 @@ static void qr_view(void)                                      /* the manual's a
     const int k = 3, n = ABOUT_QR_N * k, x0 = 60 - n / 2, y0 = 4; int r, c, on = ui_day ? INK : BG, off = ui_day ? BG : INK;
     fill(x0 - 4, 0, n + 8, n + 8, off);
     for (r = 0; r < ABOUT_QR_N; r++) for (c = 0; c < ABOUT_QR_N; c++) if (ABOUT_QR[r] >> (ABOUT_QR_N - 1 - c) & 1u) fill(x0 + c * k, y0 + r * k, k, k, on);
-    text("THE MANUAL", 60 - tw("THE MANUAL") / 2, 100, INK); text("< KNOB 1", 60 - tw("< KNOB 1") / 2, 111, DIM);
+    text("THE MANUAL", 60 - tw("THE MANUAL") / 2, 100, INK); text("KNOB 1 > THE MARK", 60 - tw("KNOB 1 > THE MARK") / 2, 111, DIM);
 }
-/* ABOUT: the maker's mark (mark.h) under the name and the build; KNOB 1: who made it, then the manual's code */
+/* ABOUT: who made it and the build; KNOB 1: the manual's code, then the maker's mark (mark.h) under the name and the build */
 static void about(void)
 {
     static const char *const BY[] = {"BY THEO DAINIS", "AFTER ARCOLOGIES", "BY TYLER ETTERS", "ON TESSERA'S", "PLATFORM, FROM", "MELODEE, FELUCCA"};
     int i, x;
-    if (words_ > 1) { qr_view(); return; }
-    if (words_) {
+    if (words_ == 1) { qr_view(); return; }
+    if (!words_) {
         text("INSULAR", 60 - tw("INSULAR") / 2, 4, INK); text(ui_build, 60 - tw(ui_build) / 2, 15, DIM);
         nb[0] = 0;
         if (host_cpu) { const char *n = num(host_cpu); x = 60 - (tw(n) + 36) / 2; text("LOAD", x, 25, DIM); text(n, x + 30, 25, DIM); text("%", x + 31 + tw(n), 25, DIM); }
@@ -559,7 +559,6 @@ static void about(void)
     x = 119 - tw(ui_build);
     fill(0, 0, 43, 9, BG); text("INSULAR", 1, 1, INK);
     fill(x - 1, 0, 121 - x, 9, BG); text(ui_build, x, 1, DIM);
-    fill(71, 10, 49, 9, BG); text("KNOB 1 >", 72, 11, DIM);
 }
 static void dash(int y) { int i; for (i = 0; i < 120; i += 2) px(i, y, DIM); }
 void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
