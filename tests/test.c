@@ -8,6 +8,7 @@ void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,flo
 void ui_map(int); void ui_boot(void); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
 extern int cur; extern uint8_t ev_cell[],ui_look,ui_day,host_wants,fb[]; uint32_t ui_rgb(int);
 static int inkd(int v){return ui_rgb(v)==ui_rgb(1);}   /* (a dot in the ink, whichever byte it is) */
+extern uint8_t row_at(void);static void row(int r){int i;for(i=0;i<20;i++)ui_enc(K_1,-1);if(r<SU_HOST){for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);return;}for(i=0;i<20&&row_at()!=SU_WIRES;i++)ui_enc(K_1,1);ui_enc(K_2,1);for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);}
 static void held(void){int k;ui_btn(B_HOME,1);for(k=0;k<15;k++)ui_draw();ui_btn(B_HOME,0);}
 static char log_[60000]; static int t, bad, fuzz;
 void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
@@ -55,7 +56,7 @@ int main(void){
   map_clear();put(0,0,1,E_)->rate=99;put(3,0,3,N_);run(9);is("a closed port is a wall","");
   map_clear();put(0,1,1,E_)->rate=4;put(2,1,2,N_|S_);put(4,1,3,W_);put(2,3,3,N_);put(2,0,1,S_)->rate=99;run(9);is("gate: a shut side turns it","2:2,3 3:4,1 7:4,1 ");
   map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("bridge, same net only","3:7,5 ");
-  syn_boot(44100,mem);run_boot(44100);out_boot();
+  syn_boot(44100,mem);run_boot(44100);out_boot();own_boot();
   /* one cell, 60 BPM: a 16th = 250 ms */
 #define ONE(ty,o,k) map_clear();M.bpm=60;run_block(32);put(0,0,1,E_)->rate=99;c=put(1,0,ty,W_);c->note[0]=c->note[1]=5;c->out=o;c->och=k;c->len=2;c->vel=127
   ONE(3,O_MIDI,3);M.mclk=0;log_[0]=0;run_cmd(C_PLAY);ms(400);is("MIDI on (ch 3, C4)","92.48.127 ");log_[0]=0;ms(200);is("MIDI off after LEN 2 = 500 ms","82.48.0 ");run_cmd(C_PLAY);ms(5);
@@ -74,6 +75,9 @@ int main(void){
   log_[0]=0;run_cmd(C_PLAY);ms(900);is("  waits for crow's clock","");
   crow_in_((const uint8_t*)"^^change(1,1)\n\r^^stre",21);ms(5);is("  an edge is a step","90.53.127 ");
   M.cin=0;run_cmd(C_PLAY);ms(30);crow();M.cclk=4;ms(30);crow();run_cmd(C_PLAY);ms(300);crow();is("CCLK: a pulse a step on OUT 4","output[4].action=pulse(0.01,5) output[4]()\noutput[4]()\n");run_cmd(C_PLAY);ms(5);M.cclk=0;
+  ONE(3,O_CROW,CR_12);ms(30);crow();Own.glide=50;run_cmd(C_PLAY);ms(20);crow();is("CROW GLIDE","output[1].slew=0.25 output[1].volts=0 output[2]()\n");run_cmd(C_PLAY);ms(5);run_cmd(C_PLAY);ms(20);crow();is("  sent once","output[1].volts=0 output[2]()\n");run_cmd(C_PLAY);ms(5);Own.zero=60;run_cmd(C_PLAY);ms(20);crow();is("CROW 0 VOLTS: an octave up, a volt down","output[1].volts=-1 output[2]()\n");run_cmd(C_PLAY);ms(5);Own.zero=48;Own.glide=0;
+  Own.in2=IN_RESET;M.cin=IN_KEY;ms(30);crow();is("the inputs","input[1].mode('stream',0.05)\ninput[2].mode('change',1,0.1,'rising')\n");crow_in_((const uint8_t*)"\n^^stream(1,0.5833)\n\r",21);ms(5);yes("  volts are the key",M.root==7);crow_in_((const uint8_t*)"^^stream(1,0.62)\n",17);ms(5);yes("  steady between two notes",M.root==7);
+  run_cmd(C_PLAY);ms(900);{uint32_t g=gen;crow_in_((const uint8_t*)"^^change(2,1)\n",14);ms(5);yes("  a pulse on 2: from the top",g>2&&gen<=1);}run_cmd(C_PLAY);ms(5);Own.in2=0;M.cin=0;ms(30);crow();M.root=0;run_heard(0x90,69,9);yes("a note in: nothing, unless asked",!M.root);Own.kin=1;run_heard(0x90,69,9);yes("MIDI SETS KEY",M.root==9);Own.kin=0;M.root=0;
   /* MIDI clock in at 120 BPM (20.8 ms a pulse), our own BPM 60 */
   ONE(3,O_MIDI,1);M.c[0].rate=2;c->len=1;M.mclk=1;log_[0]=0;run_start_in(1);{int now=1000;for(i=0;i<25;i++){run_pulse_in(now);ms(21);now+=21;}}
   {int on=0;char*q=log_;while((q=strstr(q,"90."))){on++;q++;}printf("%s follows MIDI clock: %d notes in 5 steps, none sent back\n",on==3&&!strstr(log_,"F8")?"ok  ":"FAIL",on);if(on!=3||strstr(log_,"F8"))bad=1;}
@@ -111,14 +115,21 @@ int main(void){
    m=M;held();ui_draw();yes("HOME held: the settings, the port as it was",M.c[cur].ports==p&&fb[11*120]==1);
    for(k=0;k<13;k++){n+=ui_look==k;ui_enc(K_2,1);ui_draw();}yes("  COLOR: thirteen, and round",n==13&&!ui_look);
    ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ok=ui_day==1;ui_enc(K_1,-1);for(k=0;!k||ui_look;k++)ui_enc(K_2,1);yes("  by day the ten that differ",ok&&k==10);
-   ui_enc(K_1,2);ui_enc(K_SELECT,1);ui_enc(K_2,1);ok=host_wants==1;ui_enc(K_2,-1);ui_enc(K_PRESETS,1);ui_enc(K_2,1);ui_enc(K_1,1);ui_enc(K_2,1);ui_enc(K_2,1);ui_enc(K_1,1);ui_enc(K_2,1);yes("  the host and the three clocks",ok&&!host_wants&&M.mclk&&M.cclk==2&&M.cin);
+   row(SU_HOST);ui_enc(K_2,1);ok=host_wants==1;ui_enc(K_2,-1);ui_enc(K_PRESETS,1);ui_enc(K_2,1);ui_btn(B_OCTD,1);row(SU_CCLK);ui_enc(K_2,1);ui_enc(K_2,1);ui_btn(B_OCTD,1);row(SU_IN1);ui_enc(K_2,1);yes("  the host and the three clocks",ok&&!host_wants&&M.mclk&&M.cclk==2&&M.cin==1);ui_btn(B_OCTD,1);yes("  OCT-: the first list",row_at()==SU_WIRES);
+   {static const struct{uint8_t r,n;uint8_t*v;}V[]={{SU_ACCEL,2,&Own.accel},{SU_LIGHTS,4,&Own.lights},{SU_DARK,5,&Own.dark},{SU_IDLE,2,&Own.idle},{SU_KIN,2,&Own.kin},{SU_KCH,17,&Own.kch},{SU_GLIDE,21,&Own.glide},{SU_ZERO,61,&Own.zero},{SU_IN1,4,&M.cin},{SU_IN2,4,&Own.in2}};int fine=1,q,was_,top,i;for(q=0;q<10;q++){row(V[q].r);was_=*V[q].v;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<V[q].n-1;i++){ui_enc(K_2,1);ui_draw();}top=*V[q].v;ui_enc(K_2,1);fine&=*V[q].v==top;ui_enc(K_2,-1);fine&=*V[q].v!=top;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<70&&*V[q].v!=was_;i++)ui_enc(K_2,1);fine&=*V[q].v==was_;if(V[q].r>=SU_HOST)ui_btn(B_OCTD,1);if(!fine){printf("     row %d\n",V[q].r);break;}}yes("  every row, end to end",fine);}
+   row(SU_MON);ui_enc(K_2,1);ui_draw();ui_enc(K_2,1);ui_enc(K_1,3);yes("  MONITOR",fb[9*120]==1&&fb[(11+60)*120]!=1);ui_btn(B_OCTD,1);yes("    and back",row_at()==SU_MON);
+   Own.accel=0;Own.lights=3;Own.dark=2;Own.idle=1;Own.kin=1;Own.kch=5;Own.glide=40;Own.zero=60;Own.in2=IN_RESET;M.cin=IN_KEY;Own.user[0]=0x91;Own.user[1]=4;
    ui_look=9;wr=0;ui_btn(B_SAVE,1);yes("  SAVE keeps them, and no map",wr==1&&!sv_last()&&M.c[cur].ports==p);
    ui_btn(B_OCTD,1);ui_draw();yes("  OCT-: back to the map, which is as it was",fb[11*120]!=1&&!memcmp(m.c,M.c,sizeof m.c));
-   ui_map(1);ui_btn(B_FX,1);yes("  another map leaves them",M.mclk&&M.cclk==2&&M.cin);
-   ui_look=ui_day=0;M.mclk=M.cclk=M.cin=0;ui_boot();yes("  power-on: they are back",ui_look==9&&ui_day==1&&M.mclk==1&&M.cclk==2&&M.cin==1);
-   chip_[14]=0x7f;chip_[0]^=1;ui_boot();yes("  a sector of something else: Insular's own start",!ui_look&&!ui_day&&!M.mclk&&!M.cclk&&!M.cin);wr=0;held();ui_btn(B_SAVE,1);ok=!wr;ui_btn(B_SAVE,1);yes("  SAVE there asks first",ok&&wr==1);
-   for(k=0;k<9;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ui_draw();ok=fb[11*120]!=1;ui_enc(K_1,1);ui_draw();ui_enc(K_1,1);ui_draw();ui_btn(B_OCTD,1);ui_draw();yes("  ABOUT and back",ok&&fb[(11+60)*120]==1);p=M.c[cur].ports;ui_btn(B_SEL,1);ui_draw();yes("  a port's button: to the map, and opens nothing",fb[(11+60)*120]!=1&&M.c[cur].ports==p);
-   {uint8_t was=M.scale,seen[NSCALE]={0};ui_btn(B_GLO,1);ui_enc(K_3,-99);for(n=k=0;k<NSCALE;k++){n+=!seen[M.scale]++;ui_draw();ui_enc(K_3,1);}yes("23 scales on the knob, each once",n==NSCALE);M.scale=was;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
+   ui_map(1);ui_btn(B_FX,1);yes("  another map leaves them",M.mclk&&M.cclk==2&&M.cin==IN_KEY);
+   ui_look=ui_day=0;M.mclk=M.cclk=M.cin=0;ui_boot();yes("  power-on: they are back",ui_look==9&&ui_day==1&&M.mclk==1&&M.cclk==2&&M.cin==IN_KEY);yes("    and the FM-1's own, and USER",!Own.accel&&Own.lights==3&&Own.dark==2&&Own.idle&&Own.kin&&Own.kch==5&&Own.glide==40&&Own.zero==60&&Own.in2==IN_RESET);{uint8_t w=M.scale;M.scale=SC_USER;yes("    USER's notes",scale_()[0]==4&&scale_()[4]==10);M.scale=w;}
+   {int q;for(q=0;q<8;q++){map_clear();for(k=0;k<30;k++)any(&M.c[k],T_BELL);sv_put(1+q,&M,0);}held();ui_btn(B_SAVE,1);Own.glide=0;ui_boot();yes("    and with eight maps beside them",Own.glide==40&&sv_used(8));memset(chip_,255,SV_LEN);ui_boot();ui_look=9;ui_day=1;}
+
+   chip_[14]=0x7f;chip_[0]^=1;ui_boot();yes("  a sector of something else: Insular's own start",!ui_look&&!ui_day&&!M.mclk&&!M.cclk&&!M.cin&&Own.accel&&Own.zero==48);wr=0;held();ui_btn(B_SAVE,1);ok=!wr;ui_btn(B_SAVE,1);yes("  SAVE there asks first",ok&&wr==1);
+   for(k=0;k<9;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ui_draw();ok=fb[11*120]!=1;ui_enc(K_1,1);ui_draw();ui_enc(K_1,1);ui_draw();ui_btn(B_OCTD,1);ui_draw();yes("  ABOUT and back",ok&&row_at()==SU_ABOUT);p=M.c[cur].ports;ui_btn(B_SEL,1);ui_draw();yes("  a port's button: to the map, and opens nothing",row_at()==255&&M.c[cur].ports==p);
+   {uint8_t was=M.scale,seen[NSCALES]={0};ui_btn(B_GLO,1);ui_enc(K_3,-99);for(n=k=0;k<NSCALES;k++){n+=!seen[M.scale]++;ui_draw();ui_enc(K_3,1);}yes("23 scales and USER on the knob, each once",n==NSCALES);M.scale=SC_USER;M.root=2;cur=5;ui_key(9,1);ok=scale_()[0]==7;ui_key(12,1);yes("  USER: the root stays, a key puts a note in, the cursor stays",ok&&scale_()[0]==8&&cur==5);ui_draw();{extern uint8_t led_key[];yes("    the keys show them",led_key[9]==2&&led_key[12]==1&&!led_key[10]);}ui_key(12,1);M.root=0;M.scale=was;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
+   for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;ui_btn(B_GLO,1);ui_btn(B_GLO,1);
+   Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
   saves();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */

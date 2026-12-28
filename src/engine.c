@@ -18,9 +18,19 @@ const uint8_t SCALE[NSCALE][13] = {
     {12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {7, 0, 2, 4, 5, 7, 9, 10}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 8, 11}, {7, 0, 1, 3, 5, 6, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 11},
     {6, 0, 3, 5, 6, 7, 10}, {8, 0, 1, 3, 4, 6, 7, 9, 10}, {8, 0, 2, 3, 5, 6, 8, 9, 11}, {5, 0, 1, 5, 7, 8}, {5, 0, 2, 5, 7, 9}, {5, 0, 1, 5, 6, 10}, {5, 0, 2, 3, 7, 9}, {5, 0, 4, 5, 7, 11}, {5, 0, 3, 5, 7, 10}};
 
+/* USER, your own: from a bit a semitone. Two rows, so the sound never reads one half made */
+static uint8_t user_[2][13]; static volatile uint8_t user_at;
+void scale_user(uint32_t bits)
+{
+    uint8_t *u = user_[user_at ^ 1]; uint32_t i; int n = 0;
+    for (i = 0; i < 12u; i++) if ((bits | 1u) >> i & 1u) u[++n] = (uint8_t)i;
+    u[0] = (uint8_t)n; __asm__ volatile("" ::: "memory"); user_at ^= 1;
+}
+const uint8_t *scale_(void) { return M.scale < NSCALE ? SCALE[M.scale] : user_[user_at]; }
+
 int note_midi(int d)
 {
-    const uint8_t *s = SCALE[M.scale % NSCALE];
+    const uint8_t *s = scale_();
     int m = 36 + M.root + 12 * (d / s[0]) + s[1 + d % s[0]];
     return m > 108 ? 108 : m;
 }

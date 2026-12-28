@@ -42,4 +42,8 @@ void eng_rewind(void);
 void eng_step(note_fn out);                                    /* one beat of the map */
 int note_midi(int degree);
 extern const uint8_t SCALE[NSCALE][13];                         /* [0]: how many notes */
+#define SC_USER NSCALE                                         /* M.scale past the table: your own */
+#define NSCALES (NSCALE + 1)
+void scale_user(uint32_t bits);                                /* from the main loop */
+const uint8_t *scale_(void);                                   /* the one in use */
 #endif

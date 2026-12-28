@@ -22,7 +22,8 @@ enum { P_CELL, P_OUT, P_CITY, P_SHORE, P_ABOUT };             /* the cell; where
 /* the settings are the FM-1's, not a map's: a map loaded, sent or undone leaves them. The clocks are in M, where out.c and run.c read them (own_) */
 #define NLOOK 13
 uint8_t ui_look, ui_day;                                       /* look.c: the ink, or the colours; on paper */
-static uint8_t menu_, row_, home_on, back_; static uint32_t home_t;   /* the settings (menu.c), their row; HOME down, since when; the page under them */
+static uint8_t menu_, row_, home_on, back_, rest_; static uint32_t home_t, alone_;   /* the settings (menu.c), their row; HOME down, since when; the page under them */
+static uint32_t user_bits(void) { return (uint32_t)Own.user[0] | (uint32_t)Own.user[1] << 8; }
 static void own_(map_t *t) { t->mclk = M.mclk; t->cclk = M.cclk; t->cin = M.cin; }
 extern const char ui_build[];                                  /* the host's: BUILD 12 */
 static uint8_t words_;                                         /* ABOUT, KNOB 1: 0 the mark, 1 who made it, 2 the manual's code */
@@ -122,10 +123,12 @@ static int load(int n)
     cur = i;
     return 1;
 }
-static uint32_t own_now(void) { return (uint32_t)(ui_look | (ui_day & 1) << 7) | (uint32_t)((M.mclk & 1) | (M.cin & 1) << 1 | M.cclk << 2) << 8; }   /* the settings in two bytes (save.c); USB HOST is off at every power-on */
+static uint32_t own_now(void) { return (uint32_t)(ui_look | (ui_day & 1) << 7) | (uint32_t)((M.mclk & 1) | (M.cin == IN_CLOCK) << 1 | M.cclk << 2) << 8; }   /* the settings in two bytes (save.c); USB HOST is off at every power-on */
+static void own_out(uint8_t *b), own_in(const uint8_t *b, uint32_t n);   /* setup.c */
 static void write_now(void)
 {
     int n = wait_;
+    { uint8_t b[OWN_N + 1]; own_out(b); b[OWN_N] = M.cin; sv_tail(b, OWN_N + 1); }
     wait_ = 0; (void)sv_keep(own_now(), 1);                    /* (a map's save takes the settings along) */
     if (!sv_write()) say("SAVE FAILED"); else if (n > SV_N) say("SETTINGS SAVED"); else say_map(n, sv_used(n) ? " SAVED" : " CLEARED");
 }
@@ -158,6 +161,7 @@ void ui_boot(void)                                             /* power-on: the 
 {
     slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0; boot_n = 1; menu_ = home_on = 0;
     sv_boot(); { const uint32_t v = sv_own(); ui_look = (uint8_t)((v & 127u) % NLOOK); ui_day = v >> 7 & 1u; M.mclk = v >> 8 & 1u; M.cin = v >> 9 & 1u; M.cclk = (uint8_t)((v >> 10 & 7u) % 5u); }
+    own_boot(); alone_ = 0; rest_ = 0; { uint8_t b[OWN_N + 1]; if (sv_tail_in(b, OWN_N + 1)) { own_in(b, OWN_N); if (b[OWN_N] < IN_COUNT) M.cin = b[OWN_N]; } } scale_user(user_bits());
     ui_map(0);
     if (sv_last() && load(sv_last())) { slot_ = sv_last(); say_map(slot_, ""); }
 }
@@ -223,6 +227,10 @@ enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
 static void row_set(int d);
 #include "help.c"
 
+/* a knob with far to go: a fast turn goes further */
+#define FAR (d * ui_spin)
+static int rested(void) { const int r = rest_; alone_ = 0; if (!r) return 0; rest_ = 0; page = r - 1; return 1; }   /* IDLE had brought SHORE up: a knob or a page's button only takes it away */
+void ui_power(int l) { if (!l && ui_batt > 0) say("BATTERY LOW"); ui_batt = (int8_t)l; }   /* the host's: bars 0-3, 4 on USB, -1 not known */
 #include "menu.c"
 
 void ui_key(int k, int down)
@@ -231,7 +239,13 @@ void ui_key(int k, int down)
     static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
     static const int8_t BL[27] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
     if (k < 0 || k > 26 || !down) return;
+    (void)rested();
     if (hp_on) { hp_id = (uint8_t)(WH[k] >= 0 ? 30 : BL[k] < 8 ? 31 : 24 + BL[k]); return; }
+    if (page == P_CITY && !menu_ && M.scale == SC_USER) {      /* your own scale: a key puts its note in, or takes it out */
+        const int b = (k + 5 + 12 - M.root) % 12;
+        if (!b) { say("THE ROOT STAYS"); return; }
+        Own.user[b >> 3] ^= (uint8_t)(1 << (b & 7)); scale_user(user_bits()); say(user_bits() >> b & 1u ? "IN" : "OUT"); return;
+    }
     if (WH[k] >= 0) cur = cur / GW * GW + WH[k];
     else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
     else if (BL[k] == 8) { next_cell(-1); return; }
@@ -246,6 +260,7 @@ void ui_btn(int b, int down)
     cell_t *c = &M.c[cur];
     int i;
     if (b < 0 || b >= B_COUNT) return;
+    if (down && rested() && b != B_PLAY) return;
     if (b == B_OCTU) {                                         /* the octave when it is let go, unless it was held for help */
         if (down) { hp_on = 1; hp_id = 0; hp_t = ticks; return; }
         if (!hp_on) return;
@@ -260,7 +275,7 @@ void ui_btn(int b, int down)
     if (hp_on) { hp_id = (uint8_t)(10 + b); return; }
     if (menu_) {
         if (b == B_SAVE) { save_own(); return; }
-        if (b == B_OCTD) { menu_ = 0; return; }
+        if (b == B_OCTD) { su_back(); return; }
         if (b == B_OCTU) { row_set(0); return; }
     } else if (page == P_ABOUT && b == B_OCTD) { page = back_; menu_ = 1; return; }
     if ((menu_ || page == P_ABOUT) && b != B_PLAY && b != B_SEQ) {   /* another button: back to the map, which it leaves alone; ENV and GLO go to their pages */
@@ -300,7 +315,7 @@ void ui_btn(int b, int down)
     case B_SEQ: run_cmd(C_STEP); break;
     case B_OCTD: case B_OCTU:
         if (c->type == T_BELL || c->type == T_COURT) {
-            int len = SCALE[M.scale % NSCALE][0] * (b == B_OCTU ? 1 : -1);
+            int len = scale_()[0] * (b == B_OCTU ? 1 : -1);
             change(0);
             for (i = 0; i < NNOTE; i++) c->note[i] = (uint8_t)lim(c->note[i] + len, 0, 35);
             hear(cur);
@@ -310,17 +325,18 @@ void ui_btn(int b, int down)
     }
 }
 /* the scales' names: a box's, and in full for the header; and the order the knob has them in, Tessera's */
-static const char *const SCN[NSCALE] = {"MAJ", "MIN", "DOR", "LYD", "MAJ5", "MIN5", "HIRA", "WHOL", "CHR", "MIX", "PHRY", "HARM", "LOC", "MEL", "BLUE", "H-W", "W-H", "IN", "YO", "IWAT", "KUMO", "RYUK", "MINY"};
-static const char *const SCALEN[NSCALE] = {"MAJOR", "NATURAL MINOR", "DORIAN", "LYDIAN", "MAJOR PENTA.", "MINOR PENTA.", "HIRAJOSHI", "WHOLE TONE", "CHROMATIC", "MIXOLYDIAN", "PHRYGIAN", "HARMONIC MINOR",
-    "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM", "WHOLE-HALF DIM", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO"};
-static const uint8_t ORDER[NSCALE] = {8, 0, 1, 2, 9, 4, 5, 11, 10, 3, 12, 13, 14, 7, 15, 16, 17, 18, 6, 19, 20, 21, 22};
-static int scale_at(void) { int i = 0; while (i < NSCALE - 1 && ORDER[i] != M.scale % NSCALE) i++; return i; }
+static const char *const SCN[NSCALES] = {"MAJ", "MIN", "DOR", "LYD", "MAJ5", "MIN5", "HIRA", "WHOL", "CHR", "MIX", "PHRY", "HARM", "LOC", "MEL", "BLUE", "H-W", "W-H", "IN", "YO", "IWAT", "KUMO", "RYUK", "MINY", "USER"};
+static const char *const SCALEN[NSCALES] = {"MAJOR", "NATURAL MINOR", "DORIAN", "LYDIAN", "MAJOR PENTA.", "MINOR PENTA.", "HIRAJOSHI", "WHOLE TONE", "CHROMATIC", "MIXOLYDIAN", "PHRYGIAN", "HARMONIC MINOR",
+    "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM", "WHOLE-HALF DIM", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO", "YOUR OWN"};
+static const uint8_t ORDER[NSCALES] = {8, 0, 1, 2, 9, 4, 5, 11, 10, 3, 12, 13, 14, 7, 15, 16, 17, 18, 6, 19, 20, 21, 22, SC_USER};
+static int scale_at(void) { int i = 0; while (i < NSCALES - 1 && ORDER[i] != M.scale % NSCALES) i++; return i; }
 void ui_enc(int e, int d)
 {
     cell_t *c = &M.c[cur];
     uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
     if (!d) return;
     boot_n = 0;
+    if (rested()) return;
     if (hp_on) { if (e >= 0 && e < K_COUNT) hp_id = (uint8_t)(1 + e); return; }
     if (menu_) { menu_enc(e, d); return; }
     ui_hot(e);
@@ -351,10 +367,10 @@ void ui_enc(int e, int d)
     if (page == P_SHORE) return;
     if (page == P_CITY) {
         change(0x8000u + (uint32_t)e);
-        if (e == K_1) M.bpm = (uint8_t)lim(M.bpm + d, 40, 220);
+        if (e == K_1) M.bpm = (uint8_t)lim(M.bpm + FAR, 40, 220);
         if (e == K_2) M.root = (uint8_t)lim(M.root + d, 0, 11);
-        if (e == K_3) { M.scale = ORDER[lim(scale_at() + d, 0, NSCALE - 1)]; say(SCALEN[M.scale]); }
-        if (e == K_4) M.echo = (uint8_t)lim(M.echo + 5 * d, 0, 90);
+        if (e == K_3) { M.scale = ORDER[lim(scale_at() + d, 0, NSCALES - 1)]; say(SCALEN[M.scale]); }
+        if (e == K_4) M.echo = (uint8_t)lim(M.echo + 5 * FAR, 0, 90);
         return;
     }
     if (carry >= 0) return;
@@ -362,9 +378,9 @@ void ui_enc(int e, int d)
         static const uint8_t LO[O_COUNT] = {0, 1, 0, 0, 0}, HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
         if (!notes(cur)) return;
         change(key + 0x1000u);
-        if (e == K_1) { int o = lim(c->out + d, 0, O_COUNT - 1); if (o != c->out) { c->out = (uint8_t)o; c->och = LO[o]; } }
+        if (e == K_1) { int o = lim(c->out + d, 0, O_COUNT - 1); if (o != c->out) { c->out = (uint8_t)o; c->och = LO[o]; if (o >= O_CROW && !crow_here) say("NO CROW YET"); } }
         if (e == K_2) c->och = (uint8_t)lim(c->och + d, LO[c->out % O_COUNT], HI[c->out % O_COUNT]);
-        if (e == K_3) c->len = (uint8_t)lim(c->len + d, 1, 64);
+        if (e == K_3) c->len = (uint8_t)lim(c->len + FAR, 1, 64);
         if (e == K_4) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
         last_out = c->out; last_och = c->och; last_len = c->len;
         if (!playing) hear(cur);
@@ -382,8 +398,8 @@ void ui_enc(int e, int d)
     if (e == K_2 && c->type == T_TUNNEL) return;
     change(key);
     if (c->type == T_FOUNT) {
-        if (e == K_1) c->rate = (uint8_t)lim(c->rate + d, 1, 64);
-        if (e == K_2) c->late = (uint8_t)lim(c->late + d, 0, 63);
+        if (e == K_1) c->rate = (uint8_t)lim(c->rate + FAR, 1, 64);
+        if (e == K_2) c->late = (uint8_t)lim(c->late + FAR, 0, 63);
         if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1);
     } else if (c->type == T_TUNNEL) c->net = (uint8_t)lim(c->net + d, 1, 8);
     else if (c->type == T_BELL) {
@@ -402,8 +418,8 @@ static void tidy(map_t *t)
 {
     static const uint8_t HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
     int i, k;
-    t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale %= NSCALE; t->echo = (uint8_t)lim(t->echo, 0, 90);
-    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = !!t->cin;
+    t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale %= NSCALES; t->echo = (uint8_t)lim(t->echo, 0, 90);
+    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < IN_COUNT ? t->cin : 0;
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
@@ -562,10 +578,11 @@ void ui_draw(void)
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
-    if (home_on && ticks - home_t >= 12u) { home_on = 0; if (page == P_ABOUT) page = back_; menu_ ^= 1; row_ = 0; }   /* (0.4 s) */
+    if (home_on && ticks - home_t >= 12u) { home_on = 0; if (page == P_ABOUT) page = back_; su_hold(); }   /* (0.4 s) */
     sh_step();
     if (hp_show()) { hp_view(); goto lights; }
-    if (menu_) { menu_view(); goto fade; }
+    if (menu_) { alone_ = 0; menu_view(); goto fade; }
+    if (home_on || boot_n || carry >= 0) alone_ = 0; else if (alone_ < 1800u) alone_++; else if (Own.idle && !rest_ && page != P_SHORE) { rest_ = (uint8_t)(page + 1); page = P_SHORE; }   /* IDLE: SHORE, after a minute */
     if (page == P_SHORE) { shore(phase256); goto lights; }
     if (page == P_ABOUT) { about(); fade: for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
@@ -593,7 +610,7 @@ void ui_draw(void)
         }
     } else if (page == P_CITY) {
         knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
-        list(2, "SCL", SCN[M.scale % NSCALE]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
+        list(2, "SCL", SCN[M.scale % NSCALES]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
     } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, KC(c->type), 0); }
     else if (!c->type) {
         cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
@@ -672,12 +689,14 @@ lights:
         for (i = 0; i < 27; i++) led_key[i] = 0;
         for (i = 0; i < NCELL; i++) if (M.c[i].type) { led_key[WK[i % GW]] = 1; led_key[BK[i / GW]] = 1; }
         led_key[WK[cx]] = led_key[BK[cy]] = 2;
+        if (page == P_CITY && !menu_ && M.scale == SC_USER) for (i = 0; i < 27; i++) { const int q = (int)(i + 5 + 12 - M.root) % 12; led_key[i] = !q ? 2 : user_bits() >> q & 1u; }
         for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
         led_btn[B_PLAY] = playing ? 2 : 1; led_btn[B_REC] = c->type ? 2 : 1; led_btn[B_GLO] = page >= P_CITY && page != P_ABOUT ? 2 : 1; led_btn[B_ENV] = page == P_OUT ? 2 : 1; led_btn[B_EDIT] = carry >= 0 ? 2 : 1;
         led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ || menu_ || page == P_ABOUT ? 2 : 1; led_btn[B_SAVE] = page == P_CITY ? (wait_ ? 2 : 1) : c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;
     }
 }
 int ui_carrying(void) { return carry >= 0; }
+uint8_t row_at(void) { return menu_ ? row_ : 255; }            /* (the tests') */
 #ifdef INS_MONITOR                                             /* the browser's alone: nothing of it is in the FM-1 */
 /* the project page: the same city on two screens at once, a cell's own page and SHORE. Only the last one drawn counts the flashes down */
 void ui_shot(int shore_)

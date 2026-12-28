@@ -9,7 +9,7 @@ const ROOTS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 10]], ["Dorian", [0, 2, 3, 5, 7, 9, 10]], ["Lydian", [0, 2, 4, 6, 7, 9, 11]],
   ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
   ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
-  ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]]];   /* as engine.c SCALE */
+  ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]], ["User (set on the FM-1)", [0, 2, 4, 5, 7, 9, 11]]];   /* as engine.c SCALE */
 const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random"];
 
 /* a map as text: the header's ten bytes, then a place and its cell for each cell; base64url. Links, files and the library use it */

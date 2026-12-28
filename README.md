@@ -41,7 +41,8 @@ ENV on a LANTERN or COURT: where it plays.
 OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
 
 HOME held, the settings (`src/menu.c`): COLOR and DAY OR NIGHT (`src/look.c`), USB HOST (the USB-C port as host, for crow; off at every
-power-on), MIDI CLOCK OUT, CROW CLOCK OUT (a pulse a step on a crow output), CROW IN 1 (each rise at crow's input 1 is a step), ABOUT.
+power-on), knob acceleration, lights, screen off, idle, battery (`app/device.c`), MIDI + CROW (the clocks, the key, glide, the note at 0 V, crow's
+inputs), MONITOR, ABOUT. The list is `src/setup.c`, the same file as Carpincho's and Ferric's; `src/menu.c` has Insular's own rows.
 SAVE keeps them. They are the FM-1's, not a map's. MIDI clock in (USB, TRS) is always followed.
 The first use of crow sends `crow.reset()`, which stops the script on it until its next power-on.
 

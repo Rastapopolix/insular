@@ -22,17 +22,20 @@ static char cq[CQ] INS_POOL;
 static volatile uint32_t cqw, cqr;
 uint8_t crow_here;
 static struct { int32_t left; uint8_t kind, ch, note; } off_[NOFF];   /* kind O_MIDI: ch, note; O_JF: ch the voice; 0 free */
-static uint8_t use_, was_here;                                 /* what crow was set up for: 1 crow, 2 JF, 4 W/, 8 IN 1 */
+static uint8_t use_, was_here;                                 /* what crow was set up for: 1 crow, 2 JF, 4 W/ */
 static uint8_t act_kind[4]; static uint16_t act_ms[4]; static uint8_t act_v[4];   /* each output's action, as crow has it */
 static int32_t ii_left; static uint32_t ii_t;
 static uint8_t jf_at, ws_at;
 static uint32_t scan_t;
-static char ln_[32]; static uint32_t lnn;
+static uint8_t glide_at[2], as_in[2];                          /* pitch's glide and the inputs, as crow has them */
+static int in_mode(int n) { return as_in[n]; }
+#define WIRES_IN
+#include "wires.c"
 
 void out_boot(void)
 {
     int i;
-    cqw = cqr = 0; use_ = was_here = 0; ii_left = II_MAX; ii_t = scan_t = 0; jf_at = ws_at = 0; lnn = 0;
+    cqw = cqr = 0; use_ = was_here = 0; ii_left = II_MAX; ii_t = scan_t = 0; jf_at = ws_at = 0; lnn = 0; glide_at[0] = glide_at[1] = as_in[0] = as_in[1] = 0;
     for (i = 0; i < NOFF; i++) off_[i].kind = 0;
     for (i = 0; i < 4; i++) act_kind[i] = 0;
 }
@@ -66,13 +69,13 @@ static int line_(const char *b, char *e)                       /* 0: no room, th
     if (CQ - (cqw - cqr) < n) return 0;
     for (i = 0; i < n; i++) cq[(cqw + i) & (CQ - 1u)] = b[i];
     INS_PUBLISH();
-    cqw += n;
+    cqw += n; mon_line(mon_out, b, n);
     return 1;
 }
-static int32_t volts(int midi) { int32_t s = midi - 48; return (s * 1000 + (s < 0 ? -6 : 6)) / 12; }   /* 0 V at C3 */
+static int32_t volts_(int midi, int zero) { int32_t s = midi - zero; return (s * 1000 + (s < 0 ? -6 : 6)) / 12; }   /* 0 V at the note zero: C3, but for crow's own outputs, which take the settings' */
 
 /* ---- notes to let go ---- */
-static void midi3(uint32_t st, uint32_t a, uint32_t b) { host_midi(st >> 4 | st << 8 | a << 16 | b << 24); }
+static void midi3(uint32_t st, uint32_t a, uint32_t b) { mon_mout = st | a << 8 | b << 16; host_midi(st >> 4 | st << 8 | a << 16 | b << 24); }
 static void let_go(int i)
 {
     char b[48];
@@ -115,12 +118,12 @@ static char *fire(char *d, int o, int env, uint32_t ms, uint32_t v)
 static void ii_play(const char *mod, int voice, int midi, uint32_t v)
 {
     char b[64], *d = s_(s_(b, mod), ".play_voice(");
-    d = u_(d, (uint32_t)voice); *d++ = ','; d = v_(d, volts(midi)); *d++ = ','; d = v_(d, (int32_t)v * 100);
+    d = u_(d, (uint32_t)voice); *d++ = ','; d = v_(d, volts_(midi, 48)); *d++ = ','; d = v_(d, (int32_t)v * 100);
     (void)line_(b, s_(d, ")"));
 }
 static uint32_t wants(void)
 {
-    uint32_t i, w = (M.cclk ? 1u : 0u) | (M.cin ? 8u : 0u);
+    uint32_t i, w = (M.cclk ? 1u : 0u) ;
     for (i = 0; i < NCELL; i++)
         if (M.c[i].type == T_BELL || M.c[i].type == T_COURT) w |= M.c[i].out == O_CROW ? 1u : M.c[i].out == O_JF ? 2u : M.c[i].out == O_WS ? 4u : 0u;
     return w;
@@ -131,17 +134,23 @@ static void setup(void)                                        /* crow as the ma
     uint32_t w, i;
     if (!crow_here) { was_here = use_ = 0; return; }
     w = wants();
-    if (w == use_) return;
-    if (CQ - (cqw - cqr) < 260u) return;                       /* (all of it, or later) */
+    if (w == use_ && M.cin == as_in[0] && Own.in2 == as_in[1]) return;
+    if (!was_here && !w && !M.cin && !Own.in2) return;
+    if (CQ - (cqw - cqr) < 320u) return;                       /* (all of it, or later) */
     if (!was_here) {                                           /* the first use: crow's own script stops */
         was_here = 1; use_ = 0;
         (void)line_(b, s_(b, "crow.reset()"));
         for (i = 0; i < 4u; i++) act_kind[i] = 0;
-        jf_at = ws_at = 0;
+        jf_at = ws_at = 0; glide_at[0] = glide_at[1] = as_in[0] = as_in[1] = 0;
     }
     if ((w ^ use_) & 2u) (void)line_(b, s_(b, w & 2u ? "ii.pullup(true) ii.jf.mode(1)" : "ii.jf.play_voice(0,0,0) ii.jf.mode(0)"));
     if (w & ~use_ & 4u) (void)line_(b, s_(b, "ii.pullup(true) ii.wsyn.ar_mode(1)"));
-    if ((w ^ use_) & 8u) (void)line_(b, s_(b, w & 8u ? "input[1].mode('change',1,0.1,'rising')" : "input[1].mode('none')"));
+    for (i = 0; i < 2u; i++) {
+        static const char *const IN[IN_COUNT] = {"'none')", "'change',1,0.1,'rising')", "'stream',0.05)", "'change',1,0.1,'rising')"};
+        const uint8_t m = (i ? Own.in2 : M.cin) % IN_COUNT; char *d;
+        if (m == as_in[i]) continue;
+        d = s_(b, "input["); *d++ = (char)('1' + i); (void)line_(b, s_(s_(d, "].mode("), IN[m])); as_in[i] = m;
+    }
     use_ = (uint8_t)w;
 }
 void out_clock_step(void)
@@ -149,22 +158,6 @@ void out_clock_step(void)
     char b[80];
     if (M.cclk && crow_here && use_ & 1u) (void)line_(b, fire(b, (M.cclk - 1) & 3, 0, 0, 0));
 }
-void crow_in_(const uint8_t *b, uint32_t n)                    /* crow's text as it comes: ^^change(1,1) */
-{
-    static const char W[] = "^^change(1,1";
-    uint32_t i, k;
-    for (i = 0; i < n; i++) {
-        char c = (char)b[i];
-        if (c == '\n' || c == '\r') {
-            if (lnn >= sizeof W - 1u && lnn < sizeof ln_) {
-                for (k = 0; k < sizeof W - 1u && ln_[k] == W[k]; k++) {}
-                if (k == sizeof W - 1u) run_crow_edge();
-            }
-            lnn = 0;
-        } else if (lnn < sizeof ln_) ln_[lnn++] = c;
-    }
-}
-
 /* ---- a note ---- */
 void out_note(int cell, int type, int midi, int vel)
 {
@@ -191,9 +184,12 @@ void out_note(int cell, int type, int midi, int vel)
         if (o >= CR_T1) d = fire(d, (o - CR_T1) & 3, 0, 0, 0);
         else {
             int p = o == CR_12 || o == CR_12E ? 0 : 2;
+            if (glide_at[p >> 1] != Own.glide) { d = s_(d, "output["); *d++ = (char)('1' + p); d = s_(v_(s_(d, "].slew="), Own.glide * Own.glide / 10), " "); }
             d = s_(d, "output["); *d++ = (char)('1' + p);
-            d = s_(v_(s_(d, "].volts="), volts(midi)), " ");
+            d = s_(v_(s_(d, "].volts="), volts_(midi, Own.zero)), " ");
             d = fire(d, p + 1, o >= CR_12E, ms, lv);
+            if (line_(b, d)) glide_at[p >> 1] = Own.glide;
+            return;
         }
         (void)line_(b, d);
         return;
