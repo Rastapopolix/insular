@@ -9,14 +9,14 @@ C = r'''
 #include "save.h"
 #include <stdio.h>
 void syn_boot(float,int16_t*);void ui_map(int);void ui_key(int,int);void ui_btn(int,int);void ui_enc(int,int);void ui_draw(void);uint16_t ui_pal(int);void ui_place(int,int);void ui_goto(int);
-extern uint8_t fb[],host_on,host_wants; static int16_t mem[65536];
+extern uint8_t fb[],host_on,host_wants,ui_day,ui_look; static int16_t mem[65536];
 void host_midi(uint32_t p){(void)p;} int host_sysex(const uint8_t*m,uint32_t n){(void)m;(void)n;return 1;} int host_sysex_room(void){return 1;}
 const char ui_build[]="BUILD 5"; int sv_host_read(uint8_t*b){uint32_t i;for(i=0;i<SV_LEN;i++)b[i]=255;return 1;} int sv_host_write(const uint8_t*b){(void)b;return 1;}
 static int day;
-static void go(int ms){if(day)M.ink=6;for(ms=ms*441/320;ms>0;ms--){run_block(32);if(ms%20==0)ui_draw();}}
-static void shot(const char*n){char p[99];int i;FILE*f;uint32_t c;if(day)M.ink=6;ui_draw();sprintf(p,day?"build/%s-day.ppm":"build/%s.ppm",n);f=fopen(p,"wb");fprintf(f,"P6 120 120 255\n");
+static void go(int ms){ui_day=day;for(ms=ms*441/320;ms>0;ms--){run_block(32);if(ms%20==0)ui_draw();}}
+static void shot(const char*n){char p[99];int i;FILE*f;uint32_t c;ui_day=day;ui_draw();sprintf(p,day?"build/%s-day.ppm":"build/%s.ppm",n);f=fopen(p,"wb");fprintf(f,"P6 120 120 255\n");
  for(i=0;i<14400;i++){c=ui_pal(fb[i]);fputc((c>>11)*255/31,f);fputc((c>>5&63)*255/63,f);fputc((c&31)*255/31,f);}fclose(f);}
-static void calm(void){int i;if(day)M.ink=6;for(i=0;i<60;i++)ui_draw();}
+static void calm(void){int i;ui_day=day;for(i=0;i<60;i++)ui_draw();}
 int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": the same, ORANGE on paper */
  syn_boot(44100,mem);run_boot(44100);out_boot();crow_here=1;
  sv_boot();ui_map(0);calm();ui_goto(2*16+6);ui_btn(B_PLAY,1);go(3300);shot("screen-court");
@@ -27,9 +27,10 @@ int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": t
  ui_goto(4*16+10);shot("screen-open");
  ui_goto(2*16+6);ui_btn(B_ENV,1);ui_enc(K_1,3);calm();shot("screen-jf");ui_enc(K_1,-1);ui_enc(K_2,2);calm();shot("screen-crow");
  ui_btn(B_ENV,1);ui_goto(2*16+11);ui_btn(B_EDIT,1);ui_enc(K_ALGO,2);calm();shot("screen-carry");ui_btn(B_EDIT,1);
- ui_btn(B_GLO,1);calm();shot("screen-city");ui_btn(B_GLO,1);host_on=1;calm();shot("screen-setup");
- host_on=0;ui_btn(B_GLO,1);ui_map(0);ui_btn(B_PLAY,1);go(30200);shot("screen-shore");ui_btn(B_PLAY,1);go(20);ui_btn(B_GLO,1);calm();shot("screen-about");if(day)return 0;
- for(int k=0;k<2;k++)ui_btn(B_GLO,1);ui_enc(K_PRESETS,6);calm();for(int k=0;k<2;k++)ui_btn(B_GLO,1);shot("screen-shore-day");
+ ui_btn(B_GLO,1);calm();shot("screen-city");ui_enc(K_3,-9);shot("scale");ui_map(1);ui_btn(B_SAVE,1);ui_enc(K_SELECT,5);ui_map(2);ui_btn(B_SAVE,1);ui_enc(K_SELECT,1);ui_map(0);ui_btn(B_SAVE,1);calm();shot("screen-saved");
+ ui_btn(B_HOME,1);calm();ui_btn(B_HOME,0);host_on=1;ui_enc(K_1,1);ui_enc(K_1,1);calm();shot("screen-setup");host_on=0;for(int k=0;k<4;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);calm();shot("screen-about");ui_enc(K_1,1);shot("about-words");ui_enc(K_1,1);shot("about-qr");ui_btn(B_HOME,1);ui_btn(B_HOME,0);
+ ui_map(1);calm();ui_goto(3*16+7);ui_btn(B_PLAY,1);go(4200);for(ui_look=9;ui_look<13;ui_look++){char n[20];ui_draw();sprintf(n,ui_look==9?"screen-mosaic":"mosaic-%d",ui_look);shot(n);}ui_btn(B_PLAY,1);go(20);
+ ui_map(0);ui_btn(B_GLO,1);ui_btn(B_GLO,1);ui_btn(B_PLAY,1);go(30200);for(ui_look=9;ui_look<13;ui_look++){char n[20];sprintf(n,"shore-%d",ui_look);shot(n);}ui_look=0;shot("screen-shore");
  return 0;}
 '''
 (B / "screens.c").write_text(C)

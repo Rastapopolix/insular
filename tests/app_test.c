@@ -119,13 +119,13 @@ int main(void)
     /* help: OCT+ held. Every card fits; what is touched does nothing; a tap is still the octave */
     { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL}; int p, k, id, n = 0, wrong = 0, seen = 0;
       static const uint8_t ins_SCALE_[8] = {7, 7, 7, 7, 5, 5, 5, 6}; ui_map(3);
-      for (p = 0; p < 6; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
+      for (p = 0; p < 7; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
           if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
-          ins_page = p == 5 ? 0 : p; ins_carry = p == 5 ? 0 : -1; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
+          ins_page = p >= 5 ? 0 : p; ins_carry = p == 5 ? 0 : -1; ins_menu_ = p == 6; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
           hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }
-      ins_page = 0; ins_carry = -1; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
+      ins_page = 0; ins_carry = -1; ins_menu_ = 0; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
       ui_map(0); ui_goto(2 * 16 + 3); was = ins_M; hold(1); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); ok("OCT+ held: help", hp_show() && !hp_id);
       for (i = 0; i < 7; i++) enc(i, 2); for (i = 2; i < 14; i++) btn(i); btn(0); for (i = 0; i < 27; i++) key(i); let(1); audio(20);
       ok("  nothing touched does anything", !memcmp(&was, &ins_M, sizeof was) && ins_cur == 2 * 16 + 3 && !playing && !hp_show() && !ins_page);
@@ -135,10 +135,10 @@ int main(void)
     ok("a fountain and a lantern placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
     ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
-    btn(7); btn(7); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1);
-    btn(7); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("GLO again: ABOUT, the mark cell for cell", !off && on > 2000); }
-    { int b0 = ins_M.bpm; enc(2, 1); ok("  KNOB 1: who made it", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
-    btn(7); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
+    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
+    for (i = 0; i < 4; i++) enc(2, 1); btn(1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
+    { int b0 = ins_M.bpm; enc(2, 1); ok("  KNOB 1: who made it", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, 1); ok("  again: the manual's code", ins_words_ == 2); enc(2, -1); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
+    btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
     ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", ins_edges == 1); }

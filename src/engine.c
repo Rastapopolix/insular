@@ -11,13 +11,16 @@ uint8_t ev_cell[NCELL], ev_die[NCELL];                         /* the screen's: 
 
 static uint32_t rnd(uint32_t n) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng >> 8) % n; }
 
-const uint8_t SCALE[8][8] = {                                  /* [0] = how many notes */
+/* [0]: how many. Tessera's twelve-note scales (its scales.h); a map keeps the number, so a new one goes at the end. ui.c has their names and order */
+const uint8_t SCALE[NSCALE][13] = {
     {7, 0, 2, 4, 5, 7, 9, 11}, {7, 0, 2, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 10}, {7, 0, 2, 4, 6, 7, 9, 11},
-    {5, 0, 2, 4, 7, 9},        {5, 0, 3, 5, 7, 10},       {5, 0, 2, 3, 7, 8},        {6, 0, 2, 4, 6, 8, 10}};
+    {5, 0, 2, 4, 7, 9}, {5, 0, 3, 5, 7, 10}, {5, 0, 2, 3, 7, 8}, {6, 0, 2, 4, 6, 8, 10},
+    {12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {7, 0, 2, 4, 5, 7, 9, 10}, {7, 0, 1, 3, 5, 7, 8, 10}, {7, 0, 2, 3, 5, 7, 8, 11}, {7, 0, 1, 3, 5, 6, 8, 10}, {7, 0, 2, 3, 5, 7, 9, 11},
+    {6, 0, 3, 5, 6, 7, 10}, {8, 0, 1, 3, 4, 6, 7, 9, 10}, {8, 0, 2, 3, 5, 6, 8, 9, 11}, {5, 0, 1, 5, 7, 8}, {5, 0, 2, 5, 7, 9}, {5, 0, 1, 5, 6, 10}, {5, 0, 2, 3, 7, 9}, {5, 0, 4, 5, 7, 11}, {5, 0, 3, 5, 7, 10}};
 
 int note_midi(int d)
 {
-    const uint8_t *s = SCALE[M.scale & 7];
+    const uint8_t *s = SCALE[M.scale % NSCALE];
     int m = 36 + M.root + 12 * (d / s[0]) + s[1 + d % s[0]];
     return m > 108 ? 108 : m;
 }

@@ -4,7 +4,7 @@
  * all); the words follow docs/manual/index.html. */
 typedef struct { const char *name, *says; } hp_card_t;
 enum { HP_LINES = 9, HP_WIDE = 19 };
-enum { HP_OPEN, HP_OUT = T_COUNT, HP_NOUT, HP_CITY, HP_SETUP, HP_SHORE, HP_CARRY, HP_PAGES };   /* the kinds of cell first, T_NONE as open ground */
+enum { HP_OPEN, HP_OUT = T_COUNT, HP_NOUT, HP_CITY, HP_SET, HP_SHORE, HP_ABOUT, HP_CARRY, HP_PAGES };   /* the kinds of cell first, T_NONE as open ground */
 #define HP_NO {"NO KNOB", "NOTHING HERE."}
 static const hp_card_t HP_PAGE[HP_PAGES] = {
     [T_NONE] = {"OPEN GROUND", "NO CELL HERE. SELECT PICKS A KIND, REC PLACES IT. PRESETS AND ALGORITHM MOVE THE CURSOR. A SIGNAL GOES A SQUARE A STEP."},
@@ -15,8 +15,9 @@ static const hp_card_t HP_PAGE[HP_PAGES] = {
     [T_TUNNEL] = {"BRIDGE", "WHAT GOES IN COMES OUT OF EVERY OTHER BRIDGE ON THE SAME NET."},
     [HP_OUT] = {"OUT", "WHERE THIS CELL PLAYS: THE FM-1, MIDI, CROW, JUST FRIENDS OR W/. A NEW CELL TAKES THE LAST ONE YOU SET."},
     [HP_NOUT] = {"OUT", "ONLY LANTERNS AND COURTS PLAY, SO ONLY THEY HAVE AN OUTPUT. ENV GOES BACK."},
-    [HP_CITY] = {"CITY", "TEMPO, KEY AND ECHO FOR THE WHOLE MAP. SELECT: ANOTHER MAP. FX BRINGS YOURS BACK. PRESETS: THE INK. GLO: SETUP."},
-    [HP_SETUP] = {"SETUP", "THE USB HOST AND THE CLOCKS. THE % IS HOW HARD THE FM-1 IS WORKING. GLO: SHORE."},
+    [HP_CITY] = {"CITY", "TEMPO, KEY AND ECHO FOR THE WHOLE MAP. SELECT: ANOTHER MAP, OR ONE YOU SAVED. FX BRINGS YOURS BACK. SAVE KEEPS IT. GLO: SHORE."},
+    [HP_SET] = {"SETTINGS", "WHAT YOU SET ONCE. SAVE KEEPS IT FOR THE NEXT POWER-ON. HOLD HOME AGAIN, OR PRESS OCT-, TO GO BACK. PLAY WORKS AS EVER."},
+    [HP_ABOUT] = {"ABOUT", "THE MAKER'S MARK. OCT-: BACK TO THE SETTINGS."},
     [HP_SHORE] = {"SHORE", "THE SAME CITY FROM THE WATER, TO WATCH. THE MAP'S TOP HALF IS THE FAR SHORE. GLO: BACK TO THE MAP."},
     [HP_CARRY] = {"CARRYING", "THE CELL IS IN YOUR HAND. MOVE THE CURSOR, THEN EDIT OR REC PUTS IT DOWN ON OPEN GROUND."}};
 #define HP_PORT(n, w) {n, "OPENS OR SHUTS THE GATE'S " w " PORT. RIGHT OPENS IT."}
@@ -30,27 +31,30 @@ static const hp_card_t HP_KNOB[HP_PAGES][4] = {
     [HP_OUT] = {{"OUT", "FM-1 IS INSULAR'S OWN SOUND. THE OTHERS PLAY ELSEWHERE INSTEAD."}, {"WHERE THERE", "THE MIDI CHANNEL, CROW'S OUTPUTS, OR THE VOICE. E: AN ENVELOPE, NOT A TRIGGER."}, {"LENGTH", "HOW LONG A NOTE IS HELD, IN STEPS."}, {"VELOCITY", "HOW LOUD, OR HOW HIGH CROW'S ENVELOPE GOES."}},
     [HP_NOUT] = {HP_NO, HP_NO, HP_NO, HP_NO},
     [HP_CITY] = {{"BPM", "THE TEMPO. MIDI CLOCK COMING IN IS FOLLOWED INSTEAD."}, {"ROOT", "THE KEY."}, {"SCALE", "THE NOTES EVERY CELL PLAYS FROM."}, {"ECHO", "HOW MUCH ECHO, FOR THE FM-1'S OWN SOUND."}},
-    [HP_SETUP] = {{"USB HOST", "THE USB PORT RUNS CROW OR MIDI GEAR. A COMPUTER CAN'T SEE THE FM-1 THEN. OFF AT EVERY POWER-ON."}, {"MIDI CLOCK", "SENDS CLOCK, START AND STOP."}, {"CROW CLOCK", "A TRIGGER EACH STEP ON ONE OF CROW'S OUTPUTS."}, {"IN 1", "EACH PULSE AT CROW'S FIRST INPUT IS A STEP. THE CITY WAITS FOR THEM."}},
+    [HP_SET] = {{"KNOB 1", "WHICH SETTING."}, {"KNOB 2", "THE SETTING'S VALUE."}, HP_NO, HP_NO},
+    [HP_ABOUT] = {{"KNOB 1", "THE BUILD, THEN THE MANUAL AS A CODE FOR A PHONE."}, HP_NO, HP_NO, HP_NO},
     [HP_SHORE] = {HP_NO, HP_NO, HP_NO, HP_NO},
     [HP_CARRY] = {HP_NO, HP_NO, HP_NO, HP_NO}};
 #define HP_SIDE(n, w) {n, "OPENS OR SHUTS THE CELL'S " w " PORT. SEL, HOME, SAVE AND ARP SIT LIKE ARROW KEYS."}
 static const hp_card_t HP_BTN[B_COUNT] = {
     [B_FX] = {"FX", "UNDO, EIGHT CHANGES BACK."}, [B_SEL] = HP_SIDE("SEL", "TOP"), [B_ENV] = {"ENV", "WHERE THIS LANTERN OR COURT PLAYS. AGAIN: BACK."},
     [B_LFO] = {"LFO", "ON A CELL: COPIES IT. ON OPEN GROUND: PASTES."}, [B_EDIT] = {"EDIT", "PICKS THE CELL UP. AGAIN: PUTS IT DOWN."},
-    [B_GLO] = {"GLO", "CITY, THEN SETUP, THEN SHORE, THEN BACK TO THE MAP."}, [B_HOME] = HP_SIDE("HOME", "LEFT"), [B_SAVE] = HP_SIDE("SAVE", "BOTTOM"), [B_ARP] = HP_SIDE("ARP", "RIGHT"),
+    [B_GLO] = {"GLO", "CITY, THEN SHORE, THEN BACK TO THE MAP."}, [B_HOME] = {"HOME", "OPENS OR SHUTS THE CELL'S LEFT PORT. SEL, HOME, SAVE AND ARP SIT LIKE ARROW KEYS. HELD: THE SETTINGS."}, [B_SAVE] = HP_SIDE("SAVE", "BOTTOM"), [B_ARP] = HP_SIDE("ARP", "RIGHT"),
     [B_SEQ] = {"SEQ", "ONE STEP, WHILE STOPPED."}, [B_PLAY] = {"PLAY", "PLAYS FROM THE START, OR STOPS."}, [B_REC] = {"REC", "PLACES A CELL, OR TAKES IT AWAY."},
     [B_OCTD] = {"OCT-", "THE CELL'S NOTES AN OCTAVE DOWN."}, [B_OCTU] = {"OCT+", "TAPPED, THE CELL'S NOTES AN OCTAVE UP. HELD, THIS HELP."}};
-static const hp_card_t HP_LEFT[4] = {{"SELECT", "THE KIND OF CELL: THIS ONE'S, OR THE ONE REC WILL PLACE."}, {"SELECT", "ANOTHER MAP. FX BRINGS YOURS BACK."},
+static const hp_card_t HP_LEFT[4] = {{"SELECT", "THE KIND OF CELL: THIS ONE'S, OR THE ONE REC WILL PLACE."}, {"SELECT", "ANOTHER MAP: FOUR TO START FROM, THEN YOUR EIGHT. FX BRINGS YOURS BACK."},
     {"ALGORITHM", "DOWN THE MAP, AND UP."}, {"PRESETS", "ACROSS THE MAP."}};
-static const hp_card_t HP_INK = {"PRESETS", "THE INK: SIX ON BLACK, THEN SIX ON PAPER."};
+static const hp_card_t HP_KEEP = {"SAVE", "KEEPS THIS MAP: IN THE PLACE IT IS IN, OR THE FIRST EMPTY ONE."}, HP_ROW = {"WHICH SETTING", "AS KNOB 1."}, HP_NIL = {"ALGORITHM", "NOTHING IN THE SETTINGS."},
+    HP_SETB[3] = {{"SAVE", "KEEPS THE SETTINGS. WHILE IT PLAYS, THEY WAIT FOR A STOP."}, {"OCT-", "BACK."}, {"OCT+", "THE NEXT VALUE. ON ABOUT, IT GOES IN. HELD, THIS HELP."}};
 static const hp_card_t HP_KEYS[5] = {{"WHITE KEYS", "TO A COLUMN, 1 TO 16."}, {"BLACK KEYS", "THE FIRST EIGHT: TO A ROW."}, {"CELL BEFORE", "TO THE CELL BEFORE THIS ONE."}, {"NEXT CELL", "TO THE NEXT CELL."}, {"HEAR", "PLAYS THIS CELL'S NOTE."}};
 static uint8_t hp_on, hp_id; static uint32_t hp_t;             /* OCT+ down; the card, 0 the page's; since when (ticks) */
 static int hp_show(void) { return hp_on && (hp_id || ticks - hp_t >= 12u); }   /* (0.4 s) */
 static int hp_page(void)
 {
+    if (menu_) return HP_SET;
     if (page == P_CITY) return HP_CITY;
-    if (page == P_SETUP) return HP_SETUP;
     if (page == P_SHORE) return HP_SHORE;
+    if (page == P_ABOUT) return HP_ABOUT;
     if (carry >= 0) return HP_CARRY;
     if (page == P_OUT && M.c[cur].type) return notes(cur) ? HP_OUT : HP_NOUT;
     return M.c[cur].type;
@@ -60,11 +64,14 @@ static hp_card_t hp_card(int id)
 {
     const int p = hp_page();
     if (id >= 30) return HP_KEYS[id - 30];
+    if (p == HP_SET && (id == 10 + B_SAVE || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HP_SETB[id == 10 + B_SAVE ? 0 : id - 10 - B_OCTD + 1];
+    if (p == HP_CITY && id == 10 + B_SAVE) return HP_KEEP;
     if (id >= 10) return HP_BTN[id - 10];
+    if (p == HP_SET && id && id - 1 < K_1) return id - 1 == K_ALGO ? HP_NIL : HP_ROW;
     if (!id) return HP_PAGE[p];
     if (id - 1 == K_SELECT) return HP_LEFT[p == HP_CITY];
     if (id - 1 == K_ALGO) return HP_LEFT[2];
-    if (id - 1 == K_PRESETS) return p == HP_CITY ? HP_INK : HP_LEFT[3];
+    if (id - 1 == K_PRESETS) return HP_LEFT[3];
     return HP_KNOB[p][id - 1 - K_1];
 }
 static int hp_wrap(const char *s, char w[HP_LINES][HP_WIDE + 1])   /* whole words; the lines, or -1: too long */

@@ -1,5 +1,5 @@
 build/
-tessera/
+tessera
 __pycache__/
 web/insular.html
 tessera

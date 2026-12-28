@@ -9,6 +9,8 @@ void sv_boot(void);
 int sv_used(int n), sv_last(void), sv_free(void);              /* places are 1 .. SV_N; 0 none */
 int sv_get(int n, map_t *m);
 int sv_put(int n, const map_t *m, int over);                   /* over: 1, write over what isn't Insular's */
+uint32_t sv_own(void);
+int sv_keep(uint32_t v, int over);
 int sv_write(void);
 int sv_host_read(uint8_t *b);                                  /* the host's: SV_LEN bytes; 0: no flash */
 int sv_host_write(const uint8_t *b);                           /* erased, written and read back; 0: it isn't right */

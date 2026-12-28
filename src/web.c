@@ -41,7 +41,9 @@ void ui_shot(int); void ui_landmark(int, int);
 X(shot) void shot(int shore) { ui_shot(shore); }
 X(landmark) void landmark(int type, int lit) { ui_landmark(type, lit); }
 X(pal) uint32_t pal(int i) { return ui_pal(i); }
-X(ink) void ink(int day) { M.ink = (uint8_t)(M.ink % 6u + (day ? 6u : 0u)); }     /* the same ink on paper, or on black (ui.c INKS) */
+extern uint8_t ui_look, ui_day;
+X(ink) void ink(int day) { ui_day = day != 0; }                /* on paper, or on black */
+X(look) void look(int i) { ui_look = (uint8_t)i; }             /* look.c */
 X(left) float *left(void) { return L; }
 X(right) float *right(void) { return R; }
 X(screen) uint8_t *screen(void) { return fb; }

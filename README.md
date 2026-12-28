@@ -40,25 +40,27 @@ ENV on a LANTERN or COURT: where it plays.
 
 OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
 
-GLO twice, SETUP: HOST (the USB-C port as host, for crow; off at every power-on), MCLK (MIDI clock out), CCLK (a pulse a
-step on a crow output), IN 1 (CLK: each rise at crow's input 1 is a step). MIDI clock in (USB, TRS) is always followed.
+HOME held, the settings (`src/menu.c`): COLOR and DAY OR NIGHT (`src/look.c`), USB HOST (the USB-C port as host, for crow; off at every
+power-on), MIDI CLOCK OUT, CROW CLOCK OUT (a pulse a step on a crow output), CROW IN 1 (each rise at crow's input 1 is a step), ABOUT.
+SAVE keeps them. They are the FM-1's, not a map's. MIDI clock in (USB, TRS) is always followed.
 The first use of crow sends `crow.reset()`, which stops the script on it until its next power-on.
 
 ## Saved maps
-GLO, then SAVE: the map goes into the place it is in, or the first empty one of eight. ALGORITHM on CITY goes on past the
+GLO, then SAVE: the map goes into the place it is in, or the first empty one of eight. SELECT on CITY goes on past the
 starter maps to them. While PLAY runs, the write waits until 1.5 s after a stop. The map saved last comes back at power-on.
 
 They are at `0xF9000`, with room for 3,808 bytes in all: a usual map takes 60 to 400, a full one of courts 2,186.
 **Other firmwares keep things in that sector too:** Reel its presets 5-7 and settings, Tessera MIDI one of project 4's two
-copies (it can be the newest). Each overwrites the other's. Insular asks before it writes over data it doesn't know.
+copies (it can be the newest). So do Achuma, Carpincho and Ferric. Each overwrites the others'. Insular asks before it writes over data it doesn't know.
 There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
-GLO three times, SHORE: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
+## SHORE
+GLO twice: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
 near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
 sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 
 ## Files
-`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen; `src/shore.c` the
+`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/shore.c` the
 cells as Tessera's landmarks, and SHORE;
 `src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
 `src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.

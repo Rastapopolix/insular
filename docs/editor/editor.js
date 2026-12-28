@@ -7,7 +7,9 @@ const $ = (id) => document.getElementById(id), say = (t) => { $("say").textConte
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v | 0));
 const ROOTS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 10]], ["Dorian", [0, 2, 3, 5, 7, 9, 10]], ["Lydian", [0, 2, 4, 6, 7, 9, 11]],
-  ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]]];
+  ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
+  ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
+  ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]]];   /* as engine.c SCALE */
 const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random"];
 
 /* a map as text: the header's ten bytes, then a place and its cell for each cell; base64url. Links, files and the library use it */
@@ -40,7 +42,7 @@ const undo = () => swap(past, next, "undo"), redo = () => swap(next, past, "redo
 function take(b, word) { past.push(e.bytes()); next.length = 0; lastKey = ""; if (!e.load(b)) { past.pop(); say("That is not an Insular map."); return false; } changed(); if (word) say(word); return true; }
 
 /* ---- the panel beside the map ---- */
-const noteName = (d) => { const [, s] = SCALES[e.g(G.scale) & 7], m = Math.min(108, 36 + e.g(G.root) + 12 * Math.floor(d / s.length) + s[d % s.length]); return ROOTS[m % 12] + (Math.floor(m / 12) - 1); };
+const noteName = (d) => { const [, s] = SCALES[e.g(G.scale) % SCALES.length], m = Math.min(108, 36 + e.g(G.root) + 12 * Math.floor(d / s.length) + s[d % s.length]); return ROOTS[m % 12] + (Math.floor(m / 12) - 1); };
 const opts = (a, v) => a.map((t, i) => `<option value="${i}"${i === v ? " selected" : ""}>${t}</option>`).join("");
 const num = (id, label, v, lo, hi, st = 1) => `<label class="fld">${label}<input type="number" id="f-${id}" data-f="${id}" value="${v}" min="${lo}" max="${hi}" step="${st}"></label>`;
 const sel = (id, label, a, v) => `<label class="fld">${label}<select id="f-${id}" data-f="${id}">${opts(a, v)}</select></label>`;
@@ -114,7 +116,7 @@ function nearOpen(i) { for (let d = 1; d < 128; d++) for (const k of [i + d, i -
 
 /* ---- the top row ---- */
 $("root").innerHTML = opts(ROOTS, 0); $("scale").innerHTML = opts(SCALES.map((s) => s[0]), 0);
-for (const [id, k, lo, hi] of [["bpm", G.bpm, 40, 220], ["root", G.root, 0, 11], ["scale", G.scale, 0, 7], ["echo", G.echo, 0, 90]])
+for (const [id, k, lo, hi] of [["bpm", G.bpm, 40, 220], ["root", G.root, 0, 11], ["scale", G.scale, 0, SCALES.length - 1], ["echo", G.echo, 0, 90]])
   $(id).addEventListener("change", () => { edit(() => e.setG(k, clamp($(id).value, lo, hi)), id); $(id).value = e.g(k); });
 const play = () => { e.play(); setTimeout(show, 80); };
 $("play").onclick = play; $("step").onclick = () => { e.wake(); e.x.btn(9, 1); }; $("undo").onclick = undo; $("redo").onclick = redo;

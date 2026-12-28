@@ -2,7 +2,8 @@
  * The saved maps: eight places in one flash sector, "INM1". The sector is kept whole in RAM (im): a load reads it there,
  * a save changes it there and the host writes it when the music has stopped (ui.c), since an erase stops the sound.
  *     0  "INM1", a count of writes, the CRC-32 of all SV_LEN bytes (its own field as 0)
- *    12  SV_VER, the place saved last (1 .. 8; 0 none: what power-on brings back), 0, 0
+ *    12  SV_VER, the place saved last (1 .. 8; 0 none: what power-on brings back)
+ *    14  the settings, two bytes (ui.c own_now): 0 is as Insular starts
  *    16  each place's length (u16; 0: empty)
  *    32  the maps, place 1's first, with no gaps; then FF
  * A map: its head's length, the head (HEAD_), then its placed cells: where, type << 4 | ports, how many bytes, the bytes
@@ -121,11 +122,20 @@ int sv_put(int n, const map_t *m, int over)                    /* m into place n
     state = ST_OURS;
     return len ? SV_OK : SV_CLEARED;
 }
+uint32_t sv_own(void) { return r16(im + 14); }                 /* the settings as last put */
+int sv_keep(uint32_t v, int over)                              /* the settings into RAM, beside the maps */
+{
+    if (state == ST_NONE) return SV_NOFLASH;
+    if (state == ST_NEWER) return SV_NEWER;
+    if (state == ST_OTHER && !over) return SV_OTHER;
+    w16(im + 14, v); state = ST_OURS;
+    return SV_OK;
+}
 int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
 {
     if (state != ST_OURS) return 0;
     w32(im, SV_MAGIC); w32(im + 4, r32(im + 4) + 1u);
-    im[12] = SV_VER; im[14] = im[15] = 0;
+    im[12] = SV_VER;
     w32(im + 8, crc());
     return sv_host_write(im);
 }
