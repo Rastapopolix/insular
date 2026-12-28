@@ -14,6 +14,8 @@ static uint32_t pc, ext_n;                                     /* the next pulse
 static uint32_t ext_ms; static float ext_iv; static uint8_t ext_have;
 static volatile uint8_t edges;
 static uint8_t edges_seen;
+static volatile uint8_t reset_, key_; static volatile int cents_;
+static int by_crow(void) { return crow_here && (M.cin == IN_CLOCK || Own.in2 == IN_CLOCK); }   /* crow's input is the clock */
 
 void run_cmd(uint32_t c) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u] = (uint16_t)c; INS_PUBLISH(); cw_++; } }
 void run_boot(float sr) { rate = sr; }
@@ -35,11 +37,18 @@ void run_pulse_in(uint32_t ms)
     } else ext_iv = 0;
     ext_have = 1; ext_ms = ms;
     ext_n = (uint32_t)(rate * 0.5f);
-    if (playing && !(M.cin && crow_here)) pulse();
+    if (playing && !by_crow()) pulse();
 }
 void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); }
 void run_stop_in(void) { stop(); }
 void run_crow_edge(void) { edges++; }
+void run_crow_reset(void) { reset_ = 1; }
+void run_crow_key(int cents) { cents_ = cents; INS_PUBLISH(); key_ = 1; }
+void run_heard(uint32_t st, uint32_t a, uint32_t b)            /* anything that comes in by MIDI but a clock */
+{
+    mon_min = st | a << 8 | b << 16;
+    if (Own.kin && (st & 0xF0u) == 0x90u && b && (!Own.kch || (st & 15u) == Own.kch - 1u)) M.root = (uint8_t)(a % 12u);
+}
 void run_block(uint32_t n)
 {
     float per;
@@ -54,10 +63,15 @@ void run_block(uint32_t n)
             if (k->type == T_BELL || k->type == T_COURT) out_note((int)(c & 127u), k->type, note_midi(k->note[c >> 8 & 7u]), k->vel);
         }
     }
+    if (reset_) { reset_ = 0; eng_rewind(); pc = 0; acc = 0; }
+    if (key_) {                                                /* volts, in cents from C; between two notes it stays */
+        const int c = cents_ + 1200000 + 50, near = c % 100 - 50; key_ = 0;
+        if (near > -40 && near < 40) M.root = (uint8_t)(c / 100 % 12);
+    }
     if (ext_n) ext_n = ext_n > n ? ext_n - n : 0;
     else { ext_have = 0; run_step_frames = rate * 15.f / (float)(M.bpm ? M.bpm : 100); }
     per = run_step_frames / 6.f;
-    if (M.cin && crow_here) {                                  /* crow's clock: a step an edge, two a block at most */
+    if (by_crow()) {                                  /* crow's clock: a step an edge, two a block at most */
         uint8_t e = edges; uint32_t k = 0;
         while (edges_seen != e) { edges_seen++; if (playing && k++ < 2u) step(); }
     } else {
@@ -72,7 +86,7 @@ void run_block(uint32_t n)
 int run_phase(void)
 {
     float f;
-    if (!playing || (M.cin && crow_here)) return 0;
+    if (!playing || by_crow()) return 0;
     f = (float)((pc + 5u) % 6u);
     if (!ext_n) f += 1.f - acc * 6.f / run_step_frames;
     f *= 256.f / 6.f;

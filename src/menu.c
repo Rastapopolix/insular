@@ -1,54 +1,54 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value,
- * OCT+ the next value or in, OCT- back, SAVE keeps them. Part of ui.c's unit. To add a row: an M_, its line in ROW, row_value, row_set. */
-enum { M_COLOR, M_DAY, M_HOST, M_MCLK, M_CCLK, M_IN1, M_ABOUT, ROWS };
-static const struct { const char *name, *a, *b; } ROW[ROWS] = {
-    {"COLOR", "ONE INK, OR A COLOR", "FOR EACH KIND"}, {"DAY OR NIGHT", "ON PAPER, OR ON", "BLACK"}, {"USB HOST", "RUNS CROW, MIDI GEAR", 0},
-    {"MIDI CLOCK OUT", "SENDS CLOCK, START", "AND STOP"}, {"CROW CLOCK OUT", "A PULSE EACH STEP", "ON THAT OUTPUT"}, {"CROW IN 1", "A PULSE THERE IS", "A STEP"},
-    {"ABOUT", "WHO MADE IT, THE", "BUILD, THE MANUAL"}};
-static const char *row_value(int i)
-{
-    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"};
-    switch (i) {
-    case M_COLOR: return look_name();
-    case M_DAY: return ui_day ? "DAY" : "NIGHT";
-    case M_HOST: return host_on ? "ON" : host_wants ? "..." : "OFF";
-    case M_MCLK: return M.mclk ? "ON" : "OFF";
-    case M_CCLK: return CK[M.cclk % 5];
-    case M_IN1: return M.cin ? "CLOCK" : "OFF";
-    default: return ">";
-    }
-}
-static void row_set(int d)                                     /* d 0: OCT+, the next one round */
-{
-    switch (row_) {
-    case M_COLOR: look_step(d ? d > 0 ? 1 : -1 : 1); break;
-    case M_DAY: ui_day = d ? d > 0 : !ui_day; break;
-    case M_HOST: host_wants = d ? d > 0 : !host_wants; break;
-    case M_MCLK: M.mclk = d ? d > 0 : !M.mclk; break;
-    case M_CCLK: M.cclk = (uint8_t)(d ? lim(M.cclk + (d > 0 ? 1 : -1), 0, 4) : (M.cclk + 1) % 5); break;
-    case M_IN1: M.cin = d ? d > 0 : !M.cin; break;
-    default: if (d >= 0) { menu_ = 0; back_ = (uint8_t)page; page = P_ABOUT; words_ = 0; } break;
-    }
-}
-static void menu_enc(int e, int d)
-{
-    if (e == K_1 || e == K_SELECT || e == K_PRESETS) row_ = (uint8_t)lim(row_ + (d > 0 ? 1 : -1), 0, ROWS - 1);
-    else if (e == K_2) row_set(d);
-}
+ * The settings: Insular's own rows, for setup.c's list. SAVE in there keeps them. Part of ui.c's unit. */
+static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT},
+    SU_B[] = {SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2};
+#define SU_NB 9
+#define SU_COLORS "ONE INK, OR A COLOR FOR EACH KIND OF CELL."
+#define SU_PICTURE "SHORE"
+#define SU_SEL INK
+#define SU_INV(s) inv(s, 1, 1)
+#define su_host(y) ((void)(y))
 static void dash(int y);
-static void menu_view(void)
+static uint8_t su_to(int v, int d, int lo, int hi);
+static int unkept(void)                                        /* something isn't as it was last kept, or as it starts */
 {
-    int i;
-    if (msg_t) inv(msg, 1, 1); else text("SETTINGS", 1, 1, INK);
-    fill(0, 9, 120, 1, INK);
-    for (i = 0; i < ROWS; i++) {
-        const char *v = row_value(i); const int y = 11 + 10 * i, on = i == row_;
-        if (on) fill(0, y, 120, 9, INK);
-        text(ROW[i].name, 2, y + 1, on ? BG : INK); text(v, 118 - tw(v), y + 1, on ? BG : DIM);
-    }
-    dash(83);
-    text(ROW[row_].a, 1, 87, INK);
-    text(row_ != M_HOST ? ROW[row_].b : crow_here ? "CROW IS CONNECTED" : host_on ? "NO CROW FOUND" : "OFF AT POWER-ON", 1, 97, INK);
-    fill(0, 109, 120, 1, INK); text(wait_ ? "WRITTEN AT STOP" : sv_own() == own_now() ? "SAVED" : "TAP SAVE TO KEEP", 1, 112, DIM);
+    static const uint8_t FIRST[OWN_N] = {1, 2, 0, 0, 0, 0, 0, 48, 0, 0xB5, 0x0A};
+    uint8_t b[OWN_N], k[OWN_N + 1]; uint32_t i, n = 0; const int had = sv_tail_in(k, OWN_N + 1);
+    own_out(b);
+    for (i = 0; i < OWN_N; i++) n |= b[i] != (had ? k[i] : FIRST[i]);
+    return n || (had && k[OWN_N] != M.cin);
 }
+static const char *su_foot(void) { return wait_ ? "WRITTEN AT STOP" : sv_own() == own_now() && !unkept() ? "SAVED" : "TAP SAVE TO KEEP"; }
+static const char *su_value(int r)
+{
+    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
+    switch (r) {
+    case SU_COLOR: return look_name();
+    case SU_DAY: return ui_day ? "DAY" : "NIGHT";
+    case SU_MCLK: return M.mclk ? "ON" : "OFF";
+    case SU_CCLK: return CK[M.cclk % 5];
+    case SU_IN1: return INN[M.cin % IN_COUNT];
+    default: return 0;
+    }
+}
+static int su_change(int r, int d)
+{
+    switch (r) {
+    case SU_COLOR: look_step(d ? d : 1); break;
+    case SU_DAY: ui_day = su_to(ui_day, d, 0, 1); break;
+    case SU_MCLK: M.mclk = su_to(M.mclk, d, 0, 1); break;
+    case SU_CCLK: M.cclk = su_to(M.cclk, d, 0, 4); break;
+    case SU_IN1: M.cin = su_to(M.cin, d, 0, IN_COUNT - 1); break;
+    case SU_ABOUT: if (d >= 0) { menu_ = 0; back_ = (uint8_t)page; page = P_ABOUT; words_ = 0; } break;
+    default: return 0;
+    }
+    return 1;
+}
+static int su_outs(int o, char *b)                             /* how many cells play there; CK the clock */
+{
+    int i, n = 0, ck = M.cclk == o + 1;
+    for (i = 0; i < NCELL; i++) { const cell_t *c = &M.c[i]; if ((c->type == T_BELL || c->type == T_COURT) && c->out == O_CROW && (c->och >= CR_T1 ? c->och - CR_T1 == o : (c->och & 1) == o >> 1)) n++; }
+    if (ck) { b[0] = 'C'; b[1] = 'K'; b[2] = 0; } else if (n) { b[0] = 'X'; b[1] = (char)('0' + (n > 9 ? 9 : n)); b[2] = 0; }
+    return ck && n;                                            /* (cells share an output as they like; a clock and a cell there do not mix) */
+}
+#include "setup.c"

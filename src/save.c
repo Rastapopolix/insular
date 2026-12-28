@@ -5,7 +5,7 @@
  *    12  SV_VER, the place saved last (1 .. 8; 0 none: what power-on brings back)
  *    14  the settings, two bytes (ui.c own_now): 0 is as Insular starts
  *    16  each place's length (u16; 0: empty)
- *    32  the maps, place 1's first, with no gaps; then FF
+ *    32  the maps, place 1's first, with no gaps; then FF; the last 32, the FM-1's own settings (sv_tail)
  * A map: its head's length, the head (HEAD_), then its placed cells: where, type << 4 | ports, how many bytes, the bytes
  * (USES). FIXED: only add to the end of HEAD_ or of a cell's list; a new cell takes the next type. A cell that isn't
  * known is stepped over by its length, and a value that isn't there keeps its default.
@@ -18,6 +18,7 @@
 #define SV_VER 1u
 #define SV_MAPS 32u                                            /* where they start */
 #define SV_ROOM (SV_LEN - SV_MAPS)
+#define SV_TAIL 32u                                            /* the FM-1's own settings, at the end (sv_tail) */
 #define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
 #define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
 static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin)};
@@ -27,7 +28,7 @@ static const uint8_t USES[T_COUNT][14] = {                     /* what each cell
     {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len)}, {AT(net)}};
 static const uint8_t NUSE[T_COUNT] = {0, 2, 0, 5, 14, 1};
 #define REC_MAX (1u + sizeof HEAD_ + NCELL * 17u)
-_Static_assert(REC_MAX <= SV_ROOM, "a full map of courts fits");
+_Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");
 static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
 static uint8_t state;                                          /* SV_* below */
@@ -112,7 +113,7 @@ int sv_put(int n, const map_t *m, int over)                    /* m into place n
     if (!len && !was) return SV_NOTHING;
     if (state == ST_OTHER && !over) return SV_OTHER;
     at = at_(n); end = at_(SV_N + 1);
-    if (end - was + len > SV_LEN) return SV_NOROOM;
+    if (end - was + len > SV_LEN - SV_TAIL && len > was) return SV_NOROOM;
     if (len < was) for (i = at + was; i < end; i++) im[i - was + len] = im[i];
     if (len > was) for (i = end; i-- > at + was;) im[i - was + len] = im[i];
     for (i = 0; i < len; i++) im[at + i] = rec[i];
@@ -130,6 +131,17 @@ int sv_keep(uint32_t v, int over)                              /* the settings i
     if (state == ST_OTHER && !over) return SV_OTHER;
     w16(im + 14, v); state = ST_OURS;
     return SV_OK;
+}
+/* the FM-1's own settings: the sector's last bytes, "OW", how many, then them. An older Insular fills them with FF when it saves, and reads none of it.
+ * They are there only if the maps leave them room */
+static uint8_t *tail_(void) { return at_(SV_N + 1) <= SV_LEN - SV_TAIL ? im + SV_LEN - SV_TAIL : 0; }
+void sv_tail(const uint8_t *b, uint32_t n) { uint8_t *t = tail_(); uint32_t i; if (!t || n > SV_TAIL - 3u) return; t[0] = 'O'; t[1] = 'W'; t[2] = (uint8_t)n; for (i = 0; i < n; i++) t[3u + i] = b[i]; }
+int sv_tail_in(uint8_t *b, uint32_t n)                         /* 1: they are there */
+{
+    const uint8_t *t = state == ST_OURS ? tail_() : 0; uint32_t i;
+    if (!t || t[0] != 'O' || t[1] != 'W' || t[2] < n) return 0;
+    for (i = 0; i < n; i++) b[i] = t[3u + i];
+    return 1;
 }
 int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
 {

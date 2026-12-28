@@ -89,6 +89,7 @@ static void saving(void)
     ok("nothing written outside 0xF9000", C->outside == 0);
     ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && st_erase(0x97000u) && st_prog(0xF8FF0u, C->nor, 32) && !C->outside);
 }
+static void run_(unsigned n) { unsigned k; for (k = 0; k < n; k += 40) { audio(40); app_frame(fm1_ms); } }
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -135,14 +136,20 @@ int main(void)
     ok("a fountain and a lantern placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
     ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
-    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
-    for (i = 0; i < 4; i++) enc(2, 1); btn(1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
+    hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
+    btn(0); enc(2, 1); enc(2, 1); btn(1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
     { int b0 = ins_M.bpm; enc(2, 1); ok("  KNOB 1: who made it", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, 1); ok("  again: the manual's code", ins_words_ == 2); enc(2, -1); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
     btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
     ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);
-    { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input read", ins_edges == 1); }
+    { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input: nothing, unless asked", ins_edges == 0); ins_M.cin = 1; audio(60); crow_in((const uint8_t *)EG, 15); ok("  then read", ins_edges == 1); ins_M.cin = 0; audio(60); crow_read(); }
     { static const uint8_t ASK[] = {0xF0, 0x7D, 'I', 'N', 1, 0xF7}; unsigned w = so_w; for (i = 0; i < 6; i++) app_sysex_byte(ASK[i]); app_service(0); ok("the web editor's question answered", so_w - w > 24); }
+    /* the FM-1's own settings (device.c) */
+    { unsigned k, c0, lit_, t0; ins_page = P_CITY; ins_M.bpm = 60; fm1_ms += 500; for (k = 0; k < 12; k++) { fm1_in.enc_steps[2] = 1; app_frame(fm1_ms += 20); } t0 = ins_M.bpm; ok("KNOB ACCEL: a fast turn goes further", t0 > 90); { static const uint8_t D[11] = {0, 1, 1, 0, 0, 0, 0, 48, 0, 0xB5, 10}; ins_own_in(D, 11); } fm1_ms += 500; for (k = 0; k < 12; k++) { fm1_in.enc_steps[2] = -1; app_frame(fm1_ms += 20); } ok("  off: a click a step", ins_M.bpm == t0 - 12);
+      app_frame(fm1_ms += 40); ok("LIGHTS", fm1_led_dim_mask[0] == 63);
+      usb.config = 0; dev_batt = 600; run_(1200); lit_ = ins_ui_batt == 3; dev_batt = 500; run_(1200); ok("BATTERY: three bars, then low", lit_ && ins_ui_batt == 0); usb.config = 1; run_(1200); ok("  on USB", ins_ui_batt == 4);
+      run_(40); c0 = blits; for (k = 0; k < 290; k++) app_frame(fm1_ms += 1000); ok("SCREEN OFF, 5 MIN: not yet", dev_st == DEV_ON && blits > c0); for (k = 0; k < 20; k++) app_frame(fm1_ms += 1000); c0 = blits; run_(1000); ok("  then dark, and nothing drawn", dev_st == DEV_OFF && blits == c0);
+      k = ins_page; fm1_in.pressed |= 1u << 7; fm1_in.buttons |= 1u << 7; run_(600); ok("  a touch wakes it, and does nothing else", dev_st == DEV_ON && ins_page == (int)k); fm1_in.buttons = 0; run_(200); c0 = blits; run_(200); ok("  then it is as before", blits > c0); btn(7); ok("  and the next one acts", ins_page != (int)k); ins_own_boot(); ins_page = 0; }
     ok("nothing written to flash without SAVE", C->writes == 0);
     { int was = bad; saving(); bad |= was; }
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;

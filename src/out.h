@@ -2,6 +2,7 @@
 #ifndef INSULAR_OUT_H
 #define INSULAR_OUT_H
 #include "insular.h"
+#include "own.h"
 /* where a BELL or COURT plays (cell_t.out) and its channel or voice (cell_t.och) */
 enum { O_FM1, O_MIDI, O_CROW, O_JF, O_WS, O_COUNT };
 /* CROW's och: 1V/oct on one output and a pulse (or an envelope, E) on the next; or a pulse alone */
@@ -26,7 +27,8 @@ void run_boot(float sr);
 void run_block(uint32_t frames);                               /* from the audio: the steps and notes due */
 void run_pulse_in(uint32_t ms);                                /* a MIDI clock pulse in */
 void run_start_in(int rewind), run_stop_in(void);
-void run_crow_edge(void);                                      /* crow's input 1 rose */
+void run_crow_edge(void), run_crow_reset(void), run_crow_key(int cents);   /* crow's inputs: a step; from the top; the key */
+void run_heard(uint32_t st, uint32_t a, uint32_t b);           /* a MIDI message in, but a clock's */
 int run_phase(void);                                           /* 0..255 through this step */
 extern float run_step_frames;
 #endif
