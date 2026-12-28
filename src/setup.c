@@ -6,7 +6,7 @@
  *   su_value(row)       its own rows' values; 0: one of these
  *   su_change(row, d)   and changing them, d 0 the next one round; 0: one of these
  *   su_outs(o, b)       who has crow's output o, in at most three letters; 1 more than one
- *   su_foot(row), SU_SEL (the ink of what is chosen), SU_INV(words)
+ *   su_foot(row), SU_SEL (the ink of what is chosen), SU_INV(words); SU_HEAD if it has a header of its own, which stays in sight (Ferric: the tape's time)
  * To add a row: an SU_, its line in SU_ROW, its value and its change, and a place in SU_A or SU_B. */
 static uint8_t su_top[2];                                      /* each list's first row in sight */
 uint8_t ui_spin = 1; int8_t ui_batt = -1;
@@ -99,8 +99,12 @@ static const char *su_midi(uint32_t m)                         /* "C4 ON CH1" */
 static void menu_view(void)
 {
     static char q_[8], o_[4][8]; int n, i, k, at; const uint8_t *l = su_list(&n); const char *v;
+#ifdef SU_HEAD
+    SU_HEAD; fill(0, 109, 120, 1, 1);
+#else
     if (msg_t > 0) SU_INV(msg); else text(menu_ == 3 ? "MONITOR" : menu_ == 2 ? "MIDI + CROW" : "SETTINGS", 1, 1, 1);
     fill(0, 9, 120, 1, 1); fill(0, 109, 120, 1, 1);
+#endif
     if (menu_ == 3) {
         text("MIDI IN", 2, 14, 2); text(su_midi(mon_min), 2, 24, 1);
 #ifndef SU_NO_MIDI_OUT
@@ -109,18 +113,23 @@ static void menu_view(void)
         su_link(37);
 #endif
         dash(58); v = !host_on ? "HOST IS OFF" : crow_here ? "CONNECTED" : "NOT FOUND"; text("CROW", 2, 63, 2); text(v, 118 - tw(v), 63, 1);
-        text("SENT", 2, 74, 2); text(*mon_out ? mon_out : "-", 2, 84, 1); text("IN", 2, 96, 2); text(!*mon_in ? "-" : mon_in + (mon_in[0] == '^' ? 2 : 0), 20, 96, 1); text("OCT-: BACK", 2, 112, 2);
+        text("SENT", 2, 74, 2); text(*mon_out ? mon_out : "-", 2, 84, 1); text("IN", 2, 96, 2); { static char w[17]; const char *s = !*mon_in ? "-" : mon_in + (mon_in[0] == '^' ? 2 : 0); for (i = 0; i < 16 && s[i]; i++) w[i] = s[i]; w[i] = 0; text(w, 20, 96, 1); } text("OCT-: BACK", 2, 112, 2);
         return;
     }
     at = su_at(); { uint8_t *t = &su_top[menu_ == 2]; if (*t > at) *t = (uint8_t)at; if (*t + 5 < at) *t = (uint8_t)(at - 5); k = *t; }
     su_n = 0; su_i(at + 1); su_s("/"); su_i(n); for (i = 0; i < 7 && su_b[i]; i++) q_[i] = su_b[i]; q_[i] = 0;
+#ifndef SU_HEAD
     if (!(msg_t > 0)) text(q_, 119 - tw(q_), 1, 2);
+#endif
     for (i = 0; i < 6 && k + i < n; i++) {
         const int r = l[k + i], y = 11 + 10 * i, on = r == row_;
         v = su_say(r); if (on) fill(0, y, 120, 9, SU_SEL);
         text(SU_ROW[r].name, 2, y + 1, on ? 0 : 1); text(v, 118 - tw(v), y + 1, on ? 0 : 2);
     }
     dash(73);
+#ifdef SU_HEAD
+    (void)q_; fill(120 * k / n, 73, 120 * (6 < n ? 6 : n) / n, 1, 1);    /* (its header has no room for the row's number: how far down the list these six are) */
+#endif
     if (row_ == SU_HOST && host_on) { text(crow_here ? "CROW IS CONNECTED" : "NO CROW FOUND YET", 2, 77, 1); su_host(87); }
     else su_words(SU_ROW[row_].says, 77);
     if (row_ == SU_CCLK || row_ == SU_GLIDE) for (i = 0; i < 4; i++) { static char w[4]; w[0] = 0; k = su_outs(i, w); su_n = 0; su_i(i + 1); su_s(":"); su_s(k ? "!!" : *w ? w : "-"); for (n = 0; n < 7 && su_b[n]; n++) o_[i][n] = su_b[n]; o_[i][n] = 0; text(o_[i], 2 + 30 * i, 99, k || *w ? 1 : 2); }
