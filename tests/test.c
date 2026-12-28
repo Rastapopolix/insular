@@ -1,11 +1,14 @@
-/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/link.c && ./a.out */
+/* cc -Isrc -fsanitize=address,undefined tests/test.c src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/save.c src/link.c && ./a.out */
 #include "out.h"
+#include "save.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,float*,uint32_t,uint32_t,float);
-void ui_map(int); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
-extern int cur; extern uint8_t ev_cell[];
+void ui_map(int); void ui_boot(void); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
+extern int cur; extern uint8_t ev_cell[],ui_look,ui_day,host_wants,fb[]; uint32_t ui_rgb(int);
+static int inkd(int v){return ui_rgb(v)==ui_rgb(1);}   /* (a dot in the ink, whichever byte it is) */
+static void held(void){int k;ui_btn(B_HOME,1);for(k=0;k<15;k++)ui_draw();ui_btn(B_HOME,0);}
 static char log_[60000]; static int t, bad, fuzz;
 void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
 void link_byte(uint8_t);void link_run(void);static uint8_t sx[9000];static int sxn;
@@ -17,6 +20,33 @@ static void is(const char*n,const char*w){int ok=!strcmp(log_,w);printf("%s %s\n
 static void run(int n){eng_rewind();log_[0]=0;for(t=0;t<n;t++)eng_step(out);}
 static void ms(int n){for(n=n*441/320;n>0;n--)run_block(32);}
 static void crow(void){uint8_t b[65];uint32_t n;log_[0]=0;while((n=crow_take_(b,64))){b[n]=0;strcat(log_,(char*)b);}}
+const char ui_build[]="TEST";static uint8_t chip_[SV_LEN];static int wr;                     /* the sector */
+int sv_host_read(uint8_t*b){memcpy(b,chip_,SV_LEN);return 1;}int sv_host_write(const uint8_t*b){memcpy(chip_,b,SV_LEN);wr++;return 1;}
+static void yes(const char*n,int ok){printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok)bad=1;}
+static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rate=1+rand()%64;c->late=rand()%c->rate;for(k=0;k<8;k++)c->note[k]=rand()%36;c->vel=1+rand()%127;c->size=1+rand()%8;c->walk=rand()%4;c->net=1+rand()%8;c->out=O_MIDI;c->och=1+rand()%16;c->len=1+rand()%64;}
+/* what a map sounds like and shows: each cell's own values */
+static int same(const map_t*a,const map_t*b){int i;if(memcmp((char*)a+1,(char*)b+1,9))return 0;for(i=0;i<128;i++){const cell_t*x=a->c+i,*y=b->c+i;if(x->type!=y->type||x->ports!=y->ports)return 0;
+ if(x->type==T_FOUNT&&(x->rate!=y->rate||x->late!=y->late))return 0;if(x->type==T_TUNNEL&&x->net!=y->net)return 0;
+ if(x->type==T_BELL||x->type==T_COURT){if(memcmp(x->note,y->note,x->type==T_BELL?1:8)||x->vel!=y->vel||x->out!=y->out||x->och!=y->och||x->len!=y->len)return 0;if(x->type==T_COURT&&(x->size!=y->size||x->walk!=y->walk))return 0;}}return 1;}
+static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN];
+ memset(chip_,255,SV_LEN);sv_boot();yes("saving: an erased sector is empty",!sv_free()==0&&sv_free()==1&&!sv_last());
+ for(n=1;n<=8;n++){map_clear();for(i=0;i<128;i++)if(rand()%6==0)any(&M.c[i],1+rand()%5);M.bpm=40+n;M.root=n;a[n]=M;fine&=sv_put(n,&M,0)==SV_OK;}
+ sv_write();sv_boot();for(n=1;n<=8;n++)fine&=sv_get(n,&g)&&same(&a[n],&g);yes("  eight maps kept and read back",fine&&sv_last()==8&&!sv_free());
+ for(k=0;k<4000;k++){n=1+rand()%8;map_clear();for(i=0;i<128;i++)if(rand()%20<rand()%9)any(&M.c[i],1+rand()%5);{int r=sv_put(n,&M,0);if(r==SV_OK||r==SV_CLEARED||r==SV_NOTHING)a[n]=M;else fine&=r==SV_NOROOM;}
+  if(k%10==0){sv_write();sv_boot();}for(i=1;i<=8;i++){if(sv_used(i))fine&=sv_get(i,&g)&&same(&a[i],&g);else{int j,c=0;for(j=0;j<128;j++)c+=a[i].c[j].type!=0;fine&=!c;}}}
+ yes("  4000 saves over each other: the other maps untouched",fine);
+ memset(chip_,255,SV_LEN);sv_boot();map_clear();for(i=0;i<128;i++)any(&M.c[i],T_COURT);a[1]=M;fine=sv_put(1,&M,0)==SV_OK&&sv_put(2,&M,0)==SV_NOROOM&&sv_get(1,&g)&&same(&a[1],&g)&&!sv_used(2);yes("  a full map fits; a second is refused, the first safe",fine);
+ map_clear();yes("  an empty map clears the place",sv_put(1,&M,0)==SV_CLEARED&&!sv_used(1)&&!sv_last()&&sv_put(1,&M,0)==SV_NOTHING);
+ put(0,0,T_FOUNT,E_);put(3,0,T_BELL,W_);sv_put(1,&M,0);sv_write();memcpy(keep,chip_,SV_LEN);
+ for(k=0,fine=1;k<SV_LEN;k++){memcpy(chip_,keep,SV_LEN);chip_[k]^=1<<k%8;sv_boot();fine&=!sv_used(1);}yes("  any damaged bit: read as empty",fine);
+ fine=sv_put(1,&M,0)==SV_OTHER&&!sv_used(1)&&sv_put(1,&M,1)==SV_OK;yes("  something else there: only over it when told to",fine);
+ /* a cell of a later Insular (type 9) between two of ours, and a longer bell */
+ {uint8_t*r=keep+32;static const uint8_t t[]={9,100,1,2,0,0,1,0,0,0, 0,0x12,2,8,0, 1,0x9F,4,1,2,3,4, 3,0x38,7,12,90,1,5,3,77,78};uint32_t c=~0u;int j;memset(r,255,SV_LEN-32);memcpy(r,t,sizeof t);keep[16]=sizeof t;keep[17]=0;
+  for(k=0;k<SV_LEN;k++){c^=k>=8&&k<12?0:keep[k];for(j=0;j<8;j++)c=c&1?c>>1^0xEDB88320u:c>>1;}c=~c;for(k=0;k<4;k++)keep[8+k]=c>>8*k;memcpy(chip_,keep,SV_LEN);sv_boot();
+  yes("  a later Insular's cell is left out, the rest read",sv_get(1,&g)&&g.c[0].type==T_FOUNT&&!g.c[1].type&&g.c[3].type==T_BELL&&g.c[3].note[0]==12&&g.c[3].len==3);
+  keep[12]=2;c=~0u;for(k=0;k<SV_LEN;k++){c^=k>=8&&k<12?0:keep[k];for(j=0;j<8;j++)c=c&1?c>>1^0xEDB88320u:c>>1;}c=~c;for(k=0;k<4;k++)keep[8+k]=c>>8*k;memcpy(chip_,keep,SV_LEN);sv_boot();
+  yes("  a later format is never written over",sv_put(1,&M,1)==SV_NEWER);}
+ memset(chip_,255,SV_LEN);sv_boot();wr=0;}
 int main(void){
   static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
   map_clear();put(0,0,1,E_)->rate=16;put(3,0,3,W_|E_);put(7,0,3,W_);run(20);is("distance is time","2:3,0 6:7,0 18:3,0 ");
@@ -58,34 +88,48 @@ int main(void){
    map_t junk;for(k=0;k<20000;k++){for(i=0;i<(int)sizeof junk;i++)((uint8_t*)&junk)[i]=rand();junk.ver=2;if(k%100==0){ui_take(&junk);run_cmd(k%200?C_PLAY:C_STEP);ui_draw();}run_block(32);}
    puts("ok     damaged maps are made safe");if(playing){run_cmd(C_PLAY);run_block(32);}}
   {extern uint8_t fb[];static uint8_t was[14400];int k,ok,moved=0,boat=0;  /* the landmarks and SHORE */
-   ui_map(0);M.cin=0;cur=2*16+3;for(k=0;k<60;k++)ui_draw();ok=fb[21*120+90]!=1;ev_cell[cur]=8;ui_draw();ok=ok&&fb[21*120+90]==1;for(k=0;k<40;k++)ui_draw();ok=ok&&fb[21*120+90]!=1;
+   ui_map(0);M.cin=0;cur=2*16+3;for(k=0;k<60;k++)ui_draw();ok=!inkd(fb[21*120+90]);ev_cell[cur]=8;ui_draw();ok=ok&&inkd(fb[21*120+90]);for(k=0;k<40;k++)ui_draw();ok=ok&&!inkd(fb[21*120+90]);
    printf("%s the lantern: dark, lit as a signal passes, dark again\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
-   for(k=0;k<3;k++)ui_btn(B_GLO,1);ui_draw();memcpy(was,fb,14400);ui_draw();ok=!memcmp(was,fb,14400)&&fb[58*120+60]==1;printf("%s SHORE: still while stopped\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   for(k=0;k<2;k++)ui_btn(B_GLO,1);ui_draw();memcpy(was,fb,14400);ui_draw();ok=!memcmp(was,fb,14400)&&fb[58*120+60]==1;printf("%s SHORE: still while stopped\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    run_cmd(C_PLAY);for(k=0;k<200;k++){ms(33);ui_draw();moved+=memcmp(was,fb,14400)!=0;for(i=62;i<96;i++)for(j=40;j<60;j++)if(fb[i*120+j]==1&&fb[i*120+j+1]==1&&fb[i*120+j+2]==1&&fb[i*120+j+3]==1&&fb[i*120+j+4]==1&&fb[i*120+j+5]==1)boat++;}
    run_cmd(C_PLAY);run_block(32);ok=moved>50&&boat;printf("%s  playing, the signals walk it, and one crosses by boat\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    {static const char*const SUN[15]={"       #       ","       #       ","               ","   # ##### #   ","    ##   ##    ","   ##     ##   ","   #       #   ","## #       # ##","   #       #   ","   ##     ##   ","    ##   ##    ","   # ##### #   ","               ","       #       ","       #       "};   /* LANDSCAPE's, as its own code draws it */
     int x,y,a,b,at=0,moon=0,fish=0,air=0,runs=0;
-    gen=208;M.ink=6;ui_draw();for(y=10;y<40;y++)for(x=0;x<105;x++){for(ok=1,a=0;a<15&&ok;a++)for(b=0;b<15;b++)if((fb[(y+a)*120+x+b]==1)!=(SUN[a][b]=='#')){ok=0;break;}at+=ok;}
+    gen=208;ui_day=1;ui_draw();for(y=10;y<40;y++)for(x=0;x<105;x++){for(ok=1,a=0;a<15&&ok;a++)for(b=0;b<15;b++)if((fb[(y+a)*120+x+b]==1)!=(SUN[a][b]=='#')){ok=0;break;}at+=ok;}
     printf("%s  on paper Tessera's sun, cell for cell\n",at==1?"ok  ":"FAIL");if(at!=1)bad=1;
-    M.ink=0;ui_draw();for(y=17;y<30;y++)for(x=50;x<70;x++)moon+=fb[y*120+x]==1;ok=moon>40&&moon<75;printf("%s  on black the moon in its place\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+    ui_day=0;ui_draw();for(y=17;y<30;y++)for(x=50;x<70;x++)moon+=fb[y*120+x]==1;ok=moon>40&&moon<75;printf("%s  on black the moon in its place\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
     for(k=0;k<60;k++)ui_draw();for(k=0;k<2000;k++){memcpy(was,fb,14400);ui_draw();a=memcmp(was,fb,14400)!=0;if(a){fish++;if(!air)runs++;}air=a?48:air?air-1:0;}
     ok=runs==1&&fish>20&&fish<80;printf("%s  a long quiet: the fish, once (%d frames, %d jump)\n",ok?"ok  ":"FAIL",fish,runs);if(!ok)bad=1;
     ui_map(3);gen=208;for(k=0;k<60;k++)ui_draw();for(a=0,y=87;y<97;y++)for(x=0;x<120;x++)a+=fb[y*120+x]==2;ok=a>30;printf("%s  an empty city: the pine on its island\n",ok?"ok  ":"FAIL");if(!ok)bad=1;ui_map(0);gen=0;}
-   {uint16_t ui_pal(int);int n=0;ui_btn(B_GLO,1);ui_btn(B_GLO,1);for(k=0,ok=M.ink==0;k<12;k++){n+=ui_pal(0)!=0;ok=ok&&ui_pal(1)!=ui_pal(0)&&ui_pal(2)!=ui_pal(1)&&ui_pal(3)!=ui_pal(2);ui_enc(K_PRESETS,1);}ok=ok&&n==6&&M.ink==0;
-    ui_enc(K_PRESETS,-1);ok=ok&&M.ink==11;{map_t m=M;ui_take(&m);ok=ok&&M.ink==11;}ui_enc(K_PRESETS,1);printf("%s twelve inks, six of them on paper\n",ok?"ok  ":"FAIL");if(!ok)bad=1;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
    {map_t m=M;ui_enc(K_1,3);ui_enc(K_4,2);ok=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);printf("%s  its knobs change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
-  {static const uint32_t T[]={0xFF9028,0xF0F0F0,0x60FF80,0x88C0FF,0xC096FF,0xFFB0D8,0x643C08,0,0x105422,0x1E328C,0x642882,0x8C102E};uint16_t ui_pal(int);int k,ok=1;uint8_t was=M.ink;  /* Tessera's inks */
-   for(k=0;k<12;k++){uint32_t c=T[k];M.ink=k;ok&=ui_pal(1)==(uint16_t)((c>>19&31)<<11|(c>>10&63)<<5|(c>>3&31))&&ui_pal(0)==(k<6?0:0xEF5B);}M.ink=was;printf("%s every ink is one of Tessera's, on its black or its paper\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
-  fuzz=1;ui_map(0);srand(1);
+  {static const uint32_t T[]={0xFF9028,0xF0F0F0,0x60FF80,0x88C0FF,0xC096FF,0xFFB0D8,0xFFD020,0xFF58B0,0xFF7064,0x40E0D0,0x00E6FF,0xFF5AE6,0xB4FF00,0xFF8C00,0x643C08,0,0x105422,0x1E328C,0x642882,0x8C102E,0x005054,0x222222};uint16_t ui_pal(int);int k,q,j,ok=1,one=1,n=0;  /* Tessera's colours */
+   for(ui_day=0;ui_day<2;ui_day++)for(k=0;k<13;k++){ui_look=k;ok&=ui_rgb(0)==(ui_day?0xECE8DCu:0u)&&ui_pal(1)!=ui_pal(0)&&ui_pal(2)!=ui_pal(1)&&ui_pal(3)!=ui_pal(2)&&ui_pal(3)!=ui_pal(0);for(q=1;q<9;q++){if(q==2||q==3)continue;for(j=0;j<22&&T[j]!=ui_rgb(q);j++);ok&=j<22;ok&=ui_rgb(q)!=ui_rgb(0);}
+    if(k<9)for(q=4;q<14;q++)one&=ui_rgb(q)==ui_rgb(q<9?1:2);else{for(n=0,q=4;q<9;q++)for(j=4;j<q;j++)n+=ui_rgb(q)==ui_rgb(j);ok&=n<=(ui_day&&k==10);}}
+   yes("nine inks and four mosaics, day and night: only Tessera's colours",ok);yes("  in one ink, one ink and its two dims only",one);ui_day=ui_look=0;}
+  {static map_t m;int k,n=0,ok;uint8_t p;   /* the settings: HOME held */
+   memset(chip_,255,SV_LEN);ui_boot();for(k=0;k<90;k++)ui_draw();cur=2*16+3;p=M.c[cur].ports;ui_btn(B_HOME,1);ok=M.c[cur].ports==p;ui_btn(B_HOME,0);yes("HOME tapped: the left port, when it is let go",ok&&M.c[cur].ports==(p^W_));ui_btn(B_HOME,1);ui_btn(B_HOME,0);
+   m=M;held();ui_draw();yes("HOME held: the settings, the port as it was",M.c[cur].ports==p&&fb[11*120]==1);
+   for(k=0;k<13;k++){n+=ui_look==k;ui_enc(K_2,1);ui_draw();}yes("  COLOR: thirteen, and round",n==13&&!ui_look);
+   ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ok=ui_day==1;ui_enc(K_1,-1);for(k=0;!k||ui_look;k++)ui_enc(K_2,1);yes("  by day the ten that differ",ok&&k==10);
+   ui_enc(K_1,2);ui_enc(K_SELECT,1);ui_enc(K_2,1);ok=host_wants==1;ui_enc(K_2,-1);ui_enc(K_PRESETS,1);ui_enc(K_2,1);ui_enc(K_1,1);ui_enc(K_2,1);ui_enc(K_2,1);ui_enc(K_1,1);ui_enc(K_2,1);yes("  the host and the three clocks",ok&&!host_wants&&M.mclk&&M.cclk==2&&M.cin);
+   ui_look=9;wr=0;ui_btn(B_SAVE,1);yes("  SAVE keeps them, and no map",wr==1&&!sv_last()&&M.c[cur].ports==p);
+   ui_btn(B_OCTD,1);ui_draw();yes("  OCT-: back to the map, which is as it was",fb[11*120]!=1&&!memcmp(m.c,M.c,sizeof m.c));
+   ui_map(1);ui_btn(B_FX,1);yes("  another map leaves them",M.mclk&&M.cclk==2&&M.cin);
+   ui_look=ui_day=0;M.mclk=M.cclk=M.cin=0;ui_boot();yes("  power-on: they are back",ui_look==9&&ui_day==1&&M.mclk==1&&M.cclk==2&&M.cin==1);
+   chip_[14]=0x7f;chip_[0]^=1;ui_boot();yes("  a sector of something else: Insular's own start",!ui_look&&!ui_day&&!M.mclk&&!M.cclk&&!M.cin);wr=0;held();ui_btn(B_SAVE,1);ok=!wr;ui_btn(B_SAVE,1);yes("  SAVE there asks first",ok&&wr==1);
+   for(k=0;k<9;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ui_draw();ok=fb[11*120]!=1;ui_enc(K_1,1);ui_draw();ui_enc(K_1,1);ui_draw();ui_btn(B_OCTD,1);ui_draw();yes("  ABOUT and back",ok&&fb[(11+60)*120]==1);p=M.c[cur].ports;ui_btn(B_SEL,1);ui_draw();yes("  a port's button: to the map, and opens nothing",fb[(11+60)*120]!=1&&M.c[cur].ports==p);
+   {uint8_t was=M.scale,seen[NSCALE]={0};ui_btn(B_GLO,1);ui_enc(K_3,-99);for(n=k=0;k<NSCALE;k++){n+=!seen[M.scale]++;ui_draw();ui_enc(K_3,1);}yes("23 scales on the knob, each once",n==NSCALE);M.scale=was;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
+   memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
+  saves();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;
-   ui_btn(B_GLO,1);ui_enc(K_PRESETS,1);ok=ok&&M.ink==1&&M.home==0;ui_enc(K_PRESETS,-1);ui_enc(K_SELECT,1);ok=ok&&M.home==1;for(k=0;k<3;k++)ui_btn(B_GLO,1);
-   printf("%s PRESETS across, ALGORITHM down, SELECT the kind of cell; on CITY SELECT the map, PRESETS the ink\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
-   ui_map(0);cur=2*16;for(k=0;k<60;k++)ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n0+=fb[i*120+j]==1;ev_cell[cur]=8;ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n1+=fb[i*120+j]==1;
-   ok=!n0&&n1>20;for(k=0;k<40;k++)ui_draw();for(n1=0,i=15;i<23;i++)for(j=80;j<102;j++)n1+=fb[i*120+j]==1;ok=ok&&!n1;
+   ui_btn(B_GLO,1);ui_enc(K_SELECT,1);ok=ok&&M.home==1;for(k=0;k<2;k++)ui_btn(B_GLO,1);
+   printf("%s PRESETS across, ALGORITHM down, SELECT the kind of cell; on CITY SELECT the map\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   ui_map(0);cur=2*16;for(k=0;k<60;k++)ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n0+=inkd(fb[i*120+j]);ev_cell[cur]=8;ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n1+=inkd(fb[i*120+j]);
+   ok=!n0&&n1>20;for(k=0;k<40;k++)ui_draw();for(n1=0,i=15;i<23;i++)for(j=80;j<102;j++)n1+=inkd(fb[i*120+j]);ok=ok&&!n1;
    printf("%s the fountain: its water leaps as a signal leaves, and drops back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
-  for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13){int b=rand()%14;ui_btn(b,1);if(rand()%8)ui_btn(b,0);}else ui_enc(rand()%7,rand()%9-4);
+  for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13){int b=rand()%14;ui_btn(b,1);if(rand()%8)ui_btn(b,0);if(b==B_HOME&&rand()%9==0)held();}else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
     if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
     if(cur<0||cur>127){puts("FAIL cursor");return 1;}}

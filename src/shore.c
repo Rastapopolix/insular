@@ -42,28 +42,29 @@ static void sh_arch(int x, int y, int k, int c)      /* 25 x 12: the deck carrie
         if (PIC_ARCH[r] >> (10 - (q < 11 ? q : 20 - q)) & 1) fill(x + (q + 2) * k, y + r * k, k, k, c);
     for (r = 8; r < 12; r++) { q = r < 10 ? 1 : 0; fill(x + q * k, y + r * k, k, k, c); fill(x + (24 - q) * k, y + r * k, k, k, c); }
 }
-/* cell c's landmark, its top left at x, y, a dot k cells: ink INK, or DIM (the cell REC would place). lit 0 .. SH_LIT */
+/* cell c's landmark, its top left at x, y, a dot k cells: ink its colour, KC, or KD (the cell REC would place). lit 0 .. SH_LIT */
 static void sh_draw(const cell_t *c, int x, int y, int k, int ink, int lit)
 {
     static const uint8_t AT[9][2] = {{0, 1}, {4, 0}, {8, 0}, {0, 4}, {4, 4}, {8, 5}, {0, 8}, {4, 9}, {8, 8}}, RND[8] = {0, 1, 2, 5, 8, 7, 6, 3};   /* the tiles; the walk round them */
+    const int hi = KC(c->type), lo = KD(c->type);
     int i, j, r;
     if (c->type == T_FOUNT) {                                  /* its water leaps as the signal leaves, and drops back */
         sh_bits(PIC_FOUNT, 10, x, y, k, 0, ink);
-        sh_bits(WATER[lit > 0], 8, x, y, k, 0, lit > SH_LIT / 2 ? INK : DIM);
+        sh_bits(WATER[lit > 0], 8, x, y, k, 0, lit > SH_LIT / 2 ? hi : lo);
     } else if (c->type == T_GATE) sh_bits(PIC_GATE, 10, x, y, k, 0, ink);
     else if (c->type == T_BELL) {                              /* dark until a signal passes: the window lights, a glow round it, both fade */
         r = (4 * SH_LIT + 3 * lit) * k / SH_LIT;
         if (lit) for (j = -r; j <= r && j < 7 * k; j++) for (i = -r; i <= r; i++)
-            if (!(i + j & 1) && i * i + j * j <= r * r + 1) px(x + 5 * k + k / 2 + i, y + 3 * k + k / 2 + j, lit > SH_LIT / 2 ? INK : DIM);
+            if (!(i + j & 1) && i * i + j * j <= r * r + 1) px(x + 5 * k + k / 2 + i, y + 3 * k + k / 2 + j, lit > SH_LIT / 2 ? hi : lo);
         if (lit) sh_bits(PIC_LAMP, 10, x, y, k, 1, BG);
-        sh_bits(PIC_LAMP, 10, x, y, k, 0, DIM);
-        if (lit) fill(x + 4 * k, y + 3 * k, 3 * k, k, INK);
+        sh_bits(PIC_LAMP, 10, x, y, k, 0, lo);
+        if (lit) fill(x + 4 * k, y + 3 * k, 3 * k, k, hi);
     } else if (c->type == T_COURT) {                           /* a tile a note, the one next to sound solid, round a middle */
         for (i = 0; i < 9; i++) {
             int n = -1, X = x + AT[i][0] * k, Y = y + AT[i][1] * k;
             for (j = 0; j < 8; j++) if (RND[j] == i) n = j;
             if (n == c->at) fill(X, Y, 3 * k, 3 * k, ink);
-            else if (n < c->size) frame(X, Y, 3 * k, 3 * k, n < 0 ? DIM : ink);
+            else if (n < c->size) frame(X, Y, 3 * k, 3 * k, n < 0 ? lo : ink);
             else for (j = 0; j < 3 * k; j += 2) { px(X + j, Y, FAINT); px(X + j, Y + 3 * k - 1, FAINT); px(X, Y + j, FAINT); px(X + 3 * k - 1, Y + j, FAINT); }
         }
     } else if (c->type == T_TUNNEL) sh_arch(x - 7 * k, y - 2 * k, k, ink);
@@ -88,7 +89,7 @@ static void sh_step(void)                                      /* each frame: wh
         else if (sh_lit[i]) sh_lit[i]--;
     }
 }
-/* ---- SHORE (GLO, the third page): the city from the water. A column stands where it is on the map; the map's upper half is
+/* ---- SHORE (GLO, the second page): the city from the water. A column stands where it is on the map; the map's upper half is
  * the far shore, its lower half the near one. A signal walks along its shore, and crosses between them by boat. The sky
  * tells how long it has played: every 32 bars Tessera's moon crosses it; on paper its sun, and no stars ---- */
 #define SH_FAR 58
@@ -157,10 +158,10 @@ static void shore(int phase256)
     uint32_t s = 0x2545F491u + (uint32_t)map_no * 40503u;
     int i, j, k, x, y, lo[2] = {16, 16}, hi[2] = {-1, -1}, half, base, pine, stars = 14 - (int)(nsig > 9 ? 9 : nsig);
     uint32_t sky = gen + 48u, at = sky % SH_DAY;               /* (PLAY: it is already half up) */
-    int night = !light(), mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
+    int night = !ui_day, mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
         my = SH_FAR + 8 - 43 * (sh_sin(a16) * (16 - f) + sh_sin(a16 + 1) * f) / (127 * 16), dark = (int)(at < SH_DAY - at ? at : SH_DAY - at) / 4;
     const char *t = num(M.bpm);
-    text(msg_t ? msg : MAPNAME[map_no % NMAP], 1, 1, INK); if (!msg_t) text("3/3", 5 + tw(MAPNAME[map_no % NMAP]), 1, DIM); text(t, 120 - tw(t), 1, DIM);
+    text(msg_t ? msg : MAPNAME[map_no % NMAP], 1, 1, INK); if (!msg_t) text("2/2", 5 + tw(MAPNAME[map_no % NMAP]), 1, DIM); text(t, 120 - tw(t), 1, DIM);
     if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
     fill(0, 9, 120, 1, INK);
     if (!night) stars = 0; else if (stars > dark) stars = dark;   /* (none by day; they come out as the moon rises, and go before it sets) */
@@ -192,7 +193,7 @@ static void shore(int phase256)
         if (c->type == T_FOUNT) sh_bits(WATER[sh_lit[i] > 0], 8, x, base - 13, 1, 1, BG);
         if (c->type != T_COURT && c->type != T_TUNNEL) sh_bits(sh_pic(c->type), 10, x, base - 13, 1, 1, BG);   /* (clear of what is behind) */
         if (c->type == T_COURT) fill(x - 1, base - 15, 13, 12, BG);
-        sh_draw(c, x, base - 3 - (c->type == T_COURT ? 12 : 10), 1, INK, sh_lit[i]);
+        sh_draw(c, x, base - 3 - (c->type == T_COURT ? 12 : 10), 1, KC(c->type), sh_lit[i]);
         if (c->type == T_COURT) continue;
         if (c->type != T_TUNNEL) sh_mirror(sh_pic(c->type), x, base);
     }
@@ -209,6 +210,6 @@ static void shore(int phase256)
     if (sh_quiet < SH_FISH + SH_LEAP + SH_SPLASH) sh_quiet++;
     sh_fish();
     fill(0, 109, 120, 1, INK);
-    text("CITY", 2, 112, DIM); text("SETUP", 30, 112, DIM); inv("SHORE", 64, 112);
+    text("CITY", 2, 112, DIM); inv("SHORE", 34, 112);
     for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; }
 }

@@ -60,10 +60,10 @@ export function drawMap(c, st) {
 /* a picture the firmware has drawn (its fb, a byte a dot), w x h of it, in the page's ink */
 export function paint(c, x, w = 120, h = 120, clear = false) {
   x.ink(day() ? 1 : 0); const u = new Uint8Array(x.memory.buffer);
-  u[x.map() + 6] = ink + (day() ? 6 : 0);
-  const pal = [...Array(8)].map((_, i) => { const v = x.pal(i); return 0xff000000 | ((v & 31) * 255 / 31 | 0) << 16 | ((v >> 5 & 63) * 255 / 63 | 0) << 8 | ((v >> 11) * 255 / 31 | 0); });
+  x.look(ink);
+  const pal = [...Array(16)].map((_, i) => { const v = x.pal(i); return 0xff000000 | ((v & 31) * 255 / 31 | 0) << 16 | ((v >> 5 & 63) * 255 / 63 | 0) << 8 | ((v >> 11) * 255 / 31 | 0); });
   if (clear) pal[0] = 0;                              /* (on the page itself, not on a screen) */
   const im = c.createImageData(w, h), d = new Uint32Array(im.data.buffer), at = x.screen();
-  for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) d[r * w + q] = pal[u[at + r * 120 + q] & 7];
+  for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) d[r * w + q] = pal[u[at + r * 120 + q] & 15];
   c.putImageData(im, 0, 0);
 }

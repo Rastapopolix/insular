@@ -3,7 +3,7 @@
  *   python3 tessera/tools/build.py --app .
  * After Soft Wax's app.c. The platform keeps the boot, USB and TRS MIDI, the audio interrupt, the USB host and the
  * update entry; this file defines the app_* hooks and hands the panel and the screen to src/, the same code as the
- * browser's. Nothing is written to flash: a map is gone at power-off (this version). */
+ * browser's. It writes one flash sector, SV_AT, for the saved maps (src/save.c), and only when SAVE is pressed. */
 #include "build_options.h"
 #ifndef MELODEE_CACHE_RAM
 #define MELODEE_CACHE_RAM 0
@@ -27,6 +27,10 @@
 #ifndef MELODEE_VERSION
 #define MELODEE_VERSION "v0.1-dev"
 #endif
+/* the saved maps' sector. Reel's presets 5-7 and settings and a copy of Tessera MIDI's project 4 are kept there too: each
+ * overwrites the other's. The driver may write there and where an update is staged, nowhere else */
+#define SV_AT 0xF9000u
+#define FL_RANGE_OK(off, n) (FL_IN(off, n, SV_AT, SV_AT + 0x1000u) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
 #define APP_USB_BCD 0x0701                       /* (its own: Soft Wax 0x0409, Reel 0x0501, Rinse 0x0601) */
 #define APP_USB_STR2 {26, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'F', 0, 'M', 0, '-', 0, '1', 0}
 #define APP_USB_STR3 {22, 3, 'I', 0, 'n', 0, 's', 0, 'u', 0, 'l', 0, 'a', 0, 'r', 0, ' ', 0, 'I', 0, 'n', 0}
@@ -89,10 +93,12 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
 #include "../src/synth.c"
 #include "../src/out.c"
 #include "../src/run.c"
+#include "../src/save.c"
 #include "../src/ui.c"
 #include "../src/link.c"
 #include "ins_names_end.h"
 
+const char ui_build[] = INS_BUILD;
 void host_midi(uint32_t pkt) { midi_out_event(pkt); }   /* (from the audio, as midi_out_event wants) */
 static int ota_wire_send(const uint8_t *p, uint32_t n);
 int ins_host_sysex(const uint8_t *m, uint32_t n) { return ota_wire_send(m, n); }
@@ -106,7 +112,7 @@ static uint32_t ins_master = 1024u;
 static void app_boot_settings(void) { ux.bg = 0; ux.theme = ux.text = ux.ink = ui_pal(1); }
 static void app_boot_clock(uint32_t mhz) { (void)mhz; }
 static void app_boot_splash(void) { lcd_fill(0, 0, 240, 240, 0); }
-static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_map(0); ui_boot(); }
+static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_boot(); }
 static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}
@@ -133,15 +139,15 @@ static void app_redraw(void) { gfx_forget(); }
 /* the screen: 120 x 120 bytes to two strips of 240 x 120, 2 x 2 each */
 static void ins_blit(void)
 {
-    uint16_t pal[4];
+    uint16_t pal[16];
     uint32_t i, x, y, s;
-    for (i = 0; i < 4u; i++) pal[i] = swap16(ui_pal((int)i));
+    for (i = 0; i < 16u; i++) pal[i] = swap16(ui_pal((int)i));
     for (s = 0; s < 2u; s++) {
         cv_begin(240, 120, 0);
         for (y = 0; y < 60u; y++) {
             const uint8_t *src = ins_fb + (s * 60u + y) * 120u;
             uint16_t *d = cv_px + y * 480u;
-            for (x = 0; x < 120u; x++) d[2u * x] = d[2u * x + 1u] = d[240u + 2u * x] = d[241u + 2u * x] = pal[src[x] & 3u];
+            for (x = 0; x < 120u; x++) d[2u * x] = d[2u * x + 1u] = d[240u + 2u * x] = d[241u + 2u * x] = pal[src[x] & 15u];
         }
         cv_blit(0, s * 120u);
     }
@@ -227,7 +233,24 @@ static uint32_t app_audio_done(uint32_t all)
 #include "storage_hw.c"
 #include "ota.c"
 #include "ota_hw.c"
-static void app_boot_storage(void)                      /* only what an interrupted update left; no settings */
+int sv_host_read(uint8_t *b) { return flash_ok && !st_read(SV_AT, b, SV_LEN); }
+int sv_host_write(const uint8_t *b)                     /* erased (the sound stops, 0.05 - 0.3 s), written, read back; twice at most */
+{
+    uint8_t r[128];
+    uint32_t tries, i, j;
+    for (tries = 0; flash_ok && tries < 2u; tries++) {
+        fm1_wdt_feed();
+        if (st_erase(SV_AT) || st_prog(SV_AT, b, SV_LEN)) continue;
+        for (i = 0; i < SV_LEN; i += sizeof r) {
+            if (st_read(SV_AT + i, r, sizeof r)) break;
+            for (j = 0; j < sizeof r && r[j] == b[i + j]; j++) {}
+            if (j < sizeof r) break;
+        }
+        if (i >= SV_LEN) return 1;
+    }
+    return 0;
+}
+static void app_boot_storage(void)                      /* what an interrupted update left (the maps: app_boot_state) */
 {
     uint32_t f = irq_save(), jid = FL_FAR(fl_jedec_ram)();
     flash_ok = jid == 0x856014u || jid == 0xB36014u;

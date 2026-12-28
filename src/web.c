@@ -2,6 +2,7 @@
  * The browser's host. The output layer runs as on the FM-1 (a crow always "connected"), so the page can show the lines
  * and MIDI it would send; every note is heard on the FM-1's voice too (INS_MONITOR). */
 #include "out.h"
+#include "save.h"
 #define X(n) __attribute__((export_name(#n), used))
 void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
 void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int); void ui_boot(void);
@@ -12,7 +13,15 @@ void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
 X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, mem); } run_boot(r); }
-X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_map(0); ui_boot(); }
+/* the FM-1's flash sector, here: the page fills it before boot and keeps it when saved() moves on */
+static uint8_t sector[SV_LEN]; static uint32_t saves;
+int sv_host_read(uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) b[i] = sector[i]; return 1; }
+int sv_host_write(const uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) sector[i] = b[i]; saves++; return 1; }
+const char ui_build[] = "BROWSER";
+X(store) uint8_t *store(void) { return sector; }
+X(store_len) uint32_t store_len(void) { return SV_LEN; }
+X(saved) uint32_t saved(void) { return saves; }
+X(boot) void boot(float r) { rate(r); out_boot(); crow_here = 1; ui_boot(); }
 X(render) void render(uint32_t n)
 {
     uint32_t at;
@@ -32,7 +41,9 @@ void ui_shot(int); void ui_landmark(int, int);
 X(shot) void shot(int shore) { ui_shot(shore); }
 X(landmark) void landmark(int type, int lit) { ui_landmark(type, lit); }
 X(pal) uint32_t pal(int i) { return ui_pal(i); }
-X(ink) void ink(int day) { M.ink = (uint8_t)(M.ink % 6u + (day ? 6u : 0u)); }     /* the same ink on paper, or on black (ui.c INKS) */
+extern uint8_t ui_look, ui_day;
+X(ink) void ink(int day) { ui_day = day != 0; }                /* on paper, or on black */
+X(look) void look(int i) { ui_look = (uint8_t)i; }             /* look.c */
 X(left) float *left(void) { return L; }
 X(right) float *right(void) { return R; }
 X(screen) uint8_t *screen(void) { return fb; }

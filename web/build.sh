@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/site/sim
 clang --target=wasm32 -O2 -ffreestanding -DINS_MONITOR -nostdlib -Wall -Wno-misleading-indentation -Wno-missing-field-initializers \
-  -Wl,--no-entry -Wl,-z,stack-size=32768 -o build/insular.wasm src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/web.c
+  -Wl,--no-entry -Wl,-z,stack-size=32768 -o build/insular.wasm src/engine.c src/synth.c src/ui.c src/out.c src/run.c src/save.c src/web.c
 cp -r docs/. build/site/
 cp build/insular.wasm build/site/
 python3 - <<'P'

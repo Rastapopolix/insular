@@ -10,6 +10,7 @@
 #define NCELL (GW * GH)
 #define NSIG 128
 #define NNOTE 8
+#define NSCALE 23
 #define SCR 240
 enum { N_ = 1, E_ = 2, S_ = 4, W_ = 8 };                       /* ports */
 enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE */
@@ -40,4 +41,5 @@ void cell_init(cell_t *c, int type);
 void eng_rewind(void);
 void eng_step(note_fn out);                                    /* one beat of the map */
 int note_midi(int degree);
+extern const uint8_t SCALE[NSCALE][13];                         /* [0]: how many notes */
 #endif
