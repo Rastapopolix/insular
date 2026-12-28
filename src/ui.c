@@ -363,7 +363,7 @@ void ui_enc(int e, int d)
         if (c->type) { change(key); c->type = (uint8_t)t; cstep = 0; }
         return;
     }
-    if (page == P_ABOUT) { if (e == K_1) words_ = (uint8_t)lim(words_ + (d > 0 ? 1 : -1), 0, 2); return; }
+    if (page == P_ABOUT) { if (e == K_1) words_ = about_to(words_, d); else if (e == K_2 && words_ == 3) host_turn(d > 0 ? 1 : -1); return; }
     if (page == P_SHORE) return;
     if (page == P_CITY) {
         change(0x8000u + (uint32_t)e);
@@ -545,6 +545,7 @@ static void about(void)
 {
     static const char *const BY[] = {"BY THEO DAINIS", "AFTER ARCOLOGIES", "BY TYLER ETTERS", "ON TESSERA'S", "PLATFORM, FROM", "MELODEE, FELUCCA"};
     int i, x;
+    if (words_ == 3) { usb_view(); return; }
     if (words_ == 1) { qr_view(); return; }
     if (!words_) {
         text("INSULAR", 60 - tw("INSULAR") / 2, 4, INK); text(ui_build, 60 - tw(ui_build) / 2, 15, DIM);
@@ -552,7 +553,7 @@ static void about(void)
         if (host_cpu) { const char *n = num(host_cpu); x = 60 - (tw(n) + 36) / 2; text("LOAD", x, 25, DIM); text(n, x + 30, 25, DIM); text("%", x + 31 + tw(n), 25, DIM); }
         dash(36);
         for (i = 0; i < 6; i++) text(BY[i], 60 - tw(BY[i]) / 2, 41 + 10 * i, i < 3 ? INK : DIM);
-        text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 101, DIM); text("KNOB 1 > MANUAL", 60 - tw("KNOB 1 > MANUAL") / 2, 112, DIM);
+        text("GPL-3.0", 60 - tw("GPL-3.0") / 2, 101, DIM); { const char *t = host_on ? "KNOB 1 > USB HOST" : "KNOB 1 > MANUAL"; text(t, 60 - tw(t) / 2, 112, DIM); }
         return;
     }
     for (i = 0; i < 120 * 120; i++) fb[i] = MARK[i >> 2] >> 2 * (i & 3) & 3;
@@ -574,6 +575,9 @@ void ui_draw(void)
     uint32_t i;
     int h, k, x, y, cx = cur % GW, cy = cur / GW;
     ticks++; if (msg_t) msg_t--;
+    if (host_on) hw_.crow = crow_here != 0;
+    { const char *q = host_news(host_on); if (q) say(q); }                /* the USB port, as a host: what came or went */
+    if (words_ == 3 && !host_on) words_ = 0;
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;

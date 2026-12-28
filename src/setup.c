@@ -15,7 +15,7 @@ static const struct { const char *name, *says; } SU_ROW[SU_COUNT] = {
     {"COLOR", SU_COLORS}, {"DAY OR NIGHT", "ON PAPER, OR ON BLACK."}, {"KNOB ACCEL", "A FAST TURN GOES FURTHER, WHERE A KNOB HAS FAR TO GO."},
     {"LIGHTS", "HOW BRIGHT THE KEYS AND BUTTONS ARE THAT ARE NOT LIT."}, {"SCREEN OFF", "GOES DARK WHEN UNTOUCHED THIS LONG. THE FIRST TOUCH ONLY BRINGS IT BACK."}, {"IDLE", SU_PICTURE " COMES UP AFTER A MINUTE UNTOUCHED."},
     {"BATTERY", "WHAT IS LEFT, OF THREE BARS. USB: IT IS NOT RUNNING ON THE BATTERY."}, {"MIDI + CROW", "THE CLOCKS, THE KEY, THE USB HOST, CROW."}, {"MONITOR", "THE LAST THING IN AND OUT, BY MIDI AND CROW."},
-    {"ABOUT", "WHO MADE IT, THE BUILD, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR FROM THE USB PORT. A COMPUTER DOES NOT SEE THE FM-1 THEN. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
+    {"ABOUT", "WHO MADE IT, THE BUILD, WHAT USB HOST FOUND WHILE IT IS ON, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR FROM THE USB PORT. A COMPUTER DOES NOT SEE THE FM-1 THEN. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
     {"MIDI SETS KEY", "A NOTE COMING IN SETS THE KEY."}, {"KEY CHANNEL", "THE CHANNEL MIDI SETS KEY LISTENS TO."}, {"CROW CLOCK", "A PULSE EACH STEP, ON THIS OUTPUT OF CROW."}, {"CROW GLIDE", "PITCH SLIDES, UP TO A SECOND."},
     {"CROW 0 VOLTS", "THE NOTE AT 0 V ON CROW'S OWN OUTPUTS."}, {"CROW IN 1", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."}, {"CROW IN 2", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."},
     {"LOOP MARK", "LIVE: AS THE HEAD PASSES. PUT: AFTER, AND IT JUMPS."}, {"MARK EARLY", "FOR LIVE: THE MARK IS SENT THIS FAR AHEAD."}};
@@ -27,6 +27,21 @@ static void su_i(int v) { char t[4]; int k = 0; do t[k++] = (char)('0' + v % 10)
 static void su_note(int m) { static const char N[] = "C C#D D#E F F#G G#A A#B "; char a[3]; a[0] = N[m % 12 * 2]; a[1] = N[m % 12 * 2 + 1] == ' ' ? 0 : N[m % 12 * 2 + 1]; a[2] = 0; su_s(a); if (m > 11) su_i(m / 12 - 1); }
 static const uint8_t *su_list(int *n) { *n = menu_ == 2 ? SU_NB : (int)sizeof SU_A; return menu_ == 2 ? SU_B : SU_A; }
 static int su_at(void) { int n, i; const uint8_t *l = su_list(&n); for (i = 0; i < n - 1 && l[i] != row_; i++) {} return i; }
+#include "host.c"
+/* ABOUT, KNOB 1: 0 the words, 3 USB HOST's scan (only while it is on), 1 the manual's code, 2 the mark */
+static uint8_t about_to(int n, int d)
+{
+    hw_.top = 0; if (n == 3) return d > 0 ? 1 : 0;
+    if (host_on && n == (d > 0 ? 0 : 1)) return 3;
+    n += d > 0 ? 1 : -1; return (uint8_t)(n < 0 ? 0 : n > 2 ? 2 : n);
+}
+static void usb_view(void)                                     /* what is on the port, then the platform's scan of it: for when something is not found */
+{
+    static char l_[HOST_ROWS][25]; int i, n; const char *t;
+    text("USB HOST", 1, 1, 1); fill(0, 9, 120, 1, 1); fill(0, 109, 120, 1, 1); host_turn(0); n = host_lines();
+    for (i = 0; i < HOST_ROWS && host_line(hw_.top + i, l_[i]); i++) text(l_[i], 1, 13 + 9 * i, 1);
+    t = n > HOST_ROWS ? "KNOB 2 SCROLLS" : "KNOB 1 > MANUAL"; text(t, 60 - tw(t) / 2, 112, 2);
+}
 static void su_open(int m) { menu_ = (uint8_t)m; if (m == 2) row_ = SU_B[0]; }
 static void su_hold(void) { menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }   /* HOME held: in, or all the way out */
 static void su_back(void) { if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
@@ -107,7 +122,7 @@ static void menu_view(void)
 #else
         su_link(37);
 #endif
-        dash(58); v = !host_on ? "HOST IS OFF" : crow_here ? "CONNECTED" : "NOT FOUND"; text("CROW", 2, 63, 2); text(v, 118 - tw(v), 63, 1);
+        dash(58); v = host_on ? host_words() : "HOST IS OFF"; if (tw(v) < 96) text("USB", 2, 63, 2); text(v, 118 - tw(v), 63, 1);
         text("SENT", 2, 74, 2); text(*mon_out ? mon_out : "-", 2, 84, 1); text("IN", 2, 96, 2); { static char w[17]; const char *s = !*mon_in ? "-" : mon_in + (mon_in[0] == '^' ? 2 : 0); for (i = 0; i < 16 && s[i]; i++) w[i] = s[i]; w[i] = 0; text(w, 20, 96, 1); } text("OCT-: BACK", 2, 112, 2);
         return;
     }
@@ -121,7 +136,7 @@ static void menu_view(void)
         dash(96);
         for (i = 0; i < 4; i++) { static char w[4]; w[0] = 0; k = su_outs(i, w); su_n = 0; su_i(i + 1); su_s(":"); su_s(k ? "!!" : *w ? w : "-"); for (n = 0; n < 7 && su_b[n]; n++) o_[i][n] = su_b[n]; o_[i][n] = 0; text(o_[i], 2 + 30 * i, 100, k || *w ? 1 : 2); }
     }
-    v = row_ == SU_HOST && host_on ? !crow_here ? "NO CROW FOUND YET" : su_host() ? su_host() : "CROW IS CONNECTED" : su_new && SU_QUIET ? "HOLD OCT+ FOR HELP" : row_ == SU_HOST ? "NOT KEPT" : su_foot();
+    v = row_ == SU_HOST && host_on ? crow_here && su_host() ? su_host() : host_words() : su_new && SU_QUIET ? "HOLD OCT+ FOR HELP" : row_ == SU_HOST ? "NOT KEPT" : su_foot();
     text(v, 2, 112, 2);
 }
 /* kept with the rest: eleven bytes. FIXED: only add at the end */
