@@ -5,7 +5,7 @@
 #include "save.h"
 #define X(n) __attribute__((export_name(#n), used))
 void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
-void ui_map(int); void ui_boot(void); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int);
+void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int); void ui_boot(void);
 extern uint8_t fb[], led_key[], led_btn[], host_on, host_wants;
 static float L[4096], R[4096], SR_ = 44100.f;
 static uint32_t mq[64], mw; static uint8_t cb[256];
@@ -37,7 +37,11 @@ X(key) void key(int k, int d) { ui_key(k, d); }
 X(btn) void btn(int b, int d) { ui_btn(b, d); }
 X(enc) void enc(int e, int d) { ui_enc(e, d); host_on = host_wants; }
 X(draw) void draw(void) { ui_draw(); }
+void ui_shot(int); void ui_landmark(int, int);
+X(shot) void shot(int shore) { ui_shot(shore); }
+X(landmark) void landmark(int type, int lit) { ui_landmark(type, lit); }
 X(pal) uint32_t pal(int i) { return ui_pal(i); }
+X(ink) void ink(int day) { M.ink = (uint8_t)(M.ink % 6u + (day ? 6u : 0u)); }     /* the same ink on paper, or on black (ui.c INKS) */
 X(left) float *left(void) { return L; }
 X(right) float *right(void) { return R; }
 X(screen) uint8_t *screen(void) { return fb; }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The FM-1's panel and its 240 x 240 screen: SELECT and ALGORITHM move the cursor
- * across and down; 16 white keys jump to a column, the first 8 black keys to a row. */
+ * The FM-1's panel and its 240 x 240 screen: PRESETS and ALGORITHM, side by
+ * side on the panel, move the cursor across and down; SELECT picks from the foot, the kinds of cell or the maps; 16 white keys jump to a column, the first 8 black keys to a row. */
 #include "out.h"
 #include "save.h"
 #include "mo_font.h"
@@ -19,7 +19,8 @@ int cur = 0;
 #define map_no M.home
 static int brush = T_FOUNT, cstep, page, carry = -1, clip_ok;
 static cell_t clip_, carried;
-enum { P_CELL, P_OUT, P_CITY, P_SETUP, P_ABOUT };             /* the cell; where it plays (ENV); the map's; the connections; the mark (GLO) */
+#define NINK 12                                                 /* six inks on black, then Tessera's light version of each on paper */
+enum { P_CELL, P_OUT, P_CITY, P_SETUP, P_SHORE, P_ABOUT };    /* the cell; where it plays (ENV); the map's; the connections; the city from the water; the mark (GLO) */
 extern const char ui_build[];                                  /* the host's: BUILD 12 */
 static uint8_t words_;                                         /* ABOUT, KNOB 1 right: who made it */
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
@@ -27,6 +28,7 @@ static const char *msg; static uint32_t msg_t, ticks;
 static int slot_;                                              /* the place the map is in, 1 .. SV_N; 0: a starter map */
 static uint8_t from_;                                          /* the place this map was loaded from or saved in: another one is not written over unasked */
 static uint8_t wait_, quiet_, sure_;                           /* the place of a save to write; frames since PLAY stopped; SAVE again writes over */
+static uint8_t boot_n;                                         /* the power-on (boot.c): its frame + 1; 0: over */
 
 /* ---- undo: whole maps, the last eight changes; one knob's turn counts once ---- */
 #define NUNDO 8
@@ -49,7 +51,8 @@ static void do_undo(void)
 
 /* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
 typedef struct { uint8_t x, y, type, ports, a, b, c, d; } seed_t;
-/* FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
+/* (the names in the code are the first ones: on the screen T_FOUNT is FOUNTAIN, T_BELL LANTERN, T_TUNNEL BRIDGE)
+ * FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
 static const seed_t MAP1[] = {                                 /* STREET: one signal, distance is the rhythm */
     {0, 2, T_FOUNT, E_, 16, 0}, {3, 2, T_BELL, W_ | E_, 10, 95}, {6, 2, T_COURT, W_ | E_ | S_, 14, 4, W_FWD, 85},
     {11, 2, T_BELL, W_ | E_, 17, 70}, {13, 2, T_BELL, W_, 20, 60}, {6, 5, T_BELL, N_ | E_, 5, 100},
@@ -58,13 +61,13 @@ static const seed_t MAP2[] = {                                 /* CROSSING: two 
     {0, 3, T_FOUNT, E_, 12, 0}, {7, 0, T_FOUNT, S_, 16, 4}, {7, 3, T_GATE, W_ | E_, 0, 0},
     {3, 3, T_BELL, W_ | E_, 10, 90}, {10, 3, T_COURT, W_ | E_, 15, 4, W_FWD, 80}, {14, 3, T_BELL, W_, 22, 60},
     {7, 6, T_COURT, N_ | E_ | W_, 5, 3, W_FWD, 100}, {12, 6, T_BELL, W_, 19, 65}, {2, 6, T_BELL, E_, 12, 75}};
-static const seed_t MAP3[] = {                                 /* UNDER: tunnels carry one street to two others */
+static const seed_t MAP3[] = {                                 /* OVER: bridges carry one street to two others */
     {1, 1, T_FOUNT, E_, 16, 0}, {4, 1, T_COURT, W_ | E_, 15, 5, W_PEND, 85}, {9, 1, T_TUNNEL, W_, 1},
     {13, 3, T_TUNNEL, W_, 1}, {10, 3, T_BELL, E_ | W_, 20, 60}, {5, 3, T_BELL, E_ | S_, 17, 75}, {5, 6, T_BELL, N_ | W_, 10, 90},
     {1, 6, T_TUNNEL, E_, 2}, {8, 5, T_TUNNEL, E_, 1}, {11, 5, T_COURT, W_, 5, 3, W_FWD, 100},
     {15, 7, T_TUNNEL, N_, 2}, {15, 5, T_BELL, S_, 22, 50}};
 #define NMAP 4
-static const char *const MAPNAME[NMAP] = {"STREET", "CROSSING", "UNDER", "EMPTY"};
+static const char *const MAPNAME[NMAP] = {"STREET", "CROSSING", "OVER", "EMPTY"};
 void ui_map(int n)
 {
     static const struct { const seed_t *s; uint32_t n; uint8_t bpm, root, scale; } T[NMAP] = {
@@ -92,7 +95,7 @@ void ui_map(int n)
     say(MAPNAME[n]);
 }
 
-/* ---- the saved maps (save.c). On CITY, ALGORITHM goes on past the starter maps to places 1 .. 8: one with a map brings it
+/* ---- the saved maps (save.c). On CITY, SELECT goes on past the starter maps to places 1 .. 8: one with a map brings it
  * in, an empty one leaves the map alone. SAVE there puts the map in the place it is in, or in the first empty one ---- */
 static void tidy(map_t *t);
 static map_t in_ INS_POOL;
@@ -140,7 +143,7 @@ static void save_frame(void)                                   /* a save made wh
 }
 void ui_boot(void)                                             /* power-on: the map saved last, or STREET */
 {
-    slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0;
+    slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0; boot_n = 1;
     sv_boot(); ui_map(0);
     if (sv_last() && load(sv_last())) { slot_ = sv_last(); say_map(slot_, ""); }
 }
@@ -177,7 +180,7 @@ static void place(void)
     cstep = 0; hear(cur);
 }
 void ui_goto(int i) { if (i >= 0 && i < NCELL) { cur = i; cstep = 0; } }
-void ui_place(int i, int type)                                 /* the web editor's: as PRESETS and REC would */
+void ui_place(int i, int type)                                 /* the web editor's: as SELECT and REC would */
 {
     if (type < 1 || type >= T_COUNT) return;
     ui_goto(i); brush = type;
@@ -197,12 +200,20 @@ static void next_cell(int d)
     }
 }
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+static void inv(const char *s, int x, int y);
+static int tw(const char *s);
+static void text(const char *s, int x, int y, int c);
+static void fill(int x, int y, int w, int h, int c);
+enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
+#include "help.c"
 
 void ui_key(int k, int down)
 {
+    boot_n = 0;                                                /* (any touch ends the power-on, and does what it does) */
     static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
     static const int8_t BL[27] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, 10, -1};
     if (k < 0 || k > 26 || !down) return;
+    if (hp_on) { hp_id = (uint8_t)(WH[k] >= 0 ? 30 : BL[k] < 8 ? 31 : 24 + BL[k]); return; }
     if (WH[k] >= 0) cur = cur / GW * GW + WH[k];
     else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
     else if (BL[k] == 8) { next_cell(-1); return; }
@@ -212,10 +223,18 @@ void ui_key(int k, int down)
 }
 void ui_btn(int b, int down)
 {
+    boot_n = 0;
     static const uint8_t PORT[B_COUNT] = {[B_SEL] = N_, [B_HOME] = W_, [B_SAVE] = S_, [B_ARP] = E_};
     cell_t *c = &M.c[cur];
     int i;
-    if (b < 0 || b >= B_COUNT || !down) return;
+    if (b < 0 || b >= B_COUNT) return;
+    if (b == B_OCTU) {                                         /* the octave when it is let go, unless it was held for help */
+        if (down) { hp_on = 1; hp_id = 0; hp_t = ticks; return; }
+        if (!hp_on) return;
+        down = !hp_show(); hp_on = 0;
+    }
+    if (!down) return;
+    if (hp_on) { hp_id = (uint8_t)(10 + b); return; }
     if (b == B_SAVE && page == P_CITY) { save_map(); return; }
     if (PORT[b]) {
         page = P_CELL;
@@ -245,7 +264,7 @@ void ui_btn(int b, int down)
         else if (clip_ok) { change(0); *c = clip_; c->at = 0; hear(cur); }
         else say("COPY FIRST");
         break;
-    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_ABOUT : page == P_ABOUT ? P_CELL : P_CITY; break;
+    case B_GLO: page = page == P_CITY ? P_SETUP : page == P_SETUP ? P_SHORE : page == P_SHORE ? P_ABOUT : page == P_ABOUT ? P_CELL : P_CITY; break;
     case B_SEQ: run_cmd(C_STEP); break;
     case B_OCTD: case B_OCTU:
         if (c->type == T_BELL || c->type == T_COURT) {
@@ -263,13 +282,15 @@ void ui_enc(int e, int d)
     cell_t *c = &M.c[cur];
     uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
     if (!d) return;
+    boot_n = 0;
+    if (hp_on) { if (e >= 0 && e < K_COUNT) hp_id = (uint8_t)(1 + e); return; }
     ui_hot(e);
-    if (e == K_SELECT || (e == K_ALGO && page != P_CITY)) {         /* the cursor: SELECT across, ALGORITHM down; they stop at the edges */
-        if (e == K_SELECT) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
+    if (e == K_ALGO || (e == K_PRESETS && page != P_CITY)) {        /* the cursor: PRESETS across, ALGORITHM down; they stop at the edges */
+        if (e == K_PRESETS) cur = cur / GW * GW + lim(cur % GW + d, 0, GW - 1);
         else cur = lim(cur / GW + d, 0, GH - 1) * GW + cur % GW;
         cstep = 0; if (page > P_OUT) page = P_CELL; return;
     }
-    if (e == K_ALGO) {                                          /* the starter maps, then the saved ones */
+    if (e == K_SELECT && page == P_CITY) {                                        /* the starter maps, then the saved ones */
         int n = slot_ ? NMAP - 1 + slot_ : map_no % NMAP;
         n = ((n + d) % (NMAP + SV_N) + NMAP + SV_N) % (NMAP + SV_N);
         if (n < NMAP) { change(0x9000u); slot_ = from_ = 0; ui_map(n); return; }
@@ -278,8 +299,8 @@ void ui_enc(int e, int d)
         change(0x9000u); load(slot_); say_map(slot_, "");
         return;
     }
-    if (e == K_PRESETS && page == P_CITY) { static const char *const IN[6] = {"YELLOW", "WHITE", "GREEN", "BLUE", "LILAC", "PINK"}; M.ink = (uint8_t)((M.ink % 6 + d % 6 + 6) % 6); say(IN[M.ink]); return; }
-    if (e == K_PRESETS) {
+    if (e == K_PRESETS) { static const char *const IN[NINK] = {"ORANGE", "WHITE", "GREEN", "BLUE", "LILAC", "PINK", "SEPIA", "BLACK", "FOREST", "NAVY", "PLUM", "CRIMSON"}; M.ink = (uint8_t)((M.ink % NINK + d % NINK + NINK) % NINK); say(IN[M.ink]); return; }
+    if (e == K_SELECT) {                                       /* the kind of cell */
         page = P_CELL;
         if (carry >= 0) return;
         int t = c->type ? c->type : brush;
@@ -289,6 +310,7 @@ void ui_enc(int e, int d)
         return;
     }
     if (page == P_ABOUT) { if (e == K_1) words_ = d > 0; return; }
+    if (page == P_SHORE) return;
     if (page == P_SETUP) {
         if (e == K_1) { host_wants = d > 0; return; }
         change(0xA000u + (uint32_t)e);
@@ -351,7 +373,7 @@ static void tidy(map_t *t)
     static const uint8_t HI[O_COUNT] = {0, 16, CR_COUNT - 1, 6, 4};
     int i, k;
     t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale &= 7; t->echo = (uint8_t)lim(t->echo, 0, 90);
-    t->home %= NMAP; t->ink %= 6; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = !!t->cin;
+    t->home %= NMAP; t->ink %= NINK; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = !!t->cin;
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
@@ -368,6 +390,7 @@ int ui_take(const map_t *in)
 {
     int i;
     if (in->ver != 2) return 0;
+    boot_n = 0;
     in_ = *in; tidy(&in_);
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &in_.c[i];
@@ -381,15 +404,21 @@ int ui_take(const map_t *in)
 /* ---- the screen: Tessera's Mono look. 120 x 120 cells of 2 x 2 pixels, one ink on black and its dim, the 5 x 7
  * face; header 0..9, dials 11..46, the picture (the map, 16 x 8 squares of 7) 52..107, tabs 111..119 ---- */
 #define RGB(r, g, b) (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
-#define NINK 6
-static const uint16_t INKS[NINK][2] = {{RGB(255, 210, 32), RGB(213, 178, 24)}, {RGB(240, 236, 224), RGB(176, 172, 164)},
-    {RGB(98, 255, 131), RGB(82, 214, 106)}, {RGB(139, 194, 255), RGB(115, 161, 213)}, {RGB(197, 149, 255), RGB(164, 125, 213)}, {RGB(255, 128, 176), RGB(210, 106, 146)}};
-enum { BG, INK, DIM, FAINT };                                  /* fb's bytes */
+/* Tessera's own inks, exactly (tools/gen_ui_palettes.py MONO_INK), each with 84 % of it for the dim, as its MID (tests/test.c) */
+static const uint16_t INKS[NINK][2] = {{RGB(255, 144, 40), RGB(214, 121, 34)}, {RGB(240, 240, 240), RGB(202, 202, 202)},
+    {RGB(96, 255, 128), RGB(81, 214, 108)}, {RGB(136, 192, 255), RGB(114, 161, 214)},
+    {RGB(192, 150, 255), RGB(161, 126, 214)}, {RGB(255, 176, 216), RGB(214, 148, 181)},
+    /* on paper (gen_ui_palettes.py LIGHT_INKS); the dim is the ink seven tenths over it */
+    {RGB(100, 60, 8), RGB(141, 112, 72)}, {RGB(0, 0, 0), RGB(71, 70, 66)}, {RGB(16, 84, 34), RGB(82, 128, 90)}, {RGB(30, 50, 140), RGB(92, 105, 164)},
+    {RGB(100, 40, 130), RGB(141, 98, 157)}, {RGB(140, 16, 46), RGB(169, 81, 98)}};
+#define PAPER RGB(236, 232, 220)
 #define MX 4
 #define MY 52
+static int light(void) { return M.ink % NINK >= NINK / 2; }     /* on paper: SHORE by day */
 uint16_t ui_pal(int i)                                         /* RGB565 */
 {
     uint16_t d = INKS[M.ink % NINK][1];
+    if (light()) return i == BG ? PAPER : i == INK ? INKS[M.ink % NINK][0] : i == DIM ? d : (uint16_t)((d >> 1 & 0x7BEFu) + (PAPER >> 1 & 0x7BEFu));
     return i == INK ? INKS[M.ink % NINK][0] : i == DIM ? d : i == FAINT ? (uint16_t)((d >> 1) & 0x7BEFu) : 0;
 }
 static void px(int x, int y, int c) { if ((unsigned)x < 120u && (unsigned)y < 120u) fb[y * 120 + x] = (uint8_t)c; }
@@ -453,11 +482,11 @@ static void label(int i, const char *l) { text(l, 15 + i * 30 - tw(l) / 2, 12, h
 static void knob(int i, const char *l, const char *v, int at) { val(i, v, 39); label(i, l); dial(15 + i * 30, at, INK); }
 static void list(int i, const char *l, const char *v)          /* a choice, not an amount: boxed, no dial */
 {
-    int x = 15 + i * 30 - tw(v) / 2;
-    label(i, l); if (hot_t[i]) fill(x - 3, 21, tw(v) + 6, 15, INK); else frame(x - 3, 21, tw(v) + 6, 15, INK);
-    text(v, x, 25, hot_t[i] ? BG : INK);
+    int n = tw(v), w = n + 4 < 27 ? 27 : n + 4, x = 15 + i * 30 - w / 2;   /* (Tessera's box: 27 wide, wider for five letters) */
+    label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
+    text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
-static const uint8_t GLYPH[T_COUNT][5] = {{0}, {21, 14, 27, 14, 21}, {31, 21, 31, 21, 21}, {4, 14, 14, 31, 4}, {31, 17, 21, 17, 31}, {14, 27, 17, 17, 17}};
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
 static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
 {
@@ -470,17 +499,8 @@ static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
     if (p & W_) fill(x, y + 3 * k, k, k, ink);
     if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
 }
-/* the chosen cell large, in the place of knobs 3 and 4: an open port a filled block, a shut one a line */
-static void large(const cell_t *c, int ink)
-{
-    int r, b, x = 76, y = 15, p = c->ports;
-    frame(x + 4, y + 4, 21, 21, ink);
-    for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[c->type][r] & (16 >> b)) fill(x + 7 + b * 3, y + 7 + r * 3, 3, 3, ink);
-    if (p & N_) fill(x + 11, y, 7, 4, ink);
-    if (p & S_) fill(x + 11, y + 25, 7, 4, ink);
-    if (p & W_) fill(x, y + 11, 4, 7, ink);
-    if (p & E_) fill(x + 25, y + 11, 4, 7, ink);
-}
+#include "boot.c"                                             /* the power-on */
+#include "shore.c"                                            /* the cells as Tessera's landmarks; the SHORE page */
 static void dash(int y);
 /* ABOUT: the maker's mark (mark.h) under the name and the build; KNOB 1: who made it */
 static void about(void)
@@ -507,11 +527,11 @@ void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
 void ui_draw(void)
 {
     int phase256 = run_phase();
-    static const char *const NAME[T_COUNT] = {"", "FOUNT", "GATE", "BELL", "COURT", "TUNNEL"};
+    static const char *const NAME[T_COUNT] = {"", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE"};
     static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND"};
     static const char *const SCN[8] = {"MAJ", "MIN", "DOR", "LYD", "PENT", "MPNT", "HIRA", "WHOL"};
     static const char *const RT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    static const char *const TAB[NMAP] = {"STRT", "CRSS", "UNDR", "EMPT"};
+    static const char *const TAB[NMAP] = {"STRT", "CRSS", "OVER", "EMPT"};
     const cell_t *c = carry >= 0 ? &carried : &M.c[cur];
     const char *t;
     uint32_t i;
@@ -520,14 +540,20 @@ void ui_draw(void)
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    sh_step();
+    if (hp_show()) { hp_view(); goto lights; }
+    if (page == P_SHORE) { shore(phase256); goto lights; }
     if (page == P_ABOUT) { about(); for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
-    t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "BELL OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
+    t = page == P_CITY ? "CITY" : page == P_SETUP ? "SETUP" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
     else {
         text(t, 1, 1, INK);
         if (page < P_CITY) { pair(cx + 1, ':', cy + 1); text(nb, 92 - tw(nb), 1, DIM); }
-        else if (page == P_SETUP && host_cpu) { t = num(host_cpu); text(t, 50, 1, DIM); text("%", 51 + tw(t), 1, DIM); }
+        else {                                                 /* GLO's three pages: which */
+            text(page == P_CITY ? "1/3" : "2/3", 5 + tw(t), 1, DIM);
+            if (page == P_SETUP && host_cpu) { t = num(host_cpu); text(t, 86 - tw(t), 1, DIM); text("%", 87, 1, DIM); }
+        }
     }
     t = num(M.bpm); text(t, 120 - tw(t), 1, DIM);
     if (playing) { for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); } else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
@@ -540,7 +566,7 @@ void ui_draw(void)
     } else if (page == P_OUT && carry < 0 && c->type) {
         static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
         static const char *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
-        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("BELL AND COURT DO", 9, 32, DIM); }
+        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
         else {
             list(0, "OUT", ON[c->out % O_COUNT]);
             if (c->out == O_CROW) list(1, "OUTS", CR[c->och % CR_COUNT]);
@@ -551,10 +577,10 @@ void ui_draw(void)
     } else if (page == P_CITY) {
         knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
         list(2, "SCL", SCN[M.scale & 7]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
-    } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK); }
+    } else if (carry >= 0) { text("CARRYING", 3, 16, INK); text("X Y MOVE", 3, 27, DIM); text("EDIT DROPS", 3, 38, DIM); large(c, INK, 0); }
     else if (!c->type) {
         cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
-        text("REC PLACES", 3, 16, INK); text("PRESETS", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM);
+        text("REC PLACES", 3, 16, INK); text("SELECT", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, DIM, 0);
     } else if (c->type == T_GATE) {
         static const char *const NE[4] = {"N", "E", "S", "W"};
         for (k = 0; k < 4; k++) list(k, NE[k], c->ports >> k & 1 ? "OPEN" : "SHUT");
@@ -571,9 +597,9 @@ void ui_draw(void)
         if (c->type == T_FOUNT) { knob(0, "RATE", num(c->rate), (c->rate - 1) * 1000 / 63); knob(1, "LATE", num(c->late), c->rate > 1 ? c->late * 1000 / (c->rate - 1) : 0); }
         if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); }
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
-        large(c, INK);
+        large(c, INK, sh_lit[cur]);
     }
-    dash(49);
+    dash(50);
     /* the map: a dot a square, in ink along the cursor's row and column */
     for (i = 0; i < NCELL; i++) {
         x = (int)(i % GW); y = (int)(i / GW);
@@ -618,13 +644,14 @@ void ui_draw(void)
     } else if (page == P_CITY) for (k = 0; k < NMAP; k++) { if (k == map_no % NMAP) inv(TAB[k], 4 + k * 30, 112); else text(TAB[k], 4 + k * 30, 112, DIM); }
     else {
         int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2;
-        x = (120 - w - 4 * 5 - 4 * 13) / 2;
+        x = (120 - w - 4 * 5 - 4 * 12) / 2;
         for (k = 1; k < T_COUNT; k++) {
-            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 13; }
-            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 18; }
+            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 12; }
+            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, DIM); x += 17; }
         }
     }
 lights:
+    if (boot_n) boot_view();
     /* the lights: where the cursor is; dim, the columns and rows that hold cells */
     {
         static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};
@@ -637,3 +664,23 @@ lights:
     }
 }
 int ui_carrying(void) { return carry >= 0; }
+#ifdef INS_MONITOR                                             /* the browser's alone: nothing of it is in the FM-1 */
+/* the project page: the same city on two screens at once, a cell's own page and SHORE. Only the last one drawn counts the flashes down */
+void ui_shot(int shore_)
+{
+    static uint8_t cell_[NCELL], die_[NCELL], lit_[NCELL];
+    uint32_t i, q = sh_quiet; int was = page;
+    for (i = 0; i < NCELL; i++) { cell_[i] = ev_cell[i]; die_[i] = ev_die[i]; lit_[i] = sh_lit[i]; }
+    boot_n = 0; page = shore_ ? P_SHORE : P_CELL; ui_draw(); page = was;
+    if (!shore_) { for (i = 0; i < NCELL; i++) { ev_cell[i] = cell_[i]; ev_die[i] = die_[i]; sh_lit[i] = lit_[i]; } sh_quiet = q; }
+}
+/* a kind of cell as SHORE has it, 25 x 16 at the top left of the picture; lit 0 .. 24: a signal has just passed */
+void ui_landmark(int type, int lit)
+{
+    cell_t c; uint32_t i; uint8_t *p = (uint8_t *)&c;
+    for (i = 0; i < sizeof c; i++) p[i] = 0;
+    for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    c.type = (uint8_t)type; c.size = 5; c.at = (uint8_t)(lit > 12);
+    sh_draw(&c, type == T_TUNNEL ? 7 : 2, 4, 1, INK, lit < 0 ? 0 : lit > SH_LIT ? SH_LIT : lit);
+}
+#endif

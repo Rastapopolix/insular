@@ -9,6 +9,7 @@
 <meta property="og:title" content="Insular editor">
 <meta property="og:description" content="Build cities for Insular in the browser, hear them, keep them, and send them to the FM-1 over USB.">
 <meta property="og:image" content="https://rastapopolix.github.io/insular/img/og.png">
+<script src="../theme.js"></script>
 <link rel="stylesheet" href="../style.css">
 <style>
 .wrap { max-width: 1180px; } .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 0 0 12px; } .bar .btn { padding: 13px 12px 11px; }
@@ -26,7 +27,7 @@
 </head>
 <body>
 <div class="wrap">
-<header class="top"><a class="brand" href="../"><svg class="mk" viewBox="2 2 5 5" shape-rendering="crispEdges" aria-hidden="true"><path d="M2 2h5v1H2zM2 6h5v1H2zM2 3h1v3H2zM6 3h1v3H6zM4 4h1v1H4z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="../install/">INSTALL</a><a href="../editor/" aria-current=page>EDITOR</a><a href="../sim/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="ink">INK</button></nav></header>
+<header class="top"><a class="brand" href="../"><svg class="mk" viewBox="2 2 28 28" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h10v10H2zM2 16h10v14H2zM16 20h14v10H16zM16 2h14v14H16zM18.8 4.8v8.4h8.4V4.8zM21.5 7.5h3v3h-3z"/></svg>INSULAR</a><nav aria-label="Pages"><a href="../install/">INSTALL</a><a href="../editor/" aria-current=page>EDITOR</a><a href="../sim/">TRY</a><a href="../manual/">MANUAL</a><a href="https://github.com/Rastapopolix/insular">SOURCE</a><button type="button" id="theme">DAY</button><button type="button" id="ink">INK</button></nav></header>
 <h1>Editor</h1>
 <div class="bar"><button class="btn solid" id="play" type="button">PLAY</button><button class="btn" id="step" type="button">STEP</button><button class="btn" id="undo" type="button">UNDO</button><button class="btn" id="redo" type="button">REDO</button>
 <label class="fld">BPM<input type="number" id="bpm" min="40" max="220"></label><label class="fld">Root<select id="root"></select></label><label class="fld">Scale<select id="scale"></select></label><label class="fld">Echo<input type="number" id="echo" min="0" max="90" step="5"></label></div>
@@ -38,9 +39,9 @@
 <section style="margin-top:36px"><div class="three">
 <div><h2>Your FM-1</h2><p>Plug it in by USB with HOST off, in Chrome or Edge.</p><div class="btns"><button class="btn" id="get" type="button">GET</button><button class="btn" id="send" type="button">SEND</button><button class="btn" id="live" type="button" aria-pressed="false">LIVE</button></div><p id="dev" class="note" role="status" aria-live="polite" style="margin-top:12px">Get reads its map. Send puts this one on it. Live sends each change.</p></div>
 <div><h2>Your maps</h2><ul id="lib"></ul><div class="btns" style="margin-bottom:12px"><input id="name" aria-label="Name for this map" placeholder="Name" style="flex:1"><button class="btn" id="keep" type="button">KEEP</button></div><div class="btns"><button class="btn" id="file" type="button">SAVE FILE</button><button class="btn" id="open" type="button">OPEN FILE</button><button class="btn" id="link" type="button">COPY LINK</button></div><input type="file" id="pick" class="hide" accept=".insular"><p class="note" style="margin-top:12px">Kept in this browser. Save files of the ones you care about.</p></div>
-<div><h2>What it sends</h2><pre id="log">Set a bell to crow, JF, W/ or MIDI and press play.</pre></div></div></section>
+<div><h2>What it sends</h2><pre id="log">Set a lantern to crow, JF, W/ or MIDI and press play.</pre></div></div></section>
 <section><h2>Keys</h2><div class="tbl"><table><tr><th>Space</th><td>Play, stop</td></tr><tr><th>Arrows</th><td>Move; with Shift, open or shut that port</td></tr><tr><th>1 to 5</th><td>The kind of cell</td></tr><tr><th>Enter, Delete</th><td>Place, remove</td></tr><tr><th>Ctrl or Cmd</th><td>Z undo, Shift Z redo, C copy, V paste, S save a file</td></tr></table></div></section>
-<footer>Insular is by Theo Dainis and Claude, GPL-3.0, on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. The idea is <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE.</footer>
+<footer>Insular is by Theo Dainis and Claude, GPL-3.0, on <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca. Inspired by <a href="https://norns.community/arcologies/">arcologies</a> for monome norns, by Tyler Etters / Northern Information. No connection with monome, Mannequins or M-VAVE.</footer>
 </div>
 <script type="module" src="editor.js"></script>
 </body>

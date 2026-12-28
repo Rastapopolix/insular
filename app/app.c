@@ -166,13 +166,15 @@ static void ins_led(uint32_t id, uint32_t v)            /* 0 off, 1 dim, 2 lit *
 static volatile uint32_t ins_cpu;
 static void app_frame(uint32_t m)
 {
-    static uint32_t shown;
-    uint32_t i, press = fm1_input_edges(0), down = fm1_input_note_edges();
+    static uint32_t shown, btns_were;
+    uint32_t i, press = fm1_input_edges(0), down = fm1_input_note_edges(), btns = fm1_in.buttons, up;
     /* the matrix ids of the labels B_FX .. B_OCTU and K_SELECT .. K_4 (panel_link.c PN_BTN_DEF, PN_ENC_DEF) */
     static const uint8_t BTN[B_COUNT] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};
     static const uint8_t ENC[K_COUNT] = {0, 1, 6, 2, 3, 4, 5};
     for (i = 0; i < 27u; i++) if (down >> i & 1u) ui_key((int)i, 1);
     for (i = 0; i < B_COUNT; i++) if (press >> BTN[i] & 1u) ui_btn((int)i, 1);
+    up = (btns_were | press) & ~btns; btns_were = btns;   /* (a tap between two frames: both) */
+    for (i = 0; i < B_COUNT; i++) if (up >> BTN[i] & 1u) ui_btn((int)i, 0);
     for (i = 0; i < K_COUNT; i++) { int32_t d = fm1_enc_take(ENC[i]); if (d) ui_enc((int)i, d); }
     if (m - shown < 33u) return;
     shown = m;

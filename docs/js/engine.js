@@ -39,10 +39,14 @@ export async function engine(url) {
       }
       if (ac.state !== "running") ac.resume().catch(() => {});
     },
-    /* each frame: the map's state for site.js's drawMap */
-    frame: (cur = -1, ghost = null) => {
+    /* time on, when no sound carries it */
+    run: () => {
       const now = performance.now(), dt = Math.min(now - last, 100); last = now;
       if (now - heard > 250) for (let n = Math.round(dt * 44.1); n > 0; n -= 1024) x.render(Math.min(n, 1024));
+    },
+    /* each frame: the map's state for site.js's drawMap */
+    frame: (cur = -1, ghost = null) => {
+      e.run();
       const m = u8(), h = m.slice(x.hits(), x.hits() + 128), d = m.slice(x.ends(), x.ends() + 128), b = m.slice(x.map() + HEAD, x.map() + SIZE), sigs = [];
       for (let k = 0, p = x.sigs(), n = x.sig_n(); k < n; k++) sigs.push([m[p + 4 * k], m[p + 4 * k + 1], m[p + 4 * k + 2]]);
       x.draw();                                          /* (counts the flashes down, as on the FM-1) */

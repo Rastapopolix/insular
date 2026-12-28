@@ -1,6 +1,12 @@
 # Insular, v0.1-dev
 
-A map sequencer for the M-VAVE FM-1, after arcologies by Tyler Etters / Northern Information (GPL-3.0, monome norns).
+A map sequencer for the M-VAVE FM-1.
+
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
+**Inspired by** [arcologies](https://norns.community/arcologies/) for monome norns and grid, by Tyler Etters / Northern
+Information (GPL-3.0): the map of cells and signals, and the order of a beat, come from it.
+
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
@@ -20,7 +26,7 @@ are saved on the FM-1, in one flash sector.
 Or push it to GitHub: `.github/workflows/build.yml` builds the package and keeps it as an artifact.
 
 ## Outputs
-ENV on a BELL or COURT: where it plays.
+ENV on a LANTERN or COURT: where it plays.
 
 | OUT | second knob | sends |
 | --- | --- | --- |
@@ -31,6 +37,8 @@ ENV on a BELL or COURT: where it plays.
 | CROW | TR1-TR4 | a pulse on one output |
 | JF | ANY, 1-6 | `ii.jf.play_voice`, synth mode; let go after LEN |
 | W/ | ANY, 1-4 | `ii.wsyn.play_voice`, AR mode |
+
+OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
 
 GLO twice, SETUP: HOST (the USB-C port as host, for crow; off at every power-on), MCLK (MIDI clock out), CCLK (a pulse a
 step on a crow output), IN 1 (CLK: each rise at crow's input 1 is a step). MIDI clock in (USB, TRS) is always followed.
@@ -45,8 +53,13 @@ They are at `0xF9000`, with room for 3,808 bytes in all: a usual map takes 60 to
 copies (it can be the newest). Each overwrites the other's. Insular asks before it writes over data it doesn't know.
 There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
+GLO three times, SHORE: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
+near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
+sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
+
 ## Files
-`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps; `src/ui.c` panel and screen;
+`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/ui.c` panel and screen; `src/shore.c` the
+cells as Tessera's landmarks, and SHORE;
 `src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
 `src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.
 

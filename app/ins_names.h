@@ -125,3 +125,6 @@
 #define un_from ins_un_from
 #define words_ ins_words_
 #define about ins_about
+#define boot_n ins_boot_n
+#define boot_f ins_boot_f
+#define boot_view ins_boot_view
