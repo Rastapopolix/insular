@@ -126,13 +126,13 @@ INS_HOT void syn_run(float *L, float *R, uint32_t n, uint32_t delay, float send,
         }
         el = (float)eb[0][(ew - delay) & (ELEN - 1u)] / 24000.f;
         er = (float)eb[1][(ew - delay) & (ELEN - 1u)] / 24000.f;
-        lpL += 0.32f * (el - lpL); lpR += 0.32f * (er - lpR);
+        lpL += 0.32f * (el + 1e-15f - lpL); lpR += 0.32f * (er + 1e-15f - lpR);   /* (never so small that the sum is slow) */
         eb[0][ew & (ELEN - 1u)] = s16((l + r) * send + lpR * send * 0.85f);
         eb[1][ew & (ELEN - 1u)] = s16(lpL * 0.95f);            /* left, then right, then left */
         l += lpL * 0.8f; r += lpR * 0.8f;
         if (verb) {
             float t[4], h, in = (l + r) * into;
-            for (k = 0; k < 4u; k++) { vl_[k] += 0.4f * ((float)vb_[k][(ew - RL[k]) & (VLEN - 1u)] / 24000.f - vl_[k]); t[k] = vl_[k]; }
+            for (k = 0; k < 4u; k++) { vl_[k] += 0.4f * ((float)vb_[k][(ew - RL[k]) & (VLEN - 1u)] * (1.f / 24000.f) + 1e-15f - vl_[k]); t[k] = vl_[k]; }
             h = (t[0] + t[1] + t[2] + t[3]) * 0.5f;
             for (k = 0; k < 4u; k++) vb_[k][ew & (VLEN - 1u)] = s16(in + (t[k] - h) * wet);
             l += (t[0] + t[1]) * 0.8f; r += (t[0] + t[2]) * 0.8f;     /* (a line in common: it stays whole in mono) */
