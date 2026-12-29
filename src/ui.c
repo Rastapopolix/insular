@@ -554,7 +554,7 @@ static void list(int i, const char *l, const char *v)          /* a choice, not 
     label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
     text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
-static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 21, 31, 17, 31}};   /* the landmarks (shore.c), small */
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 31, 4, 31, 31}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
 static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
 {
@@ -679,7 +679,7 @@ void ui_draw(void)
             static const char *const MD[F_COUNT] = {"EVRY", "EUCL", "TRNG", "RAND", "SPIN"};
             const int m = fount_(c);
             list(2, "MODE", MD[m]);
-            if (m == F_EVERY) { sh_draw(c, 94, 15, 2, KC(T_FOUNT), sh_lit[cur]); fill(90, 35, 30, 1, KC(T_FOUNT)); }   /* (its picture, where there is nothing to turn) */
+            if (m == F_EVERY) { sh_draw(c, 94, 15, 2, KC(T_FOUNT), sh_lit[cur]); fill(94, 35, 22, 1, KC(T_FOUNT)); open_sides(c->ports, 105, 28, 11, 38, 15, KC(T_FOUNT)); }   /* (its picture, where there is nothing to turn) */
             else if (m == F_EUCLID) knob(3, "HITS", num(c->vel), c->vel * 1000 / (c->rate ? c->rate : 1));
             else if (m == F_TURING) knob(3, "CHNG", num(c->vel - 1), (c->vel - 1) * 10);
             else if (m == F_RANDOM) knob(3, "ODDS", num(c->vel), c->vel * 10);
@@ -687,7 +687,7 @@ void ui_draw(void)
         } else {
             if (c->type == T_WELL) { knob(0, "FILL", num(c->rate), (c->rate - 2) * 1000 / 14); knob(1, "POUR", num(c->late + 1), c->late * 1000 / 7); }
             if (c->type != T_BELL) large(c, KC(c->type), sh_lit[cur]);
-            else if (!c->late && !c->walk) { sh_draw(c, 79, 23, 2, KC(T_BELL), sh_lit[cur]); fill(73, 43, 34, 1, KC(T_BELL)); label(2, "RNGE"); label(3, "VARY"); }   /* (its picture, where both are 0) */
+            else if (!c->late && !c->walk) { sh_draw(c, 79, 23, 2, KC(T_BELL), sh_lit[cur]); fill(73, 43, 34, 1, KC(T_BELL)); label(2, "RNGE"); label(3, "VARY"); open_sides(c->ports, 90, 33, 20, 46, 28, KC(T_BELL)); }   /* (its picture, where both are 0) */
         }
     }
     dash(50);
