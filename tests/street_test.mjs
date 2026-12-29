@@ -14,6 +14,6 @@ ok("before it is laid, dots only", count(street({ at: 0, none: true })) < 10);
 for (let at = 0; at <= ALL; at += 0.5) { const f = street({ at, word: `${Math.floor((at / ALL) * 97)}%` }); if (f.length !== 14400 || f.some((v) => v > 3)) { ok("every place along it draws", false); break; } }
 ok("a signal at its head", count(street({ at: 40 })) > count(street({ at: 40, none: true })));
 ok("stopped: the rest dotted, the signal gone", count(street({ at: 200, stopped: 900, word: "STOPPED" }), 3) > count(street({ at: 200, word: "50%" }), 3) + 20);
-const five = (f, at) => { const t = readFileSync(f, "utf8"), from = t.indexOf(at) + at.length; return [...t.slice(from, t.indexOf(";", from)).matchAll(/\d+/g)].map((m) => +m[0]).slice(-25).join(); };
+const five = (f, at) => { const t = readFileSync(f, "utf8"), from = t.indexOf(at) + at.length; return [...t.slice(from, t.indexOf(";", from)).matchAll(/\d+/g)].map((m) => +m[0]).slice(-30).join(); };
 const map = five("src/ui.c", "GLYPH[T_COUNT][5] =");
 ok("the map's marks: the site's and the simulator's are the firmware's", map === five("docs/js/site.js", "GLYPH =") && map === five("web/sim.html", "const G="));

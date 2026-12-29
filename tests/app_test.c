@@ -118,11 +118,11 @@ int main(void)
     enc(6, 3); enc(1, 1); ok("PRESETS across, ALGORITHM down", ins_cur == 3 * 16 + 3);
     key(26); key(1); ok("keys jump: column 16, row 1", ins_cur == 15);
     /* help: OCT+ held. Every card fits; what is touched does nothing; a tap is still the octave */
-    { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL}; int p, k, id, n = 0, wrong = 0, seen = 0;
+    { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, T_FOUNT, T_FOUNT, T_FOUNT, T_FOUNT}; int p, k, id, n = 0, wrong = 0, seen = 0;
       static const uint8_t ins_SCALE_[8] = {7, 7, 7, 7, 5, 5, 5, 6}; ui_map(3);
-      for (p = 0; p < 8; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
+      for (p = 0; p < 8; p++) for (k = 0; k < 11; k++) for (id = 0; id < 35; id++) {
           if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
-          ins_page = p >= 6 ? 0 : p; ins_carry = p == 6 ? 0 : -1; ins_menu_ = p == 7; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
+          ins_page = p >= 6 ? 0 : p; ins_carry = p == 6 ? 0 : -1; ins_menu_ = p == 7; ins_M.c[ins_cur].type = (uint8_t)KIND[k]; ins_M.c[ins_cur].net = (uint8_t)(k > 6 ? k - 5 : 1); ins_M.c[ins_cur].och = (uint8_t)(k > 2 && k < 5 ? id % SND_COUNT : 0);
           hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }

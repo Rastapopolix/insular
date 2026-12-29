@@ -13,12 +13,14 @@
 #define NSCALE 23
 #define SCR 240
 enum { N_ = 1, E_ = 2, S_ = 4, W_ = 8 };                       /* ports */
-enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE */
+enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE, WELL. FIXED: only add to the end (saved) */
+enum { F_EVERY, F_EUCLID, F_TURING, F_RANDOM, F_SPIN, F_COUNT };   /* how a FOUNT runs. FIXED: only add to the end (saved) */
 enum { W_FWD, W_BACK, W_PEND, W_RAND, W_ALL, W_COUNT };         /* ALL: every note at once, a chord */
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
 typedef struct {
-    uint8_t type, ports;
+    uint8_t type, ports;                                       /* a FOUNT also uses net (its F_ + 1), vel (that one's amount) and, on TURING, note (its loop, a bit a step);
+                                                                * a WELL rate (how many it takes), late (how many it pours, - 1), at (how many are in) and dir (the way it was filled, and how many are still to pour << 4) */
     uint8_t rate, late;                                        /* FOUNT: every RATE steps, LATE steps in */
     uint8_t note[NNOTE], vel;                                  /* BELL: note[0]; COURT: all. Scale degrees */
     uint8_t size, walk, at, dir;                               /* COURT: notes used, order, next one, PEND's way */
@@ -39,6 +41,10 @@ extern map_t M;
 extern sig_t sig[NSIG];
 extern uint32_t nsig, gen;
 static inline int back(int h) { return h == N_ ? S_ : h == S_ ? N_ : h == E_ ? W_ : E_; }
+static inline int fount_(const cell_t *c) { return c->net >= 1 && c->net <= F_COUNT ? c->net - 1 : F_EVERY; }
+void fount_mode(cell_t *c, int mode);                          /* with that mode's own first amount */
+void cell_turn(cell_t *c, int type);                           /* another kind, where it stands */
+void fount_fit(cell_t *c);                                     /* a FOUNT's or a WELL's values into range */
 void map_clear(void);
 void cell_init(cell_t *c, int type);
 void eng_rewind(void);

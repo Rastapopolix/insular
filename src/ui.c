@@ -56,7 +56,7 @@ static void do_undo(void)
 
 /* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
 typedef struct { uint8_t x, y, type, ports, a, b, c, d; } seed_t;
-/* (the names in the code are the first ones: on the screen T_FOUNT is FOUNTAIN, T_BELL LANTERN, T_TUNNEL BRIDGE)
+/* (the names in the code are the first ones: on the screen T_FOUNT is FOUNTAIN, T_BELL LANTERN, T_TUNNEL BRIDGE, T_WELL WELL)
  * FOUNT a rate b late; BELL a note b vel; COURT a first note b size c walk d vel; TUNNEL a net */
 static const seed_t MAP1[] = {                                 /* STREET: one signal, distance is the rhythm */
     {0, 2, T_FOUNT, E_, 16, 0}, {3, 2, T_BELL, W_ | E_, 10, 95}, {6, 2, T_COURT, W_ | E_ | S_, 14, 4, W_FWD, 85},
@@ -179,6 +179,7 @@ static int sees(int i, int h)
     }
 }
 static int notes(int i) { return M.c[i].type == T_BELL || M.c[i].type == T_COURT; }
+static const char *const MODES[F_COUNT] = {"EVERY RATE", "EUCLID", "TURING", "RANDOM PORTS", "SPIN"};
 static const char *const SND[SND_COUNT] = {"FM", "PAD", "BASS", "PLCK", "FLUT", "BELL", "DRUM"};
 static void say_drum(const cell_t *c, int n)                   /* a DRUM's note is a drum: which */
 {
@@ -205,6 +206,8 @@ static void place(void)
     cstep = 0; hear(cur);
 }
 void ui_goto(int i) { if (i >= 0 && i < NCELL) { cur = i; cstep = 0; } }
+void ui_kind(int i, int type) { if (i >= 0 && i < NCELL && M.c[i].type && type >= 1 && type < T_COUNT) cell_turn(&M.c[i], type); }   /* the web editor's too */
+void ui_mode(int i, int m) { if (i >= 0 && i < NCELL && M.c[i].type == T_FOUNT && m >= 0 && m < F_COUNT) fount_mode(&M.c[i], m); }
 void ui_place(int i, int type)                                 /* the web editor's: as SELECT and REC would */
 {
     if (type < 1 || type >= T_COUNT) return;
@@ -367,7 +370,11 @@ void ui_enc(int e, int d)
         int t = c->type ? c->type : brush;
         t = 1 + ((t - 1 + d) % (T_COUNT - 1) + (T_COUNT - 1)) % (T_COUNT - 1);
         brush = t;
-        if (c->type) { change(key); c->type = (uint8_t)t; cstep = 0; }
+        if (c->type) {                                         /* (turned on through others and back, it is as it was) */
+            static cell_t st_;
+            if (key != un_key || ticks - un_t >= 45u) st_ = *c;
+            change(key); { const uint8_t p = c->ports; *c = st_; c->ports = p; } cell_turn(c, t); cstep = 0;
+        }
         return;
     }
     if (page == P_ABOUT) { if (e == K_1) words_ = about_to(words_, d); else if (e == K_2 && words_ == 3) host_turn(d > 0 ? 1 : -1); return; }
@@ -414,14 +421,21 @@ void ui_enc(int e, int d)
     }
     if (!c->type) return;
     if (c->type == T_COURT && e == K_2) { cstep = lim(cstep + d, 0, c->size - 1); say_drum(c, cstep); hear(cur); return; }
-    if (e == K_3 && c->type != T_COURT) return;
-    if (e == K_4 && c->type != T_COURT) return;
+    if (e == K_3 && c->type != T_COURT && c->type != T_FOUNT) return;
+    if (e == K_4 && c->type != T_COURT && (c->type != T_FOUNT || fount_(c) == F_EVERY)) return;
     if (e == K_2 && c->type == T_TUNNEL) return;
     change(key);
     if (c->type == T_FOUNT) {
         if (e == K_1) c->rate = (uint8_t)lim(c->rate + FAR, 1, 64);
         if (e == K_2) c->late = (uint8_t)lim(c->late + FAR, 0, 63);
         if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1);
+        if (e == K_3) { const int m = lim(fount_(c) + d, 0, F_COUNT - 1); if (m != fount_(c)) { fount_mode(c, m); say(MODES[m]); } }
+        if (e == K_4) c->vel = (uint8_t)lim(fount_(c) == F_TURING || fount_(c) == F_RANDOM ? c->vel + 5 * FAR : c->vel + d, 1, 127);
+        fount_fit(c);
+    } else if (c->type == T_WELL) {
+        if (e == K_1) c->rate = (uint8_t)lim(c->rate + d, 2, 16);
+        if (e == K_2) c->late = (uint8_t)lim(c->late + d, 0, 7);
+        fount_fit(c); if (c->at >= c->rate) c->at = (uint8_t)(c->rate - 1);
     } else if (c->type == T_TUNNEL) c->net = (uint8_t)lim(c->net + d, 1, 8);
     else if (c->type == T_BELL) {
         if (e == K_1) { c->note[0] = (uint8_t)lim(c->note[0] + d, 0, 35); say_drum(c, 0); }
@@ -446,13 +460,13 @@ static void tidy(map_t *t)
         if (c->type >= T_COUNT) c->type = T_NONE;
         c->ports = c->type ? c->ports & 15 : 0;
         c->rate = (uint8_t)lim(c->rate, 1, 64); c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
-        for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
+        if (c->type != T_FOUNT || fount_(c) != F_TURING) for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
         c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
         c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
-        c->at = c->dir = 0;
+        fount_fit(c); c->at = c->dir = 0;
     }
 }
-/* one from the editor: the courts' places kept, so the city plays on. 0: not a map */
+/* one from the editor: the courts' places kept, and what is in the wells, so the city plays on. 0: not a map */
 int ui_take(const map_t *in)
 {
     int i;
@@ -461,7 +475,7 @@ int ui_take(const map_t *in)
     in_ = *in; tidy(&in_); own_(&in_);
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &in_.c[i];
-        if (c->type == M.c[i].type && M.c[i].at < c->size) { c->at = M.c[i].at; c->dir = M.c[i].dir; }
+        if (c->type == M.c[i].type && M.c[i].at < (c->type == T_WELL ? c->rate : c->size)) { c->at = M.c[i].at; c->dir = M.c[i].dir; }
     }
     change(0xB000u);                                           /* (live from the editor: a run of them is one UNDO) */
     M = in_; carry = -1; cstep = 0;
@@ -537,7 +551,7 @@ static void list(int i, const char *l, const char *v)          /* a choice, not 
     label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
     text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
-static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}};   /* the landmarks (shore.c), small */
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 21, 31, 17, 31}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
 static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
 {
@@ -587,7 +601,7 @@ void ui_hot(int e) { if (e >= K_1 && e <= K_4) hot_t[e - K_1] = 40; }
 void ui_draw(void)
 {
     int phase256 = run_phase();
-    static const char *const NAME[T_COUNT] = {"", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE"};
+    static const char *const NAME[T_COUNT] = {"", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE", "WELL"};
     static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND", "ALL"};
     static const char *const RT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     static const char *const TAB[NMAP] = {"STRT", "CRSS", "OVER", "EMPT"};
@@ -658,7 +672,19 @@ void ui_draw(void)
         if (c->type == T_FOUNT) { knob(0, "RATE", num(c->rate), (c->rate - 1) * 1000 / 63); knob(1, "LATE", num(c->late), c->rate > 1 ? c->late * 1000 / (c->rate - 1) : 0); }
         if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); }
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
-        large(c, KC(c->type), sh_lit[cur]);
+        if (c->type == T_FOUNT) {
+            static const char *const MD[F_COUNT] = {"EVRY", "EUCL", "TRNG", "RAND", "SPIN"};
+            const int m = fount_(c);
+            list(2, "MODE", MD[m]);
+            if (m == F_EVERY) { sh_draw(c, 94, 15, 2, KC(T_FOUNT), sh_lit[cur]); fill(90, 35, 30, 1, KC(T_FOUNT)); }   /* (its picture, where there is nothing to turn) */
+            else if (m == F_EUCLID) knob(3, "HITS", num(c->vel), c->vel * 1000 / (c->rate ? c->rate : 1));
+            else if (m == F_TURING) knob(3, "CHNG", num(c->vel - 1), (c->vel - 1) * 10);
+            else if (m == F_RANDOM) knob(3, "ODDS", num(c->vel), c->vel * 10);
+            else list(3, "WAY", c->vel == 2 ? "BACK" : "ON");
+        } else {
+            if (c->type == T_WELL) { knob(0, "FILL", num(c->rate), (c->rate - 2) * 1000 / 14); knob(1, "POUR", num(c->late + 1), c->late * 1000 / 7); }
+            large(c, KC(c->type), sh_lit[cur]);
+        }
     }
     dash(50);
     /* the map: a dot a square, in ink along the cursor's row and column */
@@ -701,11 +727,11 @@ void ui_draw(void)
         for (k = 1; k <= SV_N; k++) { if (k == slot_) inv(num(k), 20 + k * 11, 112); else text(num(k), 20 + k * 11, 112, sv_used(k) ? INK : FAINT); }
     } else if (ON_CITY) for (k = 0; k < NMAP; k++) { if (k == map_no % NMAP) inv(TAB[k], 4 + k * 30, 112); else text(TAB[k], 4 + k * 30, 112, DIM); }
     else {
-        int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2;
-        x = (120 - w - 4 * 5 - 4 * 12) / 2;
+        int on = c->type ? c->type : brush, w = tw(NAME[on]) + 2, gap = 8;
+        x = (120 - w - (T_COUNT - 2) * (5 + gap)) / 2;
         for (k = 1; k < T_COUNT; k++) {
-            if (k == on) { inv(NAME[k], x + 1, 112); x += w + 12; }
-            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, KD(k)); x += 17; }
+            if (k == on) { inv(NAME[k], x + 1, 112); x += w + gap; }
+            else { int r, b; for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[k][r] & (16 >> b)) px(x + b, 113 + r, KD(k)); x += 5 + gap; }
         }
     }
 lights:

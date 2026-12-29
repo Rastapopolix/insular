@@ -10,7 +10,8 @@ const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 
   ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
   ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
   ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]], ["User (set on the FM-1)", [0, 2, 4, 5, 7, 9, 11]]];   /* as engine.c SCALE */
-const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4];
+const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4],
+  MODE = ["", "Every rate", "Euclid", "Turing", "Random ports", "Spin"], AMOUNT = [null, null, ["Hits", 1, 64, 0], ["Change %", 0, 100, 1], ["Odds %", 5, 100, 0], ["Way (1 on, 2 back)", 1, 2, 0]]   /* a fountain's: net is its mode, vel the amount, a TURING's one more than it says */;
 
 /* a map as text: the header's ten bytes (twelve when it has a reverb), then a place and its cell for each cell; base64url. Links, files and the library use it */
 const pack = (b) => { const o = [...b.slice(0, b[G.verb] || b[G.tail] ? 12 : 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -59,10 +60,11 @@ function show() {
   if (!t) { drawn = ""; return; }
   document.querySelectorAll("#ports button").forEach((b) => b.setAttribute("aria-pressed", !!(g("ports") & b.dataset.p)));
   $("pic").innerHTML = glyph(t, g("ports")); $("hear").classList.toggle("hide", t !== 3 && t !== 4);
-  const f = document.activeElement?.dataset?.f, sig = [cur, t, g("out"), g("och"), g("size")].join();
+  const f = document.activeElement?.dataset?.f, sig = [cur, t, g("out"), g("och"), g("size"), t === 1 ? g("net") : 0].join();
   if (sig !== drawn || !f) {                               /* (a field being typed in is left alone) */
     drawn = sig; let h = "";
-    if (t === 1) h = `<div class="row">${num("rate", "Rate", g("rate"), 1, 64)}${num("late", "Late", g("late"), 0, 63)}</div>`;
+    if (t === 1) h = `<div class="row">${num("rate", "Rate", g("rate"), 1, 64)}${num("late", "Late", g("late"), 0, 63)}</div><div class="row">${sel("mode", "Mode", MODE, g("net"))}${AMOUNT[g("net")] ? num("amount", AMOUNT[g("net")][0], g("vel") - AMOUNT[g("net")][3], AMOUNT[g("net")][1], Math.min(AMOUNT[g("net")][2], g("net") === 2 ? g("rate") : 100)) : ""}</div>`;
+    if (t === 6) h = `<div class="row">${num("rate", "Fill", g("rate"), 2, 16)}${num("pour", "Pour", g("late") + 1, 1, 8)}</div>`;
     if (t === 2) h = "<p>Hit on a shut side, every port swaps.</p>";
     if (t === 5) h = `<div class="row">${num("net", "Net", g("net"), 1, 8)}</div>`;
     if (t === 3 || t === 4) {
@@ -72,14 +74,19 @@ function show() {
       h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || HELD.includes(g("och")) ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
     }
     $("fields").innerHTML = h;
+    if (t === 1) $("f-mode").options[0].remove();
     if (g("out") === 1 && (t === 3 || t === 4)) $("f-och").options[0].remove();
   }
   document.querySelectorAll("#notes div").forEach((d) => { const v = e.c(cur, F.note + +d.dataset.n); d.firstChild.style.height = `${(v + 1) / 36 * 100}%`; d.lastChild.textContent = noteName(v); d.setAttribute("aria-valuenow", v); d.setAttribute("aria-valuetext", noteName(v)); });
 }
 $("fields").addEventListener("input", (ev) => {
   const k = ev.target.dataset.f; if (!k || ev.target.value === "") return;
+  if (k === "mode") return edit(() => e.x.mode(cur, +ev.target.value - 1), `mode${cur}`);
+  if (k === "amount") { const [, lo, hi, up] = AMOUNT[e.c(cur, F.net)]; return edit(() => e.setC(cur, F.vel, clamp(ev.target.value, lo, hi === 64 ? e.c(cur, F.rate) : hi) + up), `amount${cur}`); }
+  if (k === "pour") return edit(() => e.setC(cur, F.late, clamp(ev.target.value, 1, Math.min(8, e.c(cur, F.rate))) - 1), `pour${cur}`);
+  if (k === "rate" && e.c(cur, F.type) === 6) return edit(() => { const n = clamp(ev.target.value, 2, 16); e.setC(cur, F.rate, n); e.setC(cur, F.late, Math.min(e.c(cur, F.late), n - 1)); }, `rate${cur}`);
   const v = clamp(ev.target.value, ...LIM[k]);
-  edit(() => { e.setC(cur, F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); }, `${k}${cur}`);
+  edit(() => { e.setC(cur, F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); if (k === "rate" && e.c(cur, F.net) === 2) e.setC(cur, F.vel, Math.min(e.c(cur, F.vel), v)); }, `${k}${cur}`);
 });
 $("fields").addEventListener("change", () => { document.activeElement?.blur?.(); drawn = ""; show(); });
 const setNote = (n, v) => { v = clamp(v, 0, 35); if (v === e.c(cur, F.note + n)) return; step = n; edit(() => e.setC(cur, F.note + n, v), `n${cur}.${n}`); if (!e.playing()) e.hear(cur, e.c(cur, F.type) === 4 ? n : 0); };
@@ -110,8 +117,8 @@ const drop = (ok) => {
 };
 cv.addEventListener("pointerup", () => drop(true)); cv.addEventListener("pointercancel", () => drop(false));
 $("ports").addEventListener("click", (ev) => { const p = +ev.target.dataset?.p; if (p) edit(() => e.setC(cur, F.ports, e.c(cur, F.ports) ^ p)); });
-const pick = (t) => { brush = t; if (e.c(cur, F.type) && e.c(cur, F.type) !== t) edit(() => e.setC(cur, F.type, t), `t${cur}`); else show(); };
-$("pal").innerHTML = [1, 2, 3, 4, 5].map((t) => `<button type="button" id="p${t}" data-t="${t}" aria-label="${NAME[t]}">${glyph(t, 0)}<span>${NAME[t]}</span></button>`).join("");
+const pick = (t) => { brush = t; if (e.c(cur, F.type) && e.c(cur, F.type) !== t) edit(() => e.x.kind(cur, t), `t${cur}`); else show(); };
+$("pal").innerHTML = [1, 2, 3, 4, 5, 6].map((t) => `<button type="button" id="p${t}" data-t="${t}" aria-label="${NAME[t]}">${glyph(t, 0)}<span>${NAME[t]}</span></button>`).join("");
 $("pal").addEventListener("click", (ev) => { const b = ev.target.closest("[data-t]"); if (!b) return; const t = +b.dataset.t; if (e.c(cur, F.type)) { brush = t; const free = document.activeElement; cur = nearOpen(cur); say(`${NAME[t]} picked. Click an open square to place it.`); show(); free?.blur?.(); } else pick(t); });
 function nearOpen(i) { for (let d = 1; d < 128; d++) for (const k of [i + d, i - d]) if (k >= 0 && k < 128 && !e.c(k, F.type)) return k; return i; }
 
@@ -140,7 +147,7 @@ addEventListener("keydown", (ev) => {
   if (k === " " && tag !== "BUTTON" && tag !== "SUMMARY") { ev.preventDefault(); play(); }
   else if (k === "Enter" && (ev.target === cv || tag === "BODY")) { ev.preventDefault(); if (!e.c(cur, F.type)) place(cur, brush); }
   else if (k === "Delete" || k === "Backspace") { ev.preventDefault(); remove(cur); }
-  else if (k >= "1" && k <= "5") pick(+k);
+  else if (k >= "1" && k <= "6") pick(+k);
 });
 
 /* ---- your maps ---- */

@@ -78,6 +78,11 @@
 #define syn_run ins_syn_run
 #define syn_note ins_syn_note
 #define syn_play ins_syn_play
+#define ui_mode ins_ui_mode
+#define ui_kind ins_ui_kind
+#define cell_turn ins_cell_turn
+#define fount_fit ins_fount_fit
+#define fount_mode ins_fount_mode
 #define syn_off ins_syn_off
 #define clip_ ins_clip_
 #define carried ins_carried

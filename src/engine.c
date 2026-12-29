@@ -43,6 +43,64 @@ void cell_init(cell_t *c, int type)
     c->type = (uint8_t)type; c->ports = 0;
     c->rate = 8; c->late = 0; c->vel = 90; c->size = 4; c->walk = W_FWD; c->at = 0; c->dir = 0; c->net = 1;
     c->out = 0; c->och = 0; c->len = 2;
+    if (type == T_WELL) c->rate = 4;
+}
+static int lim_(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
+void fount_fit(cell_t *c)
+{
+    if (c->type == T_WELL) { c->rate = (uint8_t)lim_(c->rate, 2, 16); c->late = (uint8_t)lim_(c->late, 0, 7); if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1); }
+    if (c->type != T_FOUNT) return;
+    c->net = (uint8_t)(fount_(c) + 1);
+    switch (fount_(c)) {
+    case F_EUCLID: c->vel = (uint8_t)lim_(c->vel, 1, c->rate); break;
+    case F_TURING: c->vel = (uint8_t)lim_(c->vel, 1, 101); break;
+    case F_RANDOM: c->vel = (uint8_t)lim_(c->vel, 5, 100); break;
+    case F_SPIN: c->vel = (uint8_t)lim_(c->vel, 1, 2); break;
+    }
+}
+void fount_mode(cell_t *c, int mode)
+{
+    int i; cell_t d;
+    cell_init(&d, T_FOUNT);
+    c->net = (uint8_t)(mode + 1); c->vel = d.vel;
+    for (i = 0; i < NNOTE; i++) c->note[i] = d.note[i];
+    if (mode == F_EUCLID) c->vel = (uint8_t)((3 * c->rate + 4) / 8);
+    if (mode == F_TURING) { c->vel = 11; for (i = 0; i < 64; i++) { c->note[i >> 3] &= (uint8_t)~(1u << (i & 7)); if (rnd(8) < 3) c->note[i >> 3] |= (uint8_t)(1u << (i & 7)); } c->note[0] |= 1; }
+    if (mode == F_RANDOM) c->vel = 50;
+    if (mode == F_SPIN) c->vel = 1;
+    fount_fit(c);
+}
+void cell_turn(cell_t *c, int type)                            /* what a fountain or a well keeps in a field of another's goes with it */
+{
+    if (c->type == type) return;
+    if (c->type == T_FOUNT && fount_(c) != F_EVERY) { fount_mode(c, F_EVERY); }
+    if (type == T_FOUNT || c->type == T_FOUNT) c->net = 1;
+    if (type == T_WELL || c->type == T_WELL) { c->rate = type == T_WELL ? 4 : 8; c->late = 0; }
+    c->type = (uint8_t)type; c->at = c->dir = 0;
+}
+/* does fountain c run at this step, and out of which ports: 0 none. TURING turns its loop over as it goes */
+static int fount_run(cell_t *c)
+{
+    const uint32_t r = c->rate ? c->rate : 1u, t = gen + r - c->late % r, at = t % r;
+    uint32_t n, k; int h, p = 0;
+    switch (fount_(c)) {
+    case F_EUCLID: return at * c->vel % r < c->vel ? c->ports : 0;   /* VEL of them over RATE steps, as evenly as they go */
+    case F_TURING: {
+        uint8_t *b = &c->note[at >> 3]; const uint8_t m = (uint8_t)(1u << (at & 7u));
+        if (gen >= r && c->vel > 1 && (int)rnd(100) < c->vel - 1) { if (rnd(8) < 3) *b |= m; else *b &= (uint8_t)~m; }   /* (the first time round, as it was) */
+        return *b & m ? c->ports : 0; }
+    case F_RANDOM:
+        if (!at) for (h = 1; h < 16; h <<= 1) if ((c->ports & h) && rnd(100) < c->vel) p |= h;
+        return p;
+    case F_SPIN:
+        if (at) return 0;
+        for (n = 0, h = 1; h < 16; h <<= 1) n += !!(c->ports & h);
+        if (!n) return 0;
+        k = (t / r - 1u) % n; if (c->vel == 2) k = (n - k) % n;
+        for (h = 1; h < 16; h <<= 1) if ((c->ports & h) && !k--) return h;
+        return 0;
+    default: return at ? 0 : c->ports;
+    }
 }
 void map_clear(void)
 {
@@ -125,6 +183,10 @@ static void hit(int i, const sig_t *s, note_fn out)
             if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net) { ev_cell[k] = 8; emit_open(k, 0); }
         return;
     }
+    if (c->type == T_WELL) {                                   /* it fills; the last one in lets one go, out of its other open ports, and the rest it pours after it */
+        if (++c->at < c->rate) return;
+        c->at = 0; c->dir = (uint8_t)(from | c->late << 4);
+    }
     emit_open(i, from);
 }
 void eng_step(note_fn out)
@@ -139,10 +201,11 @@ void eng_step(note_fn out)
     nnext = 0;
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &M.c[i];
-        uint32_t r = c->rate ? c->rate : 1u;
-        if (c->type == T_FOUNT && c->ports && (gen + r - c->late % r) % r == 0) {
+        int p;
+        if (c->type == T_WELL && c->dir >> 4) { emit_open((int)i, c->dir & 15); c->dir -= 16; }
+        if (c->type == T_FOUNT && c->ports && (p = fount_run(c))) {
             ev_cell[i] = 8;
-            for (h = 1; h < 16; h <<= 1) if (c->ports & h) emit((int)(i % GW), (int)(i / GW), h, 1);
+            for (h = 1; h < 16; h <<= 1) if (p & h) emit((int)(i % GW), (int)(i / GW), h, 1);
         }
     }
     gen++;
