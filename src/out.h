@@ -29,6 +29,7 @@ extern volatile uint8_t playing;
 enum { C_PLAY = 0x8000, C_STEP, C_REWIND };                    /* else: hear cell (low byte), its note (next) */
 void run_cmd(uint32_t c);                                      /* from the main loop */
 void run_boot(float sr);
+float run_rate(void);                                          /* the rate run_boot was given */
 void run_block(uint32_t frames);                               /* from the audio: the steps and notes due */
 void run_pulse_in(uint32_t ms);                                /* a MIDI clock pulse in */
 void run_start_in(int rewind), run_stop_in(void);

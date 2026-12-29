@@ -19,6 +19,7 @@ static int by_crow(void) { return crow_here && (M.cin == IN_CLOCK || Own.in2 == 
 
 void run_cmd(uint32_t c) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u] = (uint16_t)c; INS_PUBLISH(); cw_++; } }
 void run_boot(float sr) { rate = sr; }
+float run_rate(void) { return rate; }
 static void step(void) { out_clock_step(); eng_step(out_note); }
 static void pulse(void)
 {
