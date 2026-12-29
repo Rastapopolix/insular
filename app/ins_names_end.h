@@ -78,6 +78,11 @@
 #undef syn_run
 #undef syn_note
 #undef syn_play
+#undef ui_mode
+#undef ui_kind
+#undef cell_turn
+#undef fount_fit
+#undef fount_mode
 #undef syn_off
 #undef clip_
 #undef carried

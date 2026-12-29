@@ -58,6 +58,9 @@ X(in_buf) map_t *in_buf(void) { return &inbox; }
 X(take) int take(void) { return ui_take(&inbox); }
 X(starter) void starter(int n) { ui_map(n); }
 __attribute__((export_name("place"), used)) void place_(int i, int type) { ui_place(i, type); }
+void ui_kind(int, int); void ui_mode(int, int);
+X(kind) void kind(int i, int t) { ui_kind(i, t); }
+X(mode) void mode(int i, int m) { ui_mode(i, m); }
 X(goto_) void goto_(int i) { ui_goto(i); }
 X(is_playing) int is_playing(void) { return playing; }
 X(phase) int phase(void) { return run_phase(); }
