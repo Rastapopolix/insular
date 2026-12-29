@@ -75,15 +75,19 @@ static void sh_draw(const cell_t *c, int x, int y, int k, int ink, int lit)
     } else if (c->type == T_TUNNEL) sh_arch(x - 7 * k, y - 2 * k, k, ink);
 }
 /* the chosen cell large, in the place of knobs 3 and 4, on its ground; an open port a mark at that side */
+static void open_sides(int p, int cx, int cy, int up, int down, int side, int ink)   /* a mark at each open side of a picture at cx, cy */
+{
+    if (p & N_) fill(cx - 3, up, 6, 2, ink);
+    if (p & S_) fill(cx - 3, down, 6, 2, ink);
+    if (p & W_) fill(cx - side, cy - 3, 2, 6, ink);
+    if (p & E_) fill(cx + side - 2, cy - 3, 2, 6, ink);
+}
 static void large(const cell_t *c, int ink, int lit)
 {
-    int p = c->ports, w = c->type == T_TUNNEL ? 50 : 34;
+    const int w = c->type == T_TUNNEL ? 50 : 34;
     sh_draw(c, 80, 15, 2, ink, lit);
     if (c->type != T_COURT) fill(91 - w / 2, 35, w, 1, ink);
-    if (p & N_) fill(88, 11, 6, 2, ink);
-    if (p & S_) fill(88, 45, 6, 2, ink);
-    if (p & W_) fill(63, 25, 2, 6, ink);
-    if (p & E_) fill(117, 25, 2, 6, ink);
+    open_sides(c->ports, 91, 28, 11, 45, 28, ink);
 }
 static uint32_t sh_quiet;                                      /* frames since the last note, SHORE open */
 static void sh_step(void)                                      /* each frame: what a signal has just reached */
