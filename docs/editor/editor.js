@@ -10,7 +10,7 @@ const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 
   ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
   ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
   ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]], ["User (set on the FM-1)", [0, 2, 4, 5, 7, 9, 11]]];   /* as engine.c SCALE */
-const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad"];
+const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4];
 
 /* a map as text: the header's ten bytes (twelve when it has a reverb), then a place and its cell for each cell; base64url. Links, files and the library use it */
 const pack = (b) => { const o = [...b.slice(0, b[G.verb] || b[G.tail] ? 12 : 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -69,7 +69,7 @@ function show() {
       const o = g("out"), voices = !o ? SND : o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
       h = `<div class="notes" id="notes" style="${t === 3 ? "grid-template-columns:1fr" : ""}">${Array.from({ length: t === 3 ? 1 : 8 }, (_, i) => `<div data-n="${i}" class="${t === 4 && i >= g("size") ? "off" : ""} ${i === step || t === 3 ? "on" : ""}" role="slider" tabindex="0" aria-label="Note ${i + 1}" aria-valuemin="0" aria-valuemax="35"><i></i><span></span></div>`).join("")}</div>`;
       if (t === 4) h += `<div class="row">${num("size", "Size", g("size"), 1, 8)}${sel("walk", "Walk", WALK, g("walk"))}</div>`;
-      h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || g("och") ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
+      h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || HELD.includes(g("och")) ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
     }
     $("fields").innerHTML = h;
     if (g("out") === 1 && (t === 3 || t === 4)) $("f-och").options[0].remove();

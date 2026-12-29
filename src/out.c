@@ -13,8 +13,7 @@
 #ifndef INS_PUBLISH
 #define INS_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
-void syn_note(int cell, int type, int midi, int vel);
-void syn_pad(int cell, int midi, int vel, uint32_t ms);
+void syn_play(int snd, int cell, int type, int midi, int vel, uint32_t ms);
 void syn_off(void);
 #define CQ 512u
 #define NOFF 32
@@ -173,7 +172,7 @@ void out_note(int cell, int type, int midi, int vel)
     {
         static const uint8_t CH[NNOTE + 1] = {100, 100, 80, 68, 60, 54, 50, 46, 43};   /* a chord's notes, softer the more there are */
         const int lv_ = type == T_COURT && c->walk == W_ALL ? vel * CH[c->size > NNOTE ? NNOTE : c->size] / 100 : vel;
-        if (c->out == O_FM1 && c->och == SND_PAD) syn_pad(cell, midi, lv_, ms); else syn_note(cell, type, midi, lv_);
+        syn_play(c->out == O_FM1 ? c->och : SND_FM, cell, type, midi, lv_, ms);
     }
     if (c->out == O_MIDI) {
         int ch = (c->och - 1) & 15;

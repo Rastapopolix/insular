@@ -77,7 +77,7 @@
 #undef syn_boot
 #undef syn_run
 #undef syn_note
-#undef syn_pad
+#undef syn_play
 #undef syn_off
 #undef clip_
 #undef carried

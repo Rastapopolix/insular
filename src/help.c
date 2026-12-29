@@ -29,7 +29,7 @@ static const hp_card_t HP_KNOB[HP_PAGES][4] = {
     [T_BELL] = {{"NOTE", "ITS NOTE, FROM THE CITY'S SCALE."}, {"VELOCITY", "HOW LOUD."}, HP_NO, HP_NO},
     [T_COURT] = {{"SIZE", "HOW MANY NOTES, 1 TO 8."}, {"STEP", "WHICH NOTE YOU ARE EDITING."}, {"NOTE", "THAT ONE'S NOTE."}, {"WALK", "THE ORDER: FORWARD, BACK, THERE AND BACK, RANDOM, OR ALL OF THEM AT ONCE."}},
     [T_TUNNEL] = {{"NET", "WHICH BRIDGES IT JOINS: THOSE WITH THE SAME NUMBER."}, HP_NO, HP_NO, HP_NO},
-    [HP_OUT] = {{"OUT", "FM-1 IS INSULAR'S OWN SOUND. THE OTHERS PLAY ELSEWHERE INSTEAD."}, {"WHERE THERE", "THE MIDI CHANNEL, CROW'S OUTPUTS, OR THE VOICE. E: AN ENVELOPE, NOT A TRIGGER."}, {"LENGTH", "HOW LONG A NOTE IS HELD, IN STEPS."}, {"VELOCITY", "HOW LOUD, OR HOW HIGH CROW'S ENVELOPE GOES."}},
+    [HP_OUT] = {{"OUT", "FM-1 IS INSULAR'S OWN SOUND. THE OTHERS PLAY ELSEWHERE INSTEAD."}, {"WHERE THERE", "THE MIDI CHANNEL, CROW'S OUTPUTS, OR THE VOICE. E: AN ENVELOPE, NOT A TRIGGER."}, {"LENGTH", "HOW LONG A NOTE IS HELD, IN STEPS. FM, PLUCK, BELL AND DRUM FADE BY THEMSELVES."}, {"VELOCITY", "HOW LOUD, OR HOW HIGH CROW'S ENVELOPE GOES."}},
     [HP_NOUT] = {HP_NO, HP_NO, HP_NO, HP_NO},
     [HP_CITY] = {{"BPM", "THE TEMPO. MIDI CLOCK COMING IN IS FOLLOWED INSTEAD."}, {"ROOT", "THE KEY."}, {"SCALE", "THE NOTES EVERY CELL PLAYS FROM. USER, THE LAST, IS YOUR OWN: THE KEYS PUT NOTES IN AND TAKE THEM OUT."}, {"ECHO", "HOW MUCH ECHO, FOR THE FM-1'S OWN SOUND."}},
     [HP_AIR] = {{"REVERB", "HOW MUCH."}, {"TAIL", "HOW LONG IT RINGS."}, HP_NO, HP_NO},
@@ -63,6 +63,14 @@ static int hp_page(void)
     return M.c[cur].type;
 }
 static const char *su_name(int r); static const char *su_says(int r);   /* setup.c's: a row of the settings */
+static const hp_card_t hp_snd[SND_COUNT] = {
+    [SND_FM] = {"FM", "STRUCK, AND FADES BY ITSELF. AFTER IT: PAD, BASS, PLUCK, FLUTE, BELL AND DRUM."},
+    [SND_PAD] = {"PAD", "SWELLS, SLOW AND WIDE, AND HOLDS FOR LEN. TRY IT WITH A COURT'S WALK ON ALL."},
+    [SND_BASS] = {"BASS", "LOW AND ROUND, FOR LEN. ONE NOTE AT A TIME IN THE WHOLE CITY: A NEW ONE TAKES IT OVER."},
+    [SND_PLUCK] = {"PLUCK", "A STRING. VEL MAKES IT BRIGHTER, AND LOW NOTES RING LONGER."},
+    [SND_FLUTE] = {"FLUTE", "BLOWN, WITH SOME BREATH, FOR LEN."},
+    [SND_BELL] = {"BELL", "STRUCK METAL, WITH A LONG RING."},
+    [SND_DRUM] = {"DRUM", "THE NOTE PICKS THE DRUM: KICK UNDER C3, SNARE UNDER C4, WOOD UNDER C5, THEN HAT. IN ITS OCTAVE IT TUNES IT."}};
 /* a card by its number: 0 the page, 1-7 the knobs from SELECT, 10-23 the buttons, 30-34 the keys */
 static hp_card_t hp_card(int id)
 {
@@ -72,7 +80,7 @@ static hp_card_t hp_card(int id)
     if (id >= 30) return HP_KEYS[id - 30];
     if (p == HP_SET && (id == 10 + B_SAVE || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HP_SETB[id == 10 + B_SAVE ? 0 : id - 10 - B_OCTD + 1];
     if ((p == HP_CITY || p == HP_AIR) && id == 10 + B_SAVE) return HP_KEEP;
-    if (p == HP_OUT && id == 1 + K_2 && M.c[cur].out == O_FM1) return (hp_card_t){"SOUND", "FM IS STRUCK AND FADES. PAD SWELLS, SLOW AND WIDE, AND HOLDS FOR LEN. TRY IT WITH A COURT'S WALK ON ALL."};
+    if (p == HP_OUT && id == 1 + K_2 && M.c[cur].out == O_FM1) return hp_snd[M.c[cur].och % SND_COUNT];
     if (id >= 10) return HP_BTN[id - 10];
     if (p == HP_SET && id && id - 1 < K_1) return id - 1 == K_ALGO ? HP_NIL : HP_ROW;
     if (!id) return HP_PAGE[p];
