@@ -52,18 +52,23 @@ static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN
 /* the FM-1's own sounds: PAD, a court's chord, the reverb, ENV and AIR */
 static float loud(int blocks){static float L[512],R[512];float e=0;int i;while(blocks--){syn_run(L,R,512,20000,0,(float)M.verb*.01f,(float)map_tail(&M)*.01f);for(i=0;i<512;i++)e+=L[i]*L[i]+R[i]*R[i];}return e;}
 static int nh,hm[16];static void heard(int c,int t,int m,int v){(void)c;(void)t;(void)v;if(nh<16)hm[nh++]=m;}
-void syn_pad(int,int,int,uint32_t);
+void syn_play(int,int,int,int,int,uint32_t);
 static void sounds(void)
 {
   int i,k;float a,b;cell_t*c;map_t m;
   ui_boot();ui_map(0);out_off_all();loud(400);
-  syn_pad(40,60,100,2000);a=loud(4);loud(80);b=loud(4);yes("PAD swells",b>a*4);loud(60);a=loud(4);yes("  and holds",a>b*.6f);loud(400);yes("  then ends: silence",loud(4)<1e-6f);
-  for(i=0;i<20;i++)syn_pad(i,40+i,127,20000);{static float L[512],R[512];float pk=0;for(k=0;k<300;k++){syn_run(L,R,512,20000,.9f,1.f,1.f);for(i=0;i<512;i++){float q=fabsf(L[i])>fabsf(R[i])?fabsf(L[i]):fabsf(R[i]);if(!(q<pk))pk=q;}}yes("20 long pads, echo and reverb full: never past 1",pk<=1.01f);}
+  syn_play(SND_PAD,40,T_COURT,60,100,2000);a=loud(4);loud(80);b=loud(4);yes("PAD swells",b>a*4);loud(60);a=loud(4);yes("  and holds",a>b*.6f);loud(400);yes("  then ends: silence",loud(4)<1e-6f);
+  for(i=0;i<20;i++)syn_play(SND_PAD,i,T_COURT,40+i,127,20000);{static float L[512],R[512];float pk=0;for(k=0;k<300;k++){syn_run(L,R,512,20000,.9f,1.f,1.f);for(i=0;i<512;i++){float q=fabsf(L[i])>fabsf(R[i])?fabsf(L[i]):fabsf(R[i]);if(!(q<pk))pk=q;}}yes("20 long pads, echo and reverb full: never past 1",pk<=1.01f);}
   out_off_all();loud(400);M.verb=0;for(k=0;k<3000&&loud(4)>0;k++);yes("  STOP, and it all dies away",loud(4)<1e-9f);
   M.verb=60;M.tail=101;syn_note(40,T_BELL,60,100);loud(300);a=loud(40);M.verb=0;out_off_all();for(k=0;k<3000&&loud(4)>0;k++);syn_note(40,T_BELL,60,100);loud(300);b=loud(40);M.tail=0;yes("the reverb rings on",a>b*4+1e-5f);
+  {static const char*const NM[]={"FM","PAD","BASS","PLUCK","FLUTE","BELL","DRUM"};int s;
+   M.verb=0;for(s=0;s<SND_COUNT;s++){char w[60];out_off_all();loud(700);syn_play(s,40,T_COURT,62,100,400);a=loud(30);loud(1400);b=loud(4);sprintf(w,"  %s: heard, and ends by itself",NM[s]);yes(w,a>.5f&&b<1e-6f);}
+   for(s=0;s<SND_COUNT;s++)for(i=0;i<20;i++)syn_play(s,i,T_COURT,36+4*i,127,20000);{static float L[512],R[512];float pk=0;int fine=1;for(k=0;k<300;k++){if(k%10==0)for(s=0;s<SND_COUNT;s++)syn_play(s,k%128,T_COURT,36+k%72,127,3000);syn_run(L,R,512,20000,.9f,1.f,1.f);for(i=0;i<512;i++){if(!(fabsf(L[i])<=1.01f&&fabsf(R[i])<=1.01f))fine=0;pk=fmaxf(pk,fabsf(L[i]));}}yes("all seven at once, over and over: never past 1",fine&&pk>.3f);}
+   out_off_all();for(k=0;k<3000&&loud(4)>0;k++);yes("  STOP, and all of it dies away",loud(4)<1e-9f);
+   syn_play(SND_BASS,1,T_COURT,67,100,5000);syn_play(SND_BASS,1,T_COURT,60,100,5000);syn_play(SND_BASS,1,T_COURT,64,100,5000);loud(20);a=0;{static float L[512],R[512];float was=0;int z=0;for(k=0;k<86;k++){syn_run(L,R,512,20000,0,0,0);for(i=0;i<512;i++){z+=was<=0&&L[i]>0;was=L[i];}}yes("BASS of a chord: its lowest note, one",z>=64&&z<=67);}out_off_all();loud(400);}
   map_clear();put(5,2,T_FOUNT,E_)->rate=16;cur=2*16+6;c=&M.c[cur];cell_init(c,T_COURT);c->ports=15;c->size=4;c->walk=W_ALL;c->note[0]=0;c->note[1]=2;c->note[2]=4;c->note[3]=2;nh=0;eng_rewind();for(i=0;i<4;i++)eng_step(heard);
   yes("WALK ALL: a chord, each pitch once",nh==3&&hm[0]!=hm[1]&&hm[1]!=hm[2]);c->out=O_CROW;nh=0;eng_rewind();for(i=0;i<4;i++)eng_step(heard);yes("  on crow, its first note",nh==1);c->out=O_FM1;
-  c->och=0;c->len=2;ui_btn(B_ENV,1);ui_enc(K_2,1);yes("ENV: PAD, held for 8",c->och==SND_PAD&&c->len==8);ui_draw();ui_enc(K_1,1);yes("  OUT to MIDI: channel 1",c->out==O_MIDI&&c->och==1);ui_enc(K_1,-1);yes("  and back: FM",c->och==SND_FM);ui_enc(K_2,9);ui_btn(B_ENV,1);
+  c->och=0;c->len=2;ui_btn(B_ENV,1);ui_enc(K_2,1);yes("ENV: PAD, held for 8",c->och==SND_PAD&&c->len==8);ui_draw();ui_enc(K_1,1);yes("  OUT to MIDI: channel 1",c->out==O_MIDI&&c->och==1);ui_enc(K_1,-1);yes("  and back: FM",c->och==SND_FM);ui_enc(K_2,1);ui_enc(K_2,1);yes("  past PAD, its short LEN again",c->och==SND_BASS&&c->len==8);ui_enc(K_2,-1);ui_btn(B_ENV,1);
   ui_btn(B_GLO,1);ui_btn(B_GLO,1);ui_enc(K_1,8);ui_enc(K_2,-4);ui_draw();yes("AIR: the reverb and its tail",M.verb==40&&map_tail(&M)==30);ui_btn(B_GLO,1);ui_btn(B_GLO,1);
   m=M;sv_put(8,&M,1);ui_map(1);yes("  another map has none",!M.verb&&!M.tail);yes("  saved and back",sv_get(8,&m)&&m.verb==40&&map_tail(&m)==30&&m.c[2*16+6].och==SND_PAD&&m.c[2*16+6].walk==W_ALL);ui_map(0);out_off_all();
 }

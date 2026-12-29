@@ -77,7 +77,7 @@
 #define syn_boot ins_syn_boot
 #define syn_run ins_syn_run
 #define syn_note ins_syn_note
-#define syn_pad ins_syn_pad
+#define syn_play ins_syn_play
 #define syn_off ins_syn_off
 #define clip_ ins_clip_
 #define carried ins_carried

@@ -179,6 +179,12 @@ static int sees(int i, int h)
     }
 }
 static int notes(int i) { return M.c[i].type == T_BELL || M.c[i].type == T_COURT; }
+static const char *const SND[SND_COUNT] = {"FM", "PAD", "BASS", "PLCK", "FLUT", "BELL", "DRUM"};
+static void say_drum(const cell_t *c, int n)                   /* a DRUM's note is a drum: which */
+{
+    static const char *const DR[4] = {"KICK", "SNARE", "WOOD", "HAT"};
+    if (c->out == O_FM1 && c->och == SND_DRUM) say(DR[drum_of(note_midi(c->note[n]))]);
+}
 static void hear(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 0) << 8); }
 /* a new cell opens towards whatever already points at it, and lets the signal on to the right (or down) */
 static void place(void)
@@ -387,7 +393,14 @@ void ui_enc(int e, int d)
         if (!notes(cur)) return;
         change(key + 0x1000u);
         if (e == K_1) { int o = lim(c->out + d, 0, O_COUNT - 1); if (o != c->out) { c->out = (uint8_t)o; c->och = LO[o]; if (o >= O_CROW && !crow_here) say("NO CROW YET"); } }
-        if (e == K_2) { const uint8_t was = c->och; c->och = (uint8_t)lim(c->och + d, LO[c->out % O_COUNT], HI[c->out % O_COUNT]); if (c->out == O_FM1 && c->och == SND_PAD && !was && c->len < 8) c->len = 8; }   /* (a pad needs time to swell) */
+        if (e == K_2) { const uint8_t was = c->och; c->och = (uint8_t)lim(c->och + d, LO[c->out % O_COUNT], HI[c->out % O_COUNT]); 
+            if (c->out == O_FM1 && c->och != was) {
+                static int8_t short_ = -1; static uint8_t len_;     /* a pad needs time to swell: 8 at least, and back again if the knob goes on past it */
+                if (c->och == SND_PAD) { short_ = -1; if (c->len < 8) { len_ = c->len; short_ = (int8_t)cur; c->len = 8; } }
+                else if (was == SND_PAD && short_ == cur) { if (c->len == 8) c->len = len_; short_ = -1; }
+                if (c->och == SND_PLUCK) say("PLUCK"); else if (c->och == SND_FLUTE) say("FLUTE"); else if (c->och == SND_DRUM) say_drum(c, c->type == T_COURT ? cstep : 0); else msg_t = 0;
+            }
+        }
         if (e == K_3) c->len = (uint8_t)lim(c->len + FAR, 1, 64);
         if (e == K_4) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
         last_out = c->out; last_och = c->och; last_len = c->len;
@@ -400,7 +413,7 @@ void ui_enc(int e, int d)
         return;
     }
     if (!c->type) return;
-    if (c->type == T_COURT && e == K_2) { cstep = lim(cstep + d, 0, c->size - 1); hear(cur); return; }
+    if (c->type == T_COURT && e == K_2) { cstep = lim(cstep + d, 0, c->size - 1); say_drum(c, cstep); hear(cur); return; }
     if (e == K_3 && c->type != T_COURT) return;
     if (e == K_4 && c->type != T_COURT) return;
     if (e == K_2 && c->type == T_TUNNEL) return;
@@ -411,12 +424,12 @@ void ui_enc(int e, int d)
         if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1);
     } else if (c->type == T_TUNNEL) c->net = (uint8_t)lim(c->net + d, 1, 8);
     else if (c->type == T_BELL) {
-        if (e == K_1) c->note[0] = (uint8_t)lim(c->note[0] + d, 0, 35);
+        if (e == K_1) { c->note[0] = (uint8_t)lim(c->note[0] + d, 0, 35); say_drum(c, 0); }
         if (e == K_2) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
         hear(cur);
     } else {
         if (e == K_1) { c->size = (uint8_t)lim(c->size + d, 1, NNOTE); if (cstep >= c->size) cstep = c->size - 1; }
-        if (e == K_3) { c->note[cstep] = (uint8_t)lim(c->note[cstep] + d, 0, 35); hear(cur); }
+        if (e == K_3) { c->note[cstep] = (uint8_t)lim(c->note[cstep] + d, 0, 35); say_drum(c, cstep); hear(cur); }
         if (e == K_4) { const uint8_t was = c->walk; c->walk = (uint8_t)lim(c->walk + d, 0, W_COUNT - 1); if (c->walk == W_ALL && was != W_ALL && !playing) for (int k = 0; k < c->size; k++) run_cmd((uint32_t)cur | (uint32_t)k << 8); }   /* (ALL: the chord, heard) */
     }
 }
@@ -614,11 +627,10 @@ void ui_draw(void)
         if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
         else {
             list(0, "OUT", ON[c->out % O_COUNT]);
-            static const char *const SND[SND_COUNT] = {"FM", "PAD"};
             if (c->out == O_FM1) list(1, "SND", SND[c->och % SND_COUNT]);
             if (c->out == O_CROW) list(1, "OUTS", CR[c->och % CR_COUNT]);
             else if (c->out != O_FM1) list(1, c->out == O_MIDI ? "CH" : "VOIC", c->och ? num(c->och) : "ANY");
-            if (c->out == O_MIDI || c->out == O_JF || (c->out == O_FM1 && c->och == SND_PAD) || (c->out == O_CROW && (c->och == CR_12E || c->och == CR_34E))) knob(2, "LEN", num(c->len), (c->len - 1) * 1000 / 63);
+            if (c->out == O_MIDI || c->out == O_JF || (c->out == O_FM1 && snd_held(c->och)) || (c->out == O_CROW && (c->och == CR_12E || c->och == CR_34E))) knob(2, "LEN", num(c->len), (c->len - 1) * 1000 / 63);
             knob(3, "VEL", num(c->vel), c->vel * 8);
         }
     } else if (page == P_AIR) {
