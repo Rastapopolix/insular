@@ -89,6 +89,8 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
 #define INS_BUILD "DEV BUILD"
 #endif
 #include "ins_names.h"                                  /* its short names, apart from the platform's */
+static int uh_diag_line(uint32_t i, char *b);            /* usb_host.c */
+#define HOST_SCAN(i, b) uh_diag_line((uint32_t)(i), b)
 #include "../src/engine.c"
 #include "../src/synth.c"
 #include "../src/out.c"
@@ -121,7 +123,21 @@ static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}
 static void app_loop_start(uint32_t ms) { (void)ms; }
-static void app_usb_host(void) { uh.want = host_wants; host_on = uh.on; uh.msg = 0; }
+/* what the host found, for the screen (src/host.c): each MIDI device by name, a crow, or why there is nothing */
+static void ins_usb(void)
+{
+    static const uint8_t WHY[16] = {[UH_R_HUB] = 1, [UH_R_NOMIDI] = 2, [UH_R_LOW] = 3, [UH_R_RESET] = 4, [UH_R_ENABLE] = 4, [UH_R_DESC] = 4, [UH_R_ADDR] = 4, [UH_R_CFG] = 4, [UH_R_SETCFG] = 4, [UH_R_HUBFAIL] = 4, [UH_R_DEEP] = 4};
+    uint32_t s, p, why = 0;
+    int n = 0;
+    if (uh.on) {
+        for (s = 0; s < UH_DEVS; s++) if (uh_d[s].addr && !uh_d[s].cdc) host_dev(n++, uh_d[s].name);
+        why = WHY[uh_dg.root & 15u];
+        if (why == 4u && uh.tries < UH_ROOT_TRIES) why = 0; /* (it is asked again) */
+        for (s = 0; s < UH_HUBS; s++) for (p = 0; p < uh_dg.ports[s]; p++) if (WHY[uh_dg.res[s][p] & 15u] > why) why = WHY[uh_dg.res[s][p] & 15u];
+    }
+    host_is(n, uh_crow != 0, (int)why);
+}
+static void app_usb_host(void) { uh.want = host_wants; host_on = uh.on; uh.msg = 0; ins_usb(); }
 static void app_usb_retried(uint32_t ms) { (void)ms; }
 static void app_usb_audio_switched(void) {}
 static void app_master(uint32_t k10) { ins_master = k10; pn.master = (uint16_t)k10; }
