@@ -13,7 +13,7 @@ static uint8_t su_new;                                         /* nothing change
 uint8_t ui_spin = 1; int8_t ui_batt = -1;
 static const struct { const char *name, *says; } SU_ROW[SU_COUNT] = {
     {"COLOR", SU_COLORS}, {"DAY OR NIGHT", "ON PAPER, OR ON BLACK."}, {"KNOB ACCEL", "A FAST TURN GOES FURTHER, WHERE A KNOB HAS FAR TO GO."},
-    {"LIGHTS", "HOW BRIGHT THE KEYS AND BUTTONS ARE THAT ARE NOT LIT."}, {"SCREEN OFF", "GOES DARK WHEN UNTOUCHED THIS LONG. THE FIRST TOUCH ONLY BRINGS IT BACK."}, {"IDLE", SU_PICTURE " COMES UP AFTER A MINUTE UNTOUCHED."},
+    {"LIGHTS", "HOW BRIGHT THE KEYS AND BUTTONS ARE THAT ARE NOT LIT. +KEYS: EVERY KEY GLOWS TOO."}, {"SCREEN OFF", "GOES DARK WHEN UNTOUCHED THIS LONG. THE FIRST TOUCH ONLY BRINGS IT BACK."}, {"IDLE", SU_PICTURE " COMES UP AFTER A MINUTE UNTOUCHED."},
     {"BATTERY", "WHAT IS LEFT, OF THREE BARS. USB: IT IS NOT RUNNING ON THE BATTERY."}, {"MIDI + CROW", "THE CLOCKS, THE KEY, THE USB HOST, CROW."}, {"MONITOR", "THE LAST THING IN AND OUT, BY MIDI AND CROW."},
     {"ABOUT", "WHO MADE IT, THE BUILD, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR FROM THE USB PORT. A COMPUTER DOES NOT SEE THE FM-1 THEN. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
     {"MIDI SETS KEY", "A NOTE COMING IN SETS THE KEY."}, {"KEY CHANNEL", "THE CHANNEL MIDI SETS KEY LISTENS TO."}, {"CROW CLOCK", "A PULSE EACH STEP, ON THIS OUTPUT OF CROW."}, {"CROW GLIDE", "PITCH SLIDES, UP TO A SECOND."},
@@ -32,12 +32,12 @@ static void su_hold(void) { menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }
 static void su_back(void) { if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
 static const char *su_say(int r)
 {
-    static const char *const LIT[4] = {"OFF", "LOW", "MID", "HIGH"}, *const DARK[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"}, *const BAT[5] = {"LOW", "1 BAR", "2 BARS", "3 BARS", "USB"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
+    static const char *const LIT[7] = {"OFF", "LOW", "MID", "HIGH", "LOW+KEYS", "MID+KEYS", "HIGH+KEYS"}, *const DARK[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"}, *const BAT[5] = {"LOW", "1 BAR", "2 BARS", "3 BARS", "USB"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
     const char *s = su_value(r); if (s) return s;
     su_n = 0; su_b[0] = 0;
     switch (r) {
     case SU_ACCEL: return Own.accel ? "ON" : "OFF";
-    case SU_LIGHTS: return LIT[Own.lights & 3];
+    case SU_LIGHTS: return LIT[Own.lights % 7];
     case SU_DARK: return DARK[Own.dark % 5];
     case SU_IDLE: return Own.idle ? SU_PICTURE : "OFF";
     case SU_BATT: return ui_batt < 0 ? "-" : BAT[ui_batt % 5];
@@ -59,7 +59,7 @@ static void row_set(int d)
     if (su_change(row_, s)) return;
     switch (row_) {
     case SU_ACCEL: Own.accel = su_to(Own.accel, s, 0, 1); break;
-    case SU_LIGHTS: Own.lights = su_to(Own.lights, s, 0, 3); break;
+    case SU_LIGHTS: Own.lights = su_to(Own.lights, s, 0, 6); break;
     case SU_DARK: Own.dark = su_to(Own.dark, s, 0, 4); break;
     case SU_IDLE: Own.idle = su_to(Own.idle, s, 0, 1); break;
     case SU_WIRES: if (d >= 0) su_open(2); break;
@@ -129,7 +129,7 @@ static void own_out(uint8_t *b) { b[0] = Own.accel; b[1] = Own.lights; b[2] = Ow
 static void own_in(const uint8_t *b, uint32_t n)
 {
     if (n < OWN_N) return;
-    Own.accel = b[0] & 1; Own.lights = b[1] & 3; Own.dark = b[2] < 5 ? b[2] : 0; Own.idle = b[3] & 1; Own.kin = b[4] & 1; Own.kch = b[5] < 17 ? b[5] : 0; Own.glide = b[6] < 101 ? b[6] : 0;
+    Own.accel = b[0] & 1; Own.lights = b[1] < 7 ? b[1] : 2; Own.dark = b[2] < 5 ? b[2] : 0; Own.idle = b[3] & 1; Own.kin = b[4] & 1; Own.kch = b[5] < 17 ? b[5] : 0; Own.glide = b[6] < 101 ? b[6] : 0;
     Own.zero = b[7] < 24 || b[7] > 84 ? 48 : b[7]; Own.in2 = b[8] < IN_COUNT ? b[8] : 0; Own.user[0] = b[9] | 1; Own.user[1] = b[10] & 15;
 }
 uint8_t own_lights(void) { return Own.lights; }                /* for the host (app/device.c) */

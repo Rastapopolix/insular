@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The FM-1's own settings, for the panel firmwares: knob acceleration, the lights, the screen off after a while, the battery. After Tessera's ui_input.c (accel_by),
  * screen.c and ui_draw.c (batt_level), themselves after Felucca (GPL-3.0). The same file in Achuma, Carpincho, Ferric and Insular. The app has, before it:
- * DEV_LIGHTS 0-3, DEV_DARK 0-4 (never, 5, 15, 30, 60 minutes), DEV_POWER(l). It calls dev_frame() at the start of app_frame, and passes what it returns. */
+ * DEV_LIGHTS 0-6 (off, low, mid, high; low, mid, high with every key), DEV_DARK 0-4 (never, 5, 15, 30, 60 minutes), DEV_POWER(l). It calls dev_frame() at the start of app_frame, and passes what it returns. */
 static struct { uint32_t t; uint8_t up, run; } dev_e[7];
 static int32_t dev_spin(uint32_t e, int32_t d)          /* how many steps a click is worth now: 1, or 3, 5, 8 from the fourth quick read of a turn */
 {
@@ -10,7 +10,17 @@ static int32_t dev_spin(uint32_t e, int32_t d)          /* how many steps a clic
     dev_e[e].t = fm1_ms; dev_e[e].up = (uint8_t)up;
     return dev_e[e].run < 4u ? 1 : dt < 12u ? 8 : dt < 25u ? 5 : dt < 45u ? 3 : 1;
 }
-static void dev_lights(void) { static const uint8_t MASK[4] = {255, 63, 15, 3}; fm1_led_dim_mask[0] = MASK[(DEV_LIGHTS) & 3]; }   /* what isn't lit: dark, 1/64, 1/16, 1/4 */
+static void dev_lights(void)                            /* what isn't lit: dark, 1/64, 1/16, 1/4. From 4 on every key glows, a step under the ones that mean something */
+{
+    static const uint8_t MASK[7] = {255, 63, 15, 3, 63, 15, 3}, KEYS[7] = {255, 255, 255, 255, 63, 63, 15};
+    const uint32_t l = (DEV_LIGHTS) % 7u; uint32_t p, r;
+    for (p = 0; p < FM1_NCOL; p++) {
+        uint32_t m = 0;                                 /* (whole at once: the scan reads it from an interrupt) */
+        for (r = 1; r < 5u; r++) if (FM1_KEYMAP[r][p] >= 14 && FM1_KEYMAP[r][p] < 41) m |= 1u << r;
+        fm1_led_dim[1][p] = (uint8_t)m;
+    }
+    fm1_led_dim_mask[0] = MASK[l]; fm1_led_dim_mask[1] = KEYS[l];
+}
 enum { DEV_ON, DEV_OFF, DEV_WAKE, DEV_OUT, DEV_SHOW };
 static uint8_t dev_st, dev_eat; static uint32_t dev_t, dev_still; static int32_t dev_batt; static uint8_t dev_5v;
 static void app_battery(int32_t b) { dev_batt = dev_batt ? dev_batt + (b - dev_batt) / 8 : b; }
