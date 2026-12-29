@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Tessera's landmarks for the city's cells (its LANDSCAPE, ui_land.c), and SHORE, the same city seen from the water. Part of
  * ui.c, which includes it: its px, fill, text and inks.
- * FOUNT a fountain, GATE the torii, BELL the stone lantern, COURT nine tiles, TUNNEL the drum bridge, WELL a well under its roof. Each shows what
+ * FOUNT a fountain, GATE the torii, BELL the stone lantern, COURT nine tiles, TUNNEL the drum bridge, WELL a well under its roof, the bucket on its rope. Each shows what
  * its cell is doing; nothing moves by itself. The marks on the map (ui.c GLYPH) are the same, small. */
 static const uint16_t PIC_GATE[10] = {0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E},
     PIC_LAMP[10] = {0x20, 0xF8, 0x3FE, 0x18C, 0x1FC, 0x70, 0x70, 0x70, 0x1FC, 0x3FE},
@@ -11,7 +11,7 @@ static const uint16_t PIC_GATE[10] = {0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 
 /* the fountain's water: low, as it stands; leaping and falling over the bowl, as a signal leaves */
 static const uint16_t WATER[2][8] = {{0, 0xD8, 0x124, 0x222, 0x202, 0, 0, 0}, {0x1AC, 0x272, 0x451, 0x421, 0x401, 0x401, 0, 0}};
 #define SH_LIT 24                                              /* frames a landmark stays lit after a signal */
-static const uint16_t PIC_WELL[10] = {0x1FC, 0x3FE, 0x124, 0x174, 0x7FF, 0x202, 0x202, 0x202, 0x202, 0x3FE};
+static const uint16_t PIC_WELL[10] = {0x70, 0x1FC, 0x7FF, 0x20, 0x7FF, 0x222, 0x272, 0x202, 0x202, 0x3FE};
 static uint8_t sh_lit[NCELL] INS_POOL;
 static int sh_div(int a, int b) { return a >= 0 ? (a + b / 2) / b : -((-a + b / 2) / b); }
 static int sh_sin(int a)                                       /* 64 a turn, x 127 */
@@ -69,21 +69,25 @@ static void sh_draw(const cell_t *c, int x, int y, int k, int ink, int lit)
             else for (j = 0; j < 3 * k; j += 2) { px(X + j, Y, FAINT); px(X + j, Y + 3 * k - 1, FAINT); px(X, Y + j, FAINT); px(X + 3 * k - 1, Y + j, FAINT); }
         }
     } else if (c->type == T_WELL) {                            /* as full as it is; full to the brim while it is lit from pouring */
-        sh_bits(PIC_WELL, 10, x, y, k, 0, ink);
         r = c->rate ? (c->at * 4 * k + c->rate - 1) / c->rate : 0; if (lit && !c->at) r = 4 * k;
         fill(x + 2 * k, y + 9 * k - r, 7 * k, r, lit > SH_LIT / 2 ? hi : lo);
+        sh_bits(PIC_WELL, 10, x, y, k, 0, ink);                /* (its bucket in the water) */
     } else if (c->type == T_TUNNEL) sh_arch(x - 7 * k, y - 2 * k, k, ink);
 }
 /* the chosen cell large, in the place of knobs 3 and 4, on its ground; an open port a mark at that side */
+static void open_sides(int p, int cx, int cy, int up, int down, int side, int ink)   /* a mark at each open side of a picture at cx, cy */
+{
+    if (p & N_) fill(cx - 3, up, 6, 2, ink);
+    if (p & S_) fill(cx - 3, down, 6, 2, ink);
+    if (p & W_) fill(cx - side, cy - 3, 2, 6, ink);
+    if (p & E_) fill(cx + side - 2, cy - 3, 2, 6, ink);
+}
 static void large(const cell_t *c, int ink, int lit)
 {
-    int p = c->ports, w = c->type == T_TUNNEL ? 50 : 34;
+    const int w = c->type == T_TUNNEL ? 50 : 34;
     sh_draw(c, 80, 15, 2, ink, lit);
     if (c->type != T_COURT) fill(91 - w / 2, 35, w, 1, ink);
-    if (p & N_) fill(88, 11, 6, 2, ink);
-    if (p & S_) fill(88, 45, 6, 2, ink);
-    if (p & W_) fill(63, 25, 2, 6, ink);
-    if (p & E_) fill(117, 25, 2, 6, ink);
+    open_sides(c->ports, 91, 28, 11, 45, 28, ink);
 }
 static uint32_t sh_quiet;                                      /* frames since the last note, SHORE open */
 static void sh_step(void)                                      /* each frame: what a signal has just reached */
