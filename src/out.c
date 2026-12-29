@@ -14,6 +14,7 @@
 #define INS_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
 void syn_note(int cell, int type, int midi, int vel);
+void syn_pad(int cell, int midi, int vel, uint32_t ms);
 void syn_off(void);
 #define CQ 512u
 #define NOFF 32
@@ -165,12 +166,15 @@ void out_note(int cell, int type, int midi, int vel)
     uint32_t ms = (uint32_t)(c->len ? c->len : 1) * out_step_ms(), lv = (uint32_t)vel * 50u / 127u;
     char b[128], *d = b;
     int i, v;
-#ifdef INS_MONITOR
-    syn_note(cell, type, midi, vel);                           /* (the browser: everything heard here too) */
-#else
-    if (c->out == O_FM1) syn_note(cell, type, midi, vel);
-#endif
     if (ms > 20000u) ms = 20000u;
+#ifndef INS_MONITOR                                            /* (the browser: everything heard here too) */
+    if (c->out == O_FM1)
+#endif
+    {
+        static const uint8_t CH[NNOTE + 1] = {100, 100, 80, 68, 60, 54, 50, 46, 43};   /* a chord's notes, softer the more there are */
+        const int lv_ = type == T_COURT && c->walk == W_ALL ? vel * CH[c->size > NNOTE ? NNOTE : c->size] / 100 : vel;
+        if (c->out == O_FM1 && c->och == SND_PAD) syn_pad(cell, midi, lv_, ms); else syn_note(cell, type, midi, lv_);
+    }
     if (c->out == O_MIDI) {
         int ch = (c->och - 1) & 15;
         if ((i = held(O_MIDI, ch, midi)) >= 0) let_go(i);

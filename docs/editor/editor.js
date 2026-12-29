@@ -10,14 +10,14 @@ const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 
   ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
   ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
   ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]], ["User (set on the FM-1)", [0, 2, 4, 5, 7, 9, 11]]];   /* as engine.c SCALE */
-const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random"];
+const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad"];
 
-/* a map as text: the header's ten bytes, then a place and its cell for each cell; base64url. Links, files and the library use it */
-const pack = (b) => { const o = [...b.slice(0, 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+/* a map as text: the header's ten bytes (twelve when it has a reverb), then a place and its cell for each cell; base64url. Links, files and the library use it */
+const pack = (b) => { const o = [...b.slice(0, b[G.verb] || b[G.tail] ? 12 : 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unpack = (s) => {
-  const d = Uint8Array.from(atob(s.trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), b = new Uint8Array(SIZE);
-  if (d.length < 10 || (d.length - 10) % (CELL + 1) || d[0] !== 2) throw new Error("not an Insular map");
-  b.set(d.slice(0, 10)); for (let p = 10; p < d.length; p += CELL + 1) if (d[p] < 128) b.set(d.slice(p + 1, p + 1 + CELL), HEAD + d[p] * CELL);
+  const d = Uint8Array.from(atob(s.trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), b = new Uint8Array(SIZE), h = (d.length - 12) % (CELL + 1) ? 10 : 12;
+  if (d.length < h || (d.length - h) % (CELL + 1) || d[0] !== 2) throw new Error("not an Insular map");
+  b.set(d.slice(0, h)); for (let p = h; p < d.length; p += CELL + 1) if (d[p] < 128) b.set(d.slice(p + 1, p + 1 + CELL), HEAD + d[p] * CELL);
   return b;
 };
 
@@ -46,29 +46,30 @@ const noteName = (d) => { const [, s] = SCALES[e.g(G.scale) % SCALES.length], m 
 const opts = (a, v) => a.map((t, i) => `<option value="${i}"${i === v ? " selected" : ""}>${t}</option>`).join("");
 const num = (id, label, v, lo, hi, st = 1) => `<label class="fld">${label}<input type="number" id="f-${id}" data-f="${id}" value="${v}" min="${lo}" max="${hi}" step="${st}"></label>`;
 const sel = (id, label, a, v) => `<label class="fld">${label}<select id="f-${id}" data-f="${id}">${opts(a, v)}</select></label>`;
-const LIM = { rate: [1, 64], late: [0, 63], vel: [5, 125], size: [1, 8], walk: [0, 3], net: [1, 8], out: [0, 4], och: [0, 16], len: [1, 64], note: [0, 35] };
+const LIM = { rate: [1, 64], late: [0, 63], vel: [5, 125], size: [1, 8], walk: [0, 4], net: [1, 8], out: [0, 4], och: [0, 16], len: [1, 64], note: [0, 35] };
 let drawn = "";
 function show() {
   const t = e.c(cur, F.type), g = (k) => e.c(cur, F[k]);
   $("what").textContent = `${t ? NAME[t] : "Open ground"} ${cur % 16 + 1}:${(cur >> 4) + 1}`;
   $("none").classList.toggle("hide", !!t); $("has").classList.toggle("hide", !t);
   $("play").textContent = e.playing() ? "STOP" : "PLAY";
-  for (const [id, k] of [["bpm", G.bpm], ["root", G.root], ["scale", G.scale], ["echo", G.echo]]) if (document.activeElement !== $(id)) $(id).value = e.g(k);
+  for (const [id, k] of [["bpm", G.bpm], ["root", G.root], ["scale", G.scale], ["echo", G.echo], ["verb", G.verb]]) if (document.activeElement !== $(id)) $(id).value = e.g(k);
+  if (document.activeElement !== $("tail")) $("tail").value = e.g(G.tail) ? e.g(G.tail) - 1 : 50;
   document.querySelectorAll("#pal button").forEach((b, i) => b.setAttribute("aria-pressed", i + 1 === (t || brush)));
   if (!t) { drawn = ""; return; }
   document.querySelectorAll("#ports button").forEach((b) => b.setAttribute("aria-pressed", !!(g("ports") & b.dataset.p)));
   $("pic").innerHTML = glyph(t, g("ports")); $("hear").classList.toggle("hide", t !== 3 && t !== 4);
-  const f = document.activeElement?.dataset?.f, sig = [cur, t, g("out"), g("size")].join();
+  const f = document.activeElement?.dataset?.f, sig = [cur, t, g("out"), g("och"), g("size")].join();
   if (sig !== drawn || !f) {                               /* (a field being typed in is left alone) */
     drawn = sig; let h = "";
     if (t === 1) h = `<div class="row">${num("rate", "Rate", g("rate"), 1, 64)}${num("late", "Late", g("late"), 0, 63)}</div>`;
     if (t === 2) h = "<p>Hit on a shut side, every port swaps.</p>";
     if (t === 5) h = `<div class="row">${num("net", "Net", g("net"), 1, 8)}</div>`;
     if (t === 3 || t === 4) {
-      const o = g("out"), voices = o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
+      const o = g("out"), voices = !o ? SND : o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
       h = `<div class="notes" id="notes" style="${t === 3 ? "grid-template-columns:1fr" : ""}">${Array.from({ length: t === 3 ? 1 : 8 }, (_, i) => `<div data-n="${i}" class="${t === 4 && i >= g("size") ? "off" : ""} ${i === step || t === 3 ? "on" : ""}" role="slider" tabindex="0" aria-label="Note ${i + 1}" aria-valuemin="0" aria-valuemax="35"><i></i><span></span></div>`).join("")}</div>`;
       if (t === 4) h += `<div class="row">${num("size", "Size", g("size"), 1, 8)}${sel("walk", "Walk", WALK, g("walk"))}</div>`;
-      h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${o ? sel("och", o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och")) : ""}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
+      h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || g("och") ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
     }
     $("fields").innerHTML = h;
     if (g("out") === 1 && (t === 3 || t === 4)) $("f-och").options[0].remove();
@@ -78,7 +79,7 @@ function show() {
 $("fields").addEventListener("input", (ev) => {
   const k = ev.target.dataset.f; if (!k || ev.target.value === "") return;
   const v = clamp(ev.target.value, ...LIM[k]);
-  edit(() => { e.setC(cur, F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); }, `${k}${cur}`);
+  edit(() => { e.setC(cur, F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); }, `${k}${cur}`);
 });
 $("fields").addEventListener("change", () => { document.activeElement?.blur?.(); drawn = ""; show(); });
 const setNote = (n, v) => { v = clamp(v, 0, 35); if (v === e.c(cur, F.note + n)) return; step = n; edit(() => e.setC(cur, F.note + n, v), `n${cur}.${n}`); if (!e.playing()) e.hear(cur, e.c(cur, F.type) === 4 ? n : 0); };
@@ -116,8 +117,9 @@ function nearOpen(i) { for (let d = 1; d < 128; d++) for (const k of [i + d, i -
 
 /* ---- the top row ---- */
 $("root").innerHTML = opts(ROOTS, 0); $("scale").innerHTML = opts(SCALES.map((s) => s[0]), 0);
-for (const [id, k, lo, hi] of [["bpm", G.bpm, 40, 220], ["root", G.root, 0, 11], ["scale", G.scale, 0, SCALES.length - 1], ["echo", G.echo, 0, 90]])
+for (const [id, k, lo, hi] of [["bpm", G.bpm, 40, 220], ["root", G.root, 0, 11], ["scale", G.scale, 0, SCALES.length - 1], ["echo", G.echo, 0, 90], ["verb", G.verb, 0, 100]])
   $(id).addEventListener("change", () => { edit(() => e.setG(k, clamp($(id).value, lo, hi)), id); $(id).value = e.g(k); });
+$("tail").addEventListener("change", () => { edit(() => e.setG(G.tail, clamp($("tail").value, 0, 100) + 1), "tail"); $("tail").value = e.g(G.tail) - 1; });
 const play = () => { e.play(); setTimeout(show, 80); };
 $("play").onclick = play; $("step").onclick = () => { e.wake(); e.x.btn(9, 1); }; $("undo").onclick = undo; $("redo").onclick = redo;
 $("hear").onclick = () => e.hear(cur, e.c(cur, F.type) === 4 ? step : 0); $("del").onclick = () => remove(cur);

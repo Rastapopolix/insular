@@ -4,7 +4,7 @@
 #include "out.h"
 #include "save.h"
 #define X(n) __attribute__((export_name(#n), used))
-void syn_boot(float, int16_t *); void syn_run(float *, float *, uint32_t, uint32_t, float);
+void syn_boot(float, int16_t *, uint32_t); void syn_run(float *, float *, uint32_t, uint32_t, float, float, float);
 void ui_map(int); void ui_key(int, int); void ui_btn(int, int); void ui_enc(int, int); void ui_draw(void); int ui_carrying(void); uint16_t ui_pal(int); void ui_boot(void);
 extern uint8_t fb[], led_key[], led_btn[], host_on, host_wants;
 static float L[4096], R[4096], SR_ = 44100.f;
@@ -12,7 +12,7 @@ static uint32_t mq[64], mw; static uint8_t cb[256];
 void *memset(void *d, int c, __SIZE_TYPE__ n) { uint8_t *p = d; while (n--) *p++ = (uint8_t)c; return d; }
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { uint8_t *p = d; const uint8_t *q = s; while (n--) *p++ = *q++; return d; }
 void host_midi(uint32_t p) { if (mw < 64u) mq[mw++] = p; }
-X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536]; syn_boot(r, mem); } run_boot(r); }
+X(rate) void rate(float r) { SR_ = r; { static int16_t mem[65536 + 16384]; syn_boot(r, mem, sizeof mem); } run_boot(r); }
 /* the FM-1's flash sector, here: the page fills it before boot and keeps it when saved() moves on */
 static uint8_t sector[SV_LEN]; static uint32_t saves;
 int sv_host_read(uint8_t *b) { uint32_t i; for (i = 0; i < SV_LEN; i++) b[i] = sector[i]; return 1; }
@@ -30,7 +30,7 @@ X(render) void render(uint32_t n)
         uint32_t per = (uint32_t)run_step_frames, k = 3;
         run_block(32);
         while (k > 1 && per * k >= 32768u) k--;
-        syn_run(L + at, R + at, 32, per * k, (float)M.echo / 100.f);
+        syn_run(L + at, R + at, 32, per * k, (float)M.echo / 100.f, (float)M.verb / 100.f, (float)map_tail(&M) / 100.f);
     }
 }
 X(key) void key(int k, int d) { ui_key(k, d); }

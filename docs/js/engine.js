@@ -3,7 +3,7 @@
 export const HEAD = 12, CELL = 21, SIZE = HEAD + 128 * CELL;
 /* a cell's bytes (insular.h cell_t) and the map's */
 export const F = { type: 0, ports: 1, rate: 2, late: 3, note: 4, vel: 12, size: 13, walk: 14, net: 17, out: 18, och: 19, len: 20 };
-export const G = { bpm: 1, root: 2, scale: 3, echo: 4, home: 5, ink: 6, mclk: 7, cclk: 8, cin: 9 };
+export const G = { bpm: 1, root: 2, scale: 3, echo: 4, home: 5, ink: 6, mclk: 7, cclk: 8, cin: 9, verb: 10, tail: 11 };
 
 export async function engine(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`);

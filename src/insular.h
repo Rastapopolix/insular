@@ -14,7 +14,7 @@
 #define SCR 240
 enum { N_ = 1, E_ = 2, S_ = 4, W_ = 8 };                       /* ports */
 enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE */
-enum { W_FWD, W_BACK, W_PEND, W_RAND, W_COUNT };
+enum { W_FWD, W_BACK, W_PEND, W_RAND, W_ALL, W_COUNT };         /* ALL: every note at once, a chord */
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
 typedef struct {
@@ -28,10 +28,13 @@ typedef struct {
 typedef struct { uint8_t x, y, h, fresh; } sig_t;              /* h: N_ E_ S_ W_; fresh: born for this step, stands still */
 typedef struct {                                               /* what a project saves */
     uint8_t ver, bpm, root, scale, echo, home, ink, mclk;              /* home: the starter map it began as; mclk: MIDI clock out */
-    uint8_t cclk, cin, pad[2];                                 /* crow: the output that clocks (0 none); input 1 is the clock */
+    uint8_t cclk, cin;                                         /* crow: the output that clocks (0 none); input 1 is the clock */
+    uint8_t verb, tail;                                        /* the reverb's level, 0 .. 100; its length + 1 (0: TAIL_0) */
     cell_t c[NCELL];
 } map_t;
 typedef void (*note_fn)(int cell, int type, int midi, int vel);
+#define TAIL_0 50
+static inline int map_tail(const map_t *m) { return m->tail ? m->tail - 1 : TAIL_0; }
 extern map_t M;
 extern sig_t sig[NSIG];
 extern uint32_t nsig, gen;

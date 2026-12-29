@@ -161,7 +161,7 @@ static void shore(int phase256)
     int night = !ui_day, mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
         my = SH_FAR + 8 - 43 * (sh_sin(a16) * (16 - f) + sh_sin(a16 + 1) * f) / (127 * 16), dark = (int)(at < SH_DAY - at ? at : SH_DAY - at) / 4;
     const char *t = num(M.bpm);
-    text(msg_t ? msg : MAPNAME[map_no % NMAP], 1, 1, INK); if (!msg_t) text("2/2", 5 + tw(MAPNAME[map_no % NMAP]), 1, DIM); text(t, 120 - tw(t), 1, DIM);
+    text(msg_t ? msg : MAPNAME[map_no % NMAP], 1, 1, INK); if (!msg_t) text("3/3", 5 + tw(MAPNAME[map_no % NMAP]), 1, DIM); text(t, 120 - tw(t), 1, DIM);
     if (playing) for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
     fill(0, 9, 120, 1, INK);
     if (!night) stars = 0; else if (stars > dark) stars = dark;   /* (none by day; they come out as the moon rises, and go before it sets) */
@@ -210,6 +210,6 @@ static void shore(int phase256)
     if (sh_quiet < SH_FISH + SH_LEAP + SH_SPLASH) sh_quiet++;
     sh_fish();
     fill(0, 109, 120, 1, INK);
-    text("CITY", 2, 112, DIM); inv("SHORE", 34, 112);
+    text("CITY", 2, 112, DIM); text("AIR", 34, 112, DIM); inv("SHORE", 60, 112);
     for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; }
 }

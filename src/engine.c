@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The map: cells, signals, one step at a time. Integers only. After arcologies' keeper.lua and counters.lua. */
 #include "insular.h"
+#include "out.h"
 map_t M;
 sig_t sig[NSIG];
 uint32_t nsig, gen;
@@ -46,7 +47,7 @@ void cell_init(cell_t *c, int type)
 void map_clear(void)
 {
     int i;
-    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40;
+    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40; M.verb = M.tail = 0;
     for (i = 0; i < NCELL; i++) { cell_init(&M.c[i], T_NONE); ev_cell[i] = ev_die[i] = 0; }
 }
 void eng_rewind(void)
@@ -105,8 +106,19 @@ static void hit(int i, const sig_t *s, note_fn out)
     if (c->type == T_BELL) out(i, T_BELL, note_midi(c->note[0]), c->vel);
     if (c->type == T_COURT) {
         if (c->at >= c->size) c->at = 0;
-        out(i, T_COURT, note_midi(c->note[c->at]), c->vel);
-        court_next(c);
+        if (c->walk == W_ALL) {                                /* a chord: each pitch once; crow's outputs have one voice, so the first */
+            const int n = c->out == O_CROW || c->size < 1 ? 1 : c->size;
+            int j;
+            for (k = 0; k < n; k++) {
+                const int m = note_midi(c->note[k]);
+                for (j = 0; j < k && note_midi(c->note[j]) != m; j++) {}
+                if (j == k) out(i, T_COURT, m, c->vel);
+            }
+            c->at = 0;
+        } else {
+            out(i, T_COURT, note_midi(c->note[c->at]), c->vel);
+            court_next(c);
+        }
     }
     if (c->type == T_TUNNEL) {                                 /* out of every other tunnel on the same net */
         for (k = 0; k < NCELL; k++)
