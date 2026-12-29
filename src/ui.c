@@ -554,7 +554,7 @@ static void list(int i, const char *l, const char *v)          /* a choice, not 
     label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
     text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
 }
-static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 21, 31, 17, 31}};   /* the landmarks (shore.c), small */
+static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 31, 4, 31, 31}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
 static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
 {
