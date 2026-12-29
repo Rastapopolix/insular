@@ -39,7 +39,7 @@ void out_boot(void)
     for (i = 0; i < NOFF; i++) off_[i].kind = 0;
     for (i = 0; i < 4; i++) act_kind[i] = 0;
 }
-uint32_t out_step_ms(void) { return (uint32_t)(run_step_frames / 44.1f); }
+uint32_t out_step_ms(void) { return (uint32_t)(run_step_frames * 1000.f / run_rate()); }   /* at the host's rate (Andamento's 48 kHz, a browser's own) */
 
 /* ---- the text queue ---- */
 int crow_wants_(void) { return cqw != cqr; }

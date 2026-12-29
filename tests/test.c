@@ -193,5 +193,8 @@ int main(void){
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
     if(i%200==0){syn_run(L,R,512,20000,.9f,1.f,1.f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
     if(cur<0||cur>127){puts("FAIL cursor");return 1;}}
+  /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
+  run_boot(48000);M.bpm=60;run_block(32);if(out_step_ms()!=250){printf("FAIL 48 kHz: a 16th at 60 BPM is %u ms\n",(unsigned)out_step_ms());bad++;}else puts("ok   48 kHz: a 16th at 60 BPM is still 250 ms");
+  run_boot(44100);M.bpm=60;run_block(32);if(out_step_ms()!=250){puts("FAIL 44.1 kHz step");bad++;}
   printf("ok   300000 random moves, peak %.2f, map_t %zu B\n",pk,sizeof(map_t));
   puts(bad?"FAILED":"all passed");return bad;}
