@@ -10,7 +10,7 @@ Information (GPL-3.0): the map of cells and signals, and the order of a beat, co
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
-**Status: a first test build, not yet confirmed on an FM-1.** It compiles with JieLi's toolchain (GitHub Actions, every
+**Status: a test build.** It compiles with JieLi's toolchain (GitHub Actions, every
 push) and the whole firmware runs on a PC (`./test.sh`). Eight maps
 are saved on the FM-1, in one flash sector.
 
