@@ -186,6 +186,7 @@ static void say_drum(const cell_t *c, int n)                   /* a DRUM's note 
     static const char *const DR[4] = {"KICK", "SNARE", "WOOD", "HAT"};
     if (c->out == O_FM1 && c->och == SND_DRUM) say(DR[drum_of(note_midi(c->note[n]))]);
 }
+static void hear_as(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 1) << 8); }   /* a lantern by its chance */
 static void hear(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 0) << 8); }
 /* a new cell opens towards whatever already points at it, and lets the signal on to the right (or down) */
 static void place(void)
@@ -260,7 +261,7 @@ void ui_key(int k, int down)
     else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
     else if (BL[k] == 8) { next_cell(-1); return; }
     else if (BL[k] == 9) { next_cell(1); return; }
-    else { hear(cur); return; }
+    else { hear_as(cur); return; }
     cstep = 0; menu_ = 0; if (page > P_OUT) page = P_CELL;
 }
 void ui_btn(int b, int down)
@@ -421,8 +422,8 @@ void ui_enc(int e, int d)
     }
     if (!c->type) return;
     if (c->type == T_COURT && e == K_2) { cstep = lim(cstep + d, 0, c->size - 1); say_drum(c, cstep); hear(cur); return; }
-    if (e == K_3 && c->type != T_COURT && c->type != T_FOUNT) return;
-    if (e == K_4 && c->type != T_COURT && (c->type != T_FOUNT || fount_(c) == F_EVERY)) return;
+    if (e == K_3 && c->type != T_COURT && c->type != T_FOUNT && c->type != T_BELL) return;
+    if (e == K_4 && c->type != T_COURT && c->type != T_BELL && (c->type != T_FOUNT || fount_(c) == F_EVERY)) return;
     if (e == K_2 && c->type == T_TUNNEL) return;
     change(key);
     if (c->type == T_FOUNT) {
@@ -440,7 +441,9 @@ void ui_enc(int e, int d)
     else if (c->type == T_BELL) {
         if (e == K_1) { c->note[0] = (uint8_t)lim(c->note[0] + d, 0, 35); say_drum(c, 0); }
         if (e == K_2) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
-        hear(cur);
+        if (e == K_3) c->late = (uint8_t)lim(c->late + d, 0, 35 - c->note[0]);
+        if (e == K_4) c->walk = (uint8_t)lim(c->walk + 5 * FAR, 0, 100);
+        if (e == K_3 || e == K_4) hear_as(cur); else hear(cur);
     } else {
         if (e == K_1) { c->size = (uint8_t)lim(c->size + d, 1, NNOTE); if (cstep >= c->size) cstep = c->size - 1; }
         if (e == K_3) { c->note[cstep] = (uint8_t)lim(c->note[cstep] + d, 0, 35); say_drum(c, cstep); hear(cur); }
@@ -459,9 +462,9 @@ static void tidy(map_t *t)
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
         c->ports = c->type ? c->ports & 15 : 0;
-        c->rate = (uint8_t)lim(c->rate, 1, 64); c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
+        c->rate = (uint8_t)lim(c->rate, 1, 64); if (c->type != T_BELL) c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
         if (c->type != T_FOUNT || fount_(c) != F_TURING) for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
-        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
+        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); if (c->type != T_BELL) c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
         c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
         fount_fit(c); c->at = c->dir = 0;
     }
@@ -602,7 +605,7 @@ void ui_draw(void)
 {
     int phase256 = run_phase();
     static const char *const NAME[T_COUNT] = {"", "FOUNTAIN", "GATE", "LANTERN", "COURT", "BRIDGE", "WELL"};
-    static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND", "ALL"};
+    static const char *const WALK[W_COUNT] = {"FWD", "BACK", "PEND", "RAND", "ALL", "DRNK"};
     static const char *const RT[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     static const char *const TAB[NMAP] = {"STRT", "CRSS", "OVER", "EMPT"};
     const cell_t *c = carry >= 0 ? &carried : &M.c[cur];
@@ -670,7 +673,7 @@ void ui_draw(void)
         knob(2, "NOTE", notename(note_midi(c->note[cstep])), c->note[cstep] * 1000 / 35); list(3, "WALK", WALK[c->walk % W_COUNT]);
     } else {
         if (c->type == T_FOUNT) { knob(0, "RATE", num(c->rate), (c->rate - 1) * 1000 / 63); knob(1, "LATE", num(c->late), c->rate > 1 ? c->late * 1000 / (c->rate - 1) : 0); }
-        if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); }
+        if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); if (c->late || c->walk) { knob(2, "RNGE", num(c->late), c->late * 1000 / 35); knob(3, "VARY", num(c->walk), c->walk * 10); } }
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
         if (c->type == T_FOUNT) {
             static const char *const MD[F_COUNT] = {"EVRY", "EUCL", "TRNG", "RAND", "SPIN"};
@@ -683,7 +686,8 @@ void ui_draw(void)
             else list(3, "WAY", c->vel == 2 ? "BACK" : "ON");
         } else {
             if (c->type == T_WELL) { knob(0, "FILL", num(c->rate), (c->rate - 2) * 1000 / 14); knob(1, "POUR", num(c->late + 1), c->late * 1000 / 7); }
-            large(c, KC(c->type), sh_lit[cur]);
+            if (c->type != T_BELL) large(c, KC(c->type), sh_lit[cur]);
+            else if (!c->late && !c->walk) { sh_draw(c, 79, 23, 2, KC(T_BELL), sh_lit[cur]); fill(73, 43, 34, 1, KC(T_BELL)); label(2, "RNGE"); label(3, "VARY"); }   /* (its picture, where both are 0) */
         }
     }
     dash(50);

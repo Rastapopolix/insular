@@ -49,6 +49,7 @@ static int lim_(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 void fount_fit(cell_t *c)
 {
     if (c->type == T_WELL) { c->rate = (uint8_t)lim_(c->rate, 2, 16); c->late = (uint8_t)lim_(c->late, 0, 7); if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1); }
+    if (c->type == T_BELL) { c->late = (uint8_t)lim_(c->late, 0, 35); c->walk = (uint8_t)lim_(c->walk, 0, 100); }
     if (c->type != T_FOUNT) return;
     c->net = (uint8_t)(fount_(c) + 1);
     switch (fount_(c)) {
@@ -76,7 +77,13 @@ void cell_turn(cell_t *c, int type)                            /* what a fountai
     if (c->type == T_FOUNT && fount_(c) != F_EVERY) { fount_mode(c, F_EVERY); }
     if (type == T_FOUNT || c->type == T_FOUNT) c->net = 1;
     if (type == T_WELL || c->type == T_WELL) { c->rate = type == T_WELL ? 4 : 8; c->late = 0; }
+    if (type == T_BELL || c->type == T_BELL) c->late = c->walk = 0;
     c->type = (uint8_t)type; c->at = c->dir = 0;
+}
+void bell_note(const cell_t *c, int *midi, int *vel)
+{
+    *midi = note_midi(lim_(c->note[0] + (c->late ? (int)rnd(c->late + 1u) : 0), 0, 35));
+    *vel = c->walk ? lim_(c->vel - c->vel * (int)rnd(c->walk + 1u) / 100, 1, 127) : c->vel;
 }
 /* does fountain c run at this step, and out of which ports: 0 none. TURING turns its loop over as it goes */
 static int fount_run(cell_t *c)
@@ -135,7 +142,7 @@ static void emit_open(int i, int except)
 }
 static void court_next(cell_t *c)
 {
-    int n = c->size < 1 ? 1 : c->size;
+    int n = c->size < 1 ? 1 : c->size, k;
     switch (c->walk) {
     case W_BACK: c->at = (uint8_t)((c->at + n - 1) % n); break;
     case W_PEND:
@@ -144,6 +151,10 @@ static void court_next(cell_t *c)
         if (c->at == 0) c->dir = 0;
         c->at = (uint8_t)(c->at + (c->dir ? -1 : 1)); break;
     case W_RAND: c->at = (uint8_t)rnd((uint32_t)n); break;
+    case W_DRUNK:                                              /* a step either way, or none; back in at the ends */
+        k = (int)rnd(5); k = k < 2 ? -1 : k < 4 ? 1 : 0;
+        if (n < 2) k = 0; else if (c->at + k < 0 || c->at + k >= n) k = -k;
+        c->at = (uint8_t)(c->at + k); break;
     default: c->at = (uint8_t)((c->at + 1) % n);
     }
     if (c->at >= n) c->at = 0;
@@ -161,7 +172,7 @@ static void hit(int i, const sig_t *s, note_fn out)
     }
     if (c->type == T_FOUNT) return;                            /* nothing goes into a fount */
     ev_cell[i] = 8;
-    if (c->type == T_BELL) out(i, T_BELL, note_midi(c->note[0]), c->vel);
+    if (c->type == T_BELL) { int m, v; bell_note(c, &m, &v); out(i, T_BELL, m, v); }
     if (c->type == T_COURT) {
         if (c->at >= c->size) c->at = 0;
         if (c->walk == W_ALL) {                                /* a chord: each pitch once; crow's outputs have one voice, so the first */

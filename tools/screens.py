@@ -22,7 +22,7 @@ int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": t
  sv_boot();ui_map(0);calm();ui_goto(2*16+6);ui_btn(B_PLAY,1);go(3300);shot("screen-court");
  ui_btn(B_PLAY,1);go(20);ui_map(1);calm();ui_goto(3*16+7);ui_btn(B_PLAY,1);go(4200);shot("screen-gate");
  ui_btn(B_PLAY,1);go(20);ui_map(2);calm();ui_goto(16+9);ui_btn(B_PLAY,1);go(5200);shot("screen-bridge");
- ui_btn(B_PLAY,1);go(20);ui_map(0);calm();ui_goto(2*16);shot("screen-fountain");ui_goto(2*16+3);shot("screen-lantern");
+ ui_btn(B_PLAY,1);go(20);ui_map(0);calm();ui_goto(2*16);shot("screen-fountain");ui_goto(2*16+3);shot("screen-lantern");{map_t k=M;ui_enc(K_3,7);ui_enc(K_4,6);calm();shot("screen-chance");M=k;}
  ui_btn(B_OCTU,1);calm();shot("screen-help");ui_enc(K_1,1);shot("help-knob");ui_btn(B_OCTU,0);
  ui_goto(4*16+10);shot("screen-open");
  ui_goto(2*16+6);ui_btn(B_ENV,1);ui_enc(K_1,3);calm();shot("screen-jf");ui_enc(K_1,-1);ui_enc(K_2,2);calm();shot("screen-crow");ui_enc(K_1,-2);ui_enc(K_2,1);calm();shot("screen-pad");ui_enc(K_2,5);shot("snd-drum");ui_enc(K_2,-5);ui_btn(B_ENV,1);ui_enc(K_4,4);calm();shot("screen-all");ui_enc(K_4,-4);ui_btn(B_ENV,1);ui_enc(K_1,2);

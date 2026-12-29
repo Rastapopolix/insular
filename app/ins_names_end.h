@@ -78,6 +78,7 @@
 #undef syn_run
 #undef syn_note
 #undef syn_play
+#undef bell_note
 #undef ui_mode
 #undef ui_kind
 #undef cell_turn

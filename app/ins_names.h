@@ -78,6 +78,7 @@
 #define syn_run ins_syn_run
 #define syn_note ins_syn_note
 #define syn_play ins_syn_play
+#define bell_note ins_bell_note
 #define ui_mode ins_ui_mode
 #define ui_kind ins_ui_kind
 #define cell_turn ins_cell_turn
