@@ -24,10 +24,10 @@
 static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail)};
 #define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
 static const uint8_t USES[T_COUNT][14] = {                     /* what each cell keeps: places in cell_t */
-    {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len)},
+    {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len), AT(late), AT(walk)},
     {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len)}, {AT(net)}, {AT(rate), AT(late)}};
-static const uint8_t NUSE[T_COUNT] = {0, 12, 0, 5, 14, 1, 2};
-static uint32_t keeps(const cell_t *c) { return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain as ever) */
+static const uint8_t NUSE[T_COUNT] = {0, 12, 0, 7, 14, 1, 2};
+static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->late || c->walk ? 7u : 5u; return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain or lantern as ever) */
 #define REC_MAX (1u + sizeof HEAD_ + NCELL * 17u)
 _Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");

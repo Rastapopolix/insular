@@ -10,7 +10,7 @@ const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 
   ["Pentatonic", [0, 2, 4, 7, 9]], ["Minor pentatonic", [0, 3, 5, 7, 10]], ["Hirajoshi", [0, 2, 3, 7, 8]], ["Whole tone", [0, 2, 4, 6, 8, 10]],
   ["Chromatic", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]], ["Mixolydian", [0, 2, 4, 5, 7, 9, 10]], ["Phrygian", [0, 1, 3, 5, 7, 8, 10]], ["Harmonic minor", [0, 2, 3, 5, 7, 8, 11]], ["Locrian", [0, 1, 3, 5, 6, 8, 10]], ["Melodic minor", [0, 2, 3, 5, 7, 9, 11]],
   ["Blues", [0, 3, 5, 6, 7, 10]], ["Half-whole diminished", [0, 1, 3, 4, 6, 7, 9, 10]], ["Whole-half diminished", [0, 2, 3, 5, 6, 8, 9, 11]], ["Miyako-bushi", [0, 1, 5, 7, 8]], ["Yo", [0, 2, 5, 7, 9]], ["Iwato", [0, 1, 5, 6, 10]], ["Kumoi", [0, 2, 3, 7, 9]], ["Ryukyu", [0, 4, 5, 7, 11]], ["Min'yo", [0, 3, 5, 7, 10]], ["User (set on the FM-1)", [0, 2, 4, 5, 7, 9, 11]]];   /* as engine.c SCALE */
-const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4],
+const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once", "Drunk"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4],
   MODE = ["", "Every rate", "Euclid", "Turing", "Random ports", "Spin"], AMOUNT = [null, null, ["Hits", 1, 64, 0], ["Change %", 0, 100, 1], ["Odds %", 5, 100, 0], ["Way (1 on, 2 back)", 1, 2, 0]]   /* a fountain's: net is its mode, vel the amount, a TURING's one more than it says */;
 
 /* a map as text: the header's ten bytes (twelve when it has a reverb), then a place and its cell for each cell; base64url. Links, files and the library use it */
@@ -47,7 +47,7 @@ const noteName = (d) => { const [, s] = SCALES[e.g(G.scale) % SCALES.length], m 
 const opts = (a, v) => a.map((t, i) => `<option value="${i}"${i === v ? " selected" : ""}>${t}</option>`).join("");
 const num = (id, label, v, lo, hi, st = 1) => `<label class="fld">${label}<input type="number" id="f-${id}" data-f="${id}" value="${v}" min="${lo}" max="${hi}" step="${st}"></label>`;
 const sel = (id, label, a, v) => `<label class="fld">${label}<select id="f-${id}" data-f="${id}">${opts(a, v)}</select></label>`;
-const LIM = { rate: [1, 64], late: [0, 63], vel: [5, 125], size: [1, 8], walk: [0, 4], net: [1, 8], out: [0, 4], och: [0, 16], len: [1, 64], note: [0, 35] };
+const LIM = { rate: [1, 64], late: [0, 63], vel: [5, 125], size: [1, 8], walk: [0, 5], range: [0, 35], vary: [0, 100], net: [1, 8], out: [0, 4], och: [0, 16], len: [1, 64], note: [0, 35] };
 let drawn = "";
 function show() {
   const t = e.c(cur, F.type), g = (k) => e.c(cur, F[k]);
@@ -70,6 +70,7 @@ function show() {
     if (t === 3 || t === 4) {
       const o = g("out"), voices = !o ? SND : o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
       h = `<div class="notes" id="notes" style="${t === 3 ? "grid-template-columns:1fr" : ""}">${Array.from({ length: t === 3 ? 1 : 8 }, (_, i) => `<div data-n="${i}" class="${t === 4 && i >= g("size") ? "off" : ""} ${i === step || t === 3 ? "on" : ""}" role="slider" tabindex="0" aria-label="Note ${i + 1}" aria-valuemin="0" aria-valuemax="35"><i></i><span></span></div>`).join("")}</div>`;
+      if (t === 3) h += `<div class="row">${num("range", "Range", g("late"), 0, 35)}${num("vary", "Vary %", g("walk"), 0, 100, 5)}</div>`;
       if (t === 4) h += `<div class="row">${num("size", "Size", g("size"), 1, 8)}${sel("walk", "Walk", WALK, g("walk"))}</div>`;
       h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || HELD.includes(g("och")) ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
     }
@@ -86,7 +87,7 @@ $("fields").addEventListener("input", (ev) => {
   if (k === "pour") return edit(() => e.setC(cur, F.late, clamp(ev.target.value, 1, Math.min(8, e.c(cur, F.rate))) - 1), `pour${cur}`);
   if (k === "rate" && e.c(cur, F.type) === 6) return edit(() => { const n = clamp(ev.target.value, 2, 16); e.setC(cur, F.rate, n); e.setC(cur, F.late, Math.min(e.c(cur, F.late), n - 1)); }, `rate${cur}`);
   const v = clamp(ev.target.value, ...LIM[k]);
-  edit(() => { e.setC(cur, F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); if (k === "rate" && e.c(cur, F.net) === 2) e.setC(cur, F.vel, Math.min(e.c(cur, F.vel), v)); }, `${k}${cur}`);
+  edit(() => { e.setC(cur, k === "range" ? F.late : k === "vary" ? F.walk : F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); if (k === "rate" && e.c(cur, F.net) === 2) e.setC(cur, F.vel, Math.min(e.c(cur, F.vel), v)); }, `${k}${cur}`);
 });
 $("fields").addEventListener("change", () => { document.activeElement?.blur?.(); drawn = ""; show(); });
 const setNote = (n, v) => { v = clamp(v, 0, 35); if (v === e.c(cur, F.note + n)) return; step = n; edit(() => e.setC(cur, F.note + n, v), `n${cur}.${n}`); if (!e.playing()) e.hear(cur, e.c(cur, F.type) === 4 ? n : 0); };

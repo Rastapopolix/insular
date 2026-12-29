@@ -60,7 +60,8 @@ void run_block(uint32_t n)
         else if (c == C_REWIND) { eng_rewind(); pc = 0; acc = 0; }
         else if (c < 0x8000u) {
             const cell_t *k = &M.c[c & 127u];
-            if (k->type == T_BELL || k->type == T_COURT) out_note((int)(c & 127u), k->type, note_midi(k->note[c >> 8 & 7u]), k->vel);
+            if (k->type == T_BELL && (c >> 8 & 7u)) { int m, v; bell_note(k, &m, &v); out_note((int)(c & 127u), T_BELL, m, v); }   /* (as a signal would play it) */
+            else if (k->type == T_BELL || k->type == T_COURT) out_note((int)(c & 127u), k->type, note_midi(k->note[c >> 8 & 7u]), k->vel);
         }
     }
     if (reset_) { reset_ = 0; eng_rewind(); pc = 0; acc = 0; }
