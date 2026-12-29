@@ -4,7 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-void syn_boot(float,int16_t*);static int16_t mem[65536]; void syn_run(float*,float*,uint32_t,uint32_t,float);
+#include <math.h>
+void syn_boot(float,int16_t*,uint32_t);static int16_t mem[65536+16384]; void syn_run(float*,float*,uint32_t,uint32_t,float,float,float);
 void ui_map(int); void ui_boot(void); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
 extern int cur; extern uint8_t ev_cell[],ui_look,ui_day,host_wants,fb[]; uint32_t ui_rgb(int);
 static int inkd(int v){return ui_rgb(v)==ui_rgb(1);}   /* (a dot in the ink, whichever byte it is) */
@@ -24,7 +25,7 @@ static void crow(void){uint8_t b[65];uint32_t n;log_[0]=0;while((n=crow_take_(b,
 const char ui_build[]="TEST";static uint8_t chip_[SV_LEN];static int wr;                     /* the sector */
 int sv_host_read(uint8_t*b){memcpy(b,chip_,SV_LEN);return 1;}int sv_host_write(const uint8_t*b){memcpy(chip_,b,SV_LEN);wr++;return 1;}
 static void yes(const char*n,int ok){printf("%s %s\n",ok?"ok  ":"FAIL",n);if(!ok)bad=1;}
-static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rate=1+rand()%64;c->late=rand()%c->rate;for(k=0;k<8;k++)c->note[k]=rand()%36;c->vel=1+rand()%127;c->size=1+rand()%8;c->walk=rand()%4;c->net=1+rand()%8;c->out=O_MIDI;c->och=1+rand()%16;c->len=1+rand()%64;}
+static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rate=1+rand()%64;c->late=rand()%c->rate;for(k=0;k<8;k++)c->note[k]=rand()%36;c->vel=1+rand()%127;c->size=1+rand()%8;c->walk=rand()%W_COUNT;c->net=1+rand()%8;c->out=O_MIDI;c->och=1+rand()%16;c->len=1+rand()%64;}
 /* what a map sounds like and shows: each cell's own values */
 static int same(const map_t*a,const map_t*b){int i;if(memcmp((char*)a+1,(char*)b+1,9))return 0;for(i=0;i<128;i++){const cell_t*x=a->c+i,*y=b->c+i;if(x->type!=y->type||x->ports!=y->ports)return 0;
  if(x->type==T_FOUNT&&(x->rate!=y->rate||x->late!=y->late))return 0;if(x->type==T_TUNNEL&&x->net!=y->net)return 0;
@@ -48,6 +49,24 @@ static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN
   keep[12]=2;c=~0u;for(k=0;k<SV_LEN;k++){c^=k>=8&&k<12?0:keep[k];for(j=0;j<8;j++)c=c&1?c>>1^0xEDB88320u:c>>1;}c=~c;for(k=0;k<4;k++)keep[8+k]=c>>8*k;memcpy(chip_,keep,SV_LEN);sv_boot();
   yes("  a later format is never written over",sv_put(1,&M,1)==SV_NEWER);}
  memset(chip_,255,SV_LEN);sv_boot();wr=0;}
+/* the FM-1's own sounds: PAD, a court's chord, the reverb, ENV and AIR */
+static float loud(int blocks){static float L[512],R[512];float e=0;int i;while(blocks--){syn_run(L,R,512,20000,0,(float)M.verb*.01f,(float)map_tail(&M)*.01f);for(i=0;i<512;i++)e+=L[i]*L[i]+R[i]*R[i];}return e;}
+static int nh,hm[16];static void heard(int c,int t,int m,int v){(void)c;(void)t;(void)v;if(nh<16)hm[nh++]=m;}
+void syn_pad(int,int,int,uint32_t);
+static void sounds(void)
+{
+  int i,k;float a,b;cell_t*c;map_t m;
+  ui_boot();ui_map(0);out_off_all();loud(400);
+  syn_pad(40,60,100,2000);a=loud(4);loud(80);b=loud(4);yes("PAD swells",b>a*4);loud(60);a=loud(4);yes("  and holds",a>b*.6f);loud(400);yes("  then ends: silence",loud(4)<1e-6f);
+  for(i=0;i<20;i++)syn_pad(i,40+i,127,20000);{static float L[512],R[512];float pk=0;for(k=0;k<300;k++){syn_run(L,R,512,20000,.9f,1.f,1.f);for(i=0;i<512;i++){float q=fabsf(L[i])>fabsf(R[i])?fabsf(L[i]):fabsf(R[i]);if(!(q<pk))pk=q;}}yes("20 long pads, echo and reverb full: never past 1",pk<=1.01f);}
+  out_off_all();loud(400);M.verb=0;for(k=0;k<3000&&loud(4)>0;k++);yes("  STOP, and it all dies away",loud(4)<1e-9f);
+  M.verb=60;M.tail=101;syn_note(40,T_BELL,60,100);loud(300);a=loud(40);M.verb=0;out_off_all();for(k=0;k<3000&&loud(4)>0;k++);syn_note(40,T_BELL,60,100);loud(300);b=loud(40);M.tail=0;yes("the reverb rings on",a>b*4+1e-5f);
+  map_clear();put(5,2,T_FOUNT,E_)->rate=16;cur=2*16+6;c=&M.c[cur];cell_init(c,T_COURT);c->ports=15;c->size=4;c->walk=W_ALL;c->note[0]=0;c->note[1]=2;c->note[2]=4;c->note[3]=2;nh=0;eng_rewind();for(i=0;i<4;i++)eng_step(heard);
+  yes("WALK ALL: a chord, each pitch once",nh==3&&hm[0]!=hm[1]&&hm[1]!=hm[2]);c->out=O_CROW;nh=0;eng_rewind();for(i=0;i<4;i++)eng_step(heard);yes("  on crow, its first note",nh==1);c->out=O_FM1;
+  c->och=0;c->len=2;ui_btn(B_ENV,1);ui_enc(K_2,1);yes("ENV: PAD, held for 8",c->och==SND_PAD&&c->len==8);ui_draw();ui_enc(K_1,1);yes("  OUT to MIDI: channel 1",c->out==O_MIDI&&c->och==1);ui_enc(K_1,-1);yes("  and back: FM",c->och==SND_FM);ui_enc(K_2,9);ui_btn(B_ENV,1);
+  ui_btn(B_GLO,1);ui_btn(B_GLO,1);ui_enc(K_1,8);ui_enc(K_2,-4);ui_draw();yes("AIR: the reverb and its tail",M.verb==40&&map_tail(&M)==30);ui_btn(B_GLO,1);ui_btn(B_GLO,1);
+  m=M;sv_put(8,&M,1);ui_map(1);yes("  another map has none",!M.verb&&!M.tail);yes("  saved and back",sv_get(8,&m)&&m.verb==40&&map_tail(&m)==30&&m.c[2*16+6].och==SND_PAD&&m.c[2*16+6].walk==W_ALL);ui_map(0);out_off_all();
+}
 int main(void){
   static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
   map_clear();put(0,0,1,E_)->rate=16;put(3,0,3,W_|E_);put(7,0,3,W_);run(20);is("distance is time","2:3,0 6:7,0 18:3,0 ");
@@ -56,7 +75,7 @@ int main(void){
   map_clear();put(0,0,1,E_)->rate=99;put(3,0,3,N_);run(9);is("a closed port is a wall","");
   map_clear();put(0,1,1,E_)->rate=4;put(2,1,2,N_|S_);put(4,1,3,W_);put(2,3,3,N_);put(2,0,1,S_)->rate=99;run(9);is("gate: a shut side turns it","2:2,3 3:4,1 7:4,1 ");
   map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("bridge, same net only","3:7,5 ");
-  syn_boot(44100,mem);run_boot(44100);out_boot();own_boot();
+  syn_boot(44100,mem,sizeof mem);run_boot(44100);out_boot();own_boot();
   /* one cell, 60 BPM: a 16th = 250 ms */
 #define ONE(ty,o,k) map_clear();M.bpm=60;run_block(32);put(0,0,1,E_)->rate=99;c=put(1,0,ty,W_);c->note[0]=c->note[1]=5;c->out=o;c->och=k;c->len=2;c->vel=127
   ONE(3,O_MIDI,3);M.mclk=0;log_[0]=0;run_cmd(C_PLAY);ms(400);is("MIDI on (ch 3, C4)","92.48.127 ");log_[0]=0;ms(200);is("MIDI off after LEN 2 = 500 ms","82.48.0 ");run_cmd(C_PLAY);ms(5);
@@ -94,7 +113,7 @@ int main(void){
   {extern uint8_t fb[];static uint8_t was[14400];int k,ok,moved=0,boat=0;  /* the landmarks and SHORE */
    ui_map(0);M.cin=0;cur=2*16+3;for(k=0;k<60;k++)ui_draw();ok=!inkd(fb[21*120+90]);ev_cell[cur]=8;ui_draw();ok=ok&&inkd(fb[21*120+90]);for(k=0;k<40;k++)ui_draw();ok=ok&&!inkd(fb[21*120+90]);
    printf("%s the lantern: dark, lit as a signal passes, dark again\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
-   for(k=0;k<2;k++)ui_btn(B_GLO,1);ui_draw();memcpy(was,fb,14400);ui_draw();ok=!memcmp(was,fb,14400)&&fb[58*120+60]==1;printf("%s SHORE: still while stopped\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   for(k=0;k<3;k++)ui_btn(B_GLO,1);ui_draw();memcpy(was,fb,14400);ui_draw();ok=!memcmp(was,fb,14400)&&fb[58*120+60]==1;printf("%s SHORE: still while stopped\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    run_cmd(C_PLAY);for(k=0;k<200;k++){ms(33);ui_draw();moved+=memcmp(was,fb,14400)!=0;for(i=62;i<96;i++)for(j=40;j<60;j++)if(fb[i*120+j]==1&&fb[i*120+j+1]==1&&fb[i*120+j+2]==1&&fb[i*120+j+3]==1&&fb[i*120+j+4]==1&&fb[i*120+j+5]==1)boat++;}
    run_cmd(C_PLAY);run_block(32);ok=moved>50&&boat;printf("%s  playing, the signals walk it, and one crosses by boat\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    {static const char*const SUN[15]={"       #       ","       #       ","               ","   # ##### #   ","    ##   ##    ","   ##     ##   ","   #       #   ","## #       # ##","   #       #   ","   ##     ##   ","    ##   ##    ","   # ##### #   ","               ","       #       ","       #       "};   /* LANDSCAPE's, as its own code draws it */
@@ -127,22 +146,22 @@ int main(void){
 
    chip_[14]=0x7f;chip_[0]^=1;ui_boot();yes("  a sector of something else: Insular's own start",!ui_look&&!ui_day&&!M.mclk&&!M.cclk&&!M.cin&&Own.accel&&Own.zero==48);wr=0;held();ui_btn(B_SAVE,1);ok=!wr;ui_btn(B_SAVE,1);yes("  SAVE there asks first",ok&&wr==1);
    for(k=0;k<9;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ui_draw();ok=fb[13*120]!=1;ui_enc(K_1,1);ui_draw();ui_enc(K_1,1);ui_draw();ui_btn(B_OCTD,1);ui_draw();yes("  ABOUT and back",ok&&row_at()==SU_ABOUT);p=M.c[cur].ports;ui_btn(B_SEL,1);ui_draw();yes("  a port's button: to the map, and opens nothing",row_at()==255&&M.c[cur].ports==p);
-   {uint8_t was=M.scale,seen[NSCALES]={0};ui_btn(B_GLO,1);ui_enc(K_3,-99);for(n=k=0;k<NSCALES;k++){n+=!seen[M.scale]++;ui_draw();ui_enc(K_3,1);}yes("23 scales and USER on the knob, each once",n==NSCALES);M.scale=SC_USER;M.root=2;cur=5;ui_key(9,1);ok=scale_()[0]==7;ui_key(12,1);yes("  USER: the root stays, a key puts a note in, the cursor stays",ok&&scale_()[0]==8&&cur==5);ui_draw();{extern uint8_t led_key[];yes("    the keys show them",led_key[9]==2&&led_key[12]==1&&!led_key[10]);}ui_key(12,1);M.root=0;M.scale=was;ui_btn(B_GLO,1);ui_btn(B_GLO,1);}
-   for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;ui_btn(B_GLO,1);ui_btn(B_GLO,1);
+   {uint8_t was=M.scale,seen[NSCALES]={0};ui_btn(B_GLO,1);ui_enc(K_3,-99);for(n=k=0;k<NSCALES;k++){n+=!seen[M.scale]++;ui_draw();ui_enc(K_3,1);}yes("23 scales and USER on the knob, each once",n==NSCALES);M.scale=SC_USER;M.root=2;cur=5;ui_key(9,1);ok=scale_()[0]==7;ui_key(12,1);yes("  USER: the root stays, a key puts a note in, the cursor stays",ok&&scale_()[0]==8&&cur==5);ui_draw();{extern uint8_t led_key[];yes("    the keys show them",led_key[9]==2&&led_key[12]==1&&!led_key[10]);}ui_key(12,1);M.root=0;M.scale=was;for(k=0;k<3;k++)ui_btn(B_GLO,1);}
+   for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<3;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();fuzz=1;ui_boot();srand(1);
+  saves();sounds();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;
-   ui_btn(B_GLO,1);ui_enc(K_SELECT,1);ok=ok&&M.home==1;for(k=0;k<2;k++)ui_btn(B_GLO,1);
+   ui_btn(B_GLO,1);ui_enc(K_SELECT,1);ok=ok&&M.home==1;for(k=0;k<3;k++)ui_btn(B_GLO,1);
    printf("%s PRESETS across, ALGORITHM down, SELECT the kind of cell; on CITY SELECT the map\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    ui_map(0);cur=2*16;for(k=0;k<60;k++)ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n0+=inkd(fb[i*120+j]);ev_cell[cur]=8;ui_draw();for(i=15;i<23;i++)for(j=80;j<102;j++)n1+=inkd(fb[i*120+j]);
    ok=!n0&&n1>20;for(k=0;k<40;k++)ui_draw();for(n1=0,i=15;i<23;i++)for(j=80;j<102;j++)n1+=inkd(fb[i*120+j]);ok=ok&&!n1;
    printf("%s the fountain: its water leaps as a signal leaves, and drops back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   for(i=0;i<300000;i++){int r=rand()%20;if(r<8)ui_key(rand()%27,1);else if(r<13){int b=rand()%14;ui_btn(b,1);if(rand()%8)ui_btn(b,0);if(b==B_HOME&&rand()%9==0)held();}else ui_enc(rand()%7,rand()%9-4);
     if(i%7==0)crow_here=rand()%9>0;if(i%50==0)run_pulse_in(i);if(i%3==0)run_block(32*(1+rand()%200));if(i%5==0){uint8_t b[64];crow_take_(b,64);}if(i%40==0)ui_draw();
-    if(i%200==0){syn_run(L,R,512,20000,.9f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
+    if(i%200==0){syn_run(L,R,512,20000,.9f,1.f,1.f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
     if(cur<0||cur>127){puts("FAIL cursor");return 1;}}
   printf("ok   300000 random moves, peak %.2f, map_t %zu B\n",pk,sizeof(map_t));
   puts(bad?"FAILED":"all passed");return bad;}

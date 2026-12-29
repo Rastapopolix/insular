@@ -7,6 +7,8 @@
 enum { O_FM1, O_MIDI, O_CROW, O_JF, O_WS, O_COUNT };
 /* CROW's och: 1V/oct on one output and a pulse (or an envelope, E) on the next; or a pulse alone */
 enum { CR_12, CR_34, CR_12E, CR_34E, CR_T1, CR_T2, CR_T3, CR_T4, CR_COUNT };
+/* FM-1's och: the sound. FIXED: only add to the end (saved) */
+enum { SND_FM, SND_PAD, SND_COUNT };
 extern uint8_t crow_here;                                      /* the host's: a crow is connected */
 void out_boot(void);
 void out_note(int cell, int type, int midi, int vel);          /* eng_step's note_fn */

@@ -120,9 +120,9 @@ int main(void)
     /* help: OCT+ held. Every card fits; what is touched does nothing; a tap is still the octave */
     { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL}; int p, k, id, n = 0, wrong = 0, seen = 0;
       static const uint8_t ins_SCALE_[8] = {7, 7, 7, 7, 5, 5, 5, 6}; ui_map(3);
-      for (p = 0; p < 7; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
+      for (p = 0; p < 8; p++) for (k = 0; k < 6; k++) for (id = 0; id < 35; id++) {
           if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
-          ins_page = p >= 5 ? 0 : p; ins_carry = p == 5 ? 0 : -1; ins_menu_ = p == 6; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
+          ins_page = p >= 6 ? 0 : p; ins_carry = p == 6 ? 0 : -1; ins_menu_ = p == 7; ins_M.c[ins_cur].type = (uint8_t)KIND[k];
           hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }
@@ -133,7 +133,7 @@ int main(void)
       ok("  nothing touched does anything", !memcmp(&was, &ins_M, sizeof was) && ins_cur == 2 * 16 + 3 && !playing && !hp_show() && !ins_page);
       btn(1); ok("  tapped: the notes an octave up", ins_M.c[ins_cur].note[0] == was.c[ins_cur].note[0] + ins_SCALE_[ins_M.scale & 7]); btn(0); ok("  OCT-: back", !memcmp(&was, &ins_M, sizeof was)); ui_map(0); ui_goto(15); }
     /* a street of our own: GLO, SELECT to EMPTY, REC, PRESETS along, SELECT to LANTERN, REC, ENV, OUT to JF */
-    btn(7); enc(0, 3); btn(7); btn(7); btn(13); enc(6, 1); enc(0, 2); btn(13);
+    btn(7); enc(0, 3); btn(7); btn(7); btn(7); btn(13); enc(6, 1); enc(0, 2); btn(13);
     ok("a fountain and a lantern placed", ins_M.c[49].type == T_FOUNT && ins_M.c[50].type == T_BELL);
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
     ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);

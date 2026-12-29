@@ -113,12 +113,16 @@ static int crow_wants(void) { return crow_wants_(); }
 static uint32_t crow_take(uint8_t *b, uint32_t max) { return crow_take_(b, max); }
 static void crow_in(const uint8_t *b, uint32_t n) { crow_in_(b, n); }
 
-extern uint8_t _resource_start[];     /* the audio working arena (app.ld): the echo's 128 KB of its 139 at least, as Soft Wax's delay */
+extern uint8_t _resource_start[], _resource_end[];   /* the audio working arena (app.ld): the echo's 128 KB of its 139 at least; then the reverb's 32, if the image left them */
 static uint32_t ins_master = 1024u;
 static void app_boot_settings(void) { ux.bg = 0; ux.theme = ux.text = ux.ink = ui_pal(1); }
 static void app_boot_clock(uint32_t mhz) { (void)mhz; }
 static void app_boot_splash(void) { lcd_fill(0, 0, 240, 240, 0); }
-static void app_boot_state(void) { run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)(((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u)); out_boot(); ui_boot(); }
+static void app_boot_state(void)
+{
+    const uintptr_t a = ((uintptr_t)_resource_start + 15u) & ~(uintptr_t)15u;
+    run_boot(44100.0f); ins_syn_boot(44100.0f, (int16_t *)a, (uint32_t)((uintptr_t)_resource_end - a)); out_boot(); ui_boot();
+}
 static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}
@@ -235,7 +239,7 @@ static void app_audio_block(int32_t *out, uint32_t n, uint32_t t_out)
     run_block(n);
     per = (uint32_t)run_step_frames;
     while (k > 1u && per * k >= 32768u) k--;            /* the echo: 3, 2 or 1 sixteenths, as its line is long enough */
-    ins_syn_run(ins_l, ins_r, n, per * k, (float)M.echo * 0.01f);
+    ins_syn_run(ins_l, ins_r, n, per * k, (float)M.echo * 0.01f, (float)M.verb * 0.01f, (float)map_tail(&M) * 0.01f);
     for (i = 0; i < n; i++) {
         out[2u * i] = (int32_t)(ins_l[i] * vol);
         out[2u * i + 1u] = (int32_t)(ins_r[i] * vol);

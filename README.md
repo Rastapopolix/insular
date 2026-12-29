@@ -63,7 +63,7 @@ sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where not
 ## Files
 `src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/shore.c` the
 cells as Tessera's landmarks, and SHORE;
-`src/synth.c` the voice and echo; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
+`src/synth.c` the voices, echo and reverb; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
 `src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.
 
 Identity `FM-1_467` ("INS" on a phone's keys): not checked against every other firmware's.

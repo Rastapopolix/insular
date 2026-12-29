@@ -21,7 +21,7 @@
 #define SV_TAIL 32u                                            /* the FM-1's own settings, at the end (sv_tail) */
 #define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
 #define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
-static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin)};
+static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail)};
 #define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
 static const uint8_t USES[T_COUNT][14] = {                     /* what each cell keeps: places in cell_t */
     {0}, {AT(rate), AT(late)}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len)},
