@@ -107,6 +107,7 @@ static const uint8_t FD_0[16] = {TO_VOICE, TO_VOICE + 1, TO_VOICE + 2, TO_VOICE 
 static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
 #include "host.c"
 #include "faders.c"
+void ui_cc(int from, int cc, int v) { fd_heard(from, cc, v); }   /* a CC in, for what is outside this unit */
 static int notes_(const cell_t *c) { return c->type == T_BELL || c->type == T_COURT; }
 static uint8_t last_dev;                                       /* a new cell plays to the device the last one was sent to */
 /* ---- the saved maps (save.c). On CITY, SELECT goes on past the starter maps to places 1 .. 8: one with a map brings it
