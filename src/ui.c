@@ -591,12 +591,21 @@ static void val(int i, const char *v, int y)
     if (hot_t[i]) inv(v, x, y); else text(v, x, y, INK);
 }
 static void label(int i, const char *l) { text(l, 15 + i * 30 - tw(l) / 2, 12, hot_t[i] ? INK : DIM); }
-static void knob(int i, const char *l, const char *v, int at) { val(i, v, 39); label(i, l); dial(15 + i * 30, at, INK); }
+#include "row.h"
+static int row_n[4]; static char row_box[4], row_v[4][8];       /* the row as it is told: how wide each word is, whether it is a box, the word. row_draw() draws the boxes once all are known */
+static void row_put(int i, const char *v, int n, int box) { int k = 0; for (; v[k] && k < 7; k++) row_v[i][k] = v[k]; row_v[i][k] = 0; row_n[i] = n; row_box[i] = (char)box; }
+static void knob(int i, const char *l, const char *v, int at) { row_put(i, "", 15, 0); val(i, v, 39); label(i, l); dial(15 + i * 30, at, INK); }
 static void list(int i, const char *l, const char *v)          /* a choice, not an amount: boxed, no dial */
 {
-    int n = tw(v), w = n + 4 < 27 ? 27 : n + 4, x = 15 + i * 30 - w / 2;   /* (Tessera's box: 27 wide, wider for five letters) */
-    label(i, l); if (hot_t[i]) fill(x, 21, w, 15, INK); else frame(x, 21, w, 15, INK);
-    text(v, x + (w - n) / 2, 25, hot_t[i] ? BG : INK);
+    label(i, l); row_put(i, v, tw(v), 1);
+}
+static void row_draw(void)
+{
+    int i, x[4], w[4]; row_fit(row_n, row_box, x, w);
+    for (i = 0; i < 4; i++) {
+        if (row_n[i] && row_box[i]) { if (hot_t[i]) fill(x[i], 21, w[i], 15, INK); else frame(x[i], 21, w[i], 15, INK); text(row_v[i], x[i] + (w[i] - row_n[i]) / 2, 25, hot_t[i] ? BG : INK); }
+        row_n[i] = 0;
+    }
 }
 static const uint8_t GLYPH[T_COUNT][5] = {{0}, {10, 21, 21, 4, 31}, {31, 10, 31, 10, 10}, {14, 31, 10, 14, 31}, {21, 0, 21, 0, 21}, {0, 14, 31, 27, 17}, {14, 31, 4, 31, 31}};   /* the landmarks (shore.c), small */
 /* a cell, 7 x 7: its glyph and a tick at each open port; on = being hit, inverted. k cells a dot */
@@ -735,7 +744,7 @@ void ui_draw(void)
             else if (!c->late && !c->walk) { sh_draw(c, 79, 23, 2, KC(T_BELL), sh_lit[cur]); fill(73, 43, 34, 1, KC(T_BELL)); label(2, "RNGE"); label(3, "VARY"); open_sides(c->ports, 90, 33, 20, 46, 28, KC(T_BELL)); }   /* (its picture, where both are 0) */
         }
     }
-    dash(50);
+    row_draw(); dash(50);
     /* the map: a dot a square, in ink along the cursor's row and column */
     for (i = 0; i < NCELL; i++) {
         x = (int)(i % GW); y = (int)(i / GW);
