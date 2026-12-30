@@ -101,6 +101,15 @@ void ui_map(int n)
     say(MAPNAME[n]);
 }
 
+/* what a fader sets (faders.c). FIXED: only add to the end. A voice is a lantern or a court, counted along the rows from the top; HERE is the cell under the cursor */
+enum { TO_OFF, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_RVRB, TO_TAIL, TO_BPM, TO_ROOT, TO_VEL, TO_LEN, TO_NOTE, TO_RATE, FD_TOP };
+static const uint8_t FD_0[16] = {TO_VOICE, TO_VOICE + 1, TO_VOICE + 2, TO_VOICE + 3, TO_VOICE + 4, TO_VOICE + 5, TO_VOICE + 6, TO_VOICE + 7, TO_ECHO, TO_RVRB, TO_TAIL, TO_VEL, TO_LEN, TO_NOTE};
+static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
+#include "host.c"
+#include "faders.c"
+void ui_cc(int from, int cc, int v) { fd_heard(from, cc, v); }   /* a CC in, for what is outside this unit */
+static int notes_(const cell_t *c) { return c->type == T_BELL || c->type == T_COURT; }
+static uint8_t last_dev;                                       /* a new cell plays to the device the last one was sent to */
 /* ---- the saved maps (save.c). On CITY, SELECT goes on past the starter maps to places 1 .. 8: one with a map brings it
  * in, an empty one leaves the map alone. SAVE there puts the map in the place it is in, or in the first empty one ---- */
 static void tidy(map_t *t);
@@ -130,6 +139,7 @@ static void write_now(void)
 {
     int n = wait_;
     { uint8_t b[OWN_N + 1]; own_out(b); b[OWN_N] = M.cin; sv_tail(b, OWN_N + 1); }
+    { uint8_t b[HOST_PORTS + FD_KEPT]; int i; for (i = 0; i < HOST_PORTS; i++) b[i] = pt_.id[i]; fd_out(b + HOST_PORTS); sv_links(b, sizeof b); }
     wait_ = 0; (void)sv_keep(own_now(), 1);                    /* (a map's save takes the settings along) */
     if (!sv_write()) say("SAVE FAILED"); else if (n > SV_N) say("SETTINGS SAVED"); else say_map(n, sv_used(n) ? " SAVED" : " CLEARED");
 }
@@ -163,6 +173,7 @@ void ui_boot(void)                                             /* power-on: the 
     slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0; boot_n = 1; menu_ = home_on = 0;
     sv_boot(); { const uint32_t v = sv_own(); ui_look = (uint8_t)((v & 127u) % NLOOK); ui_day = v >> 7 & 1u; M.mclk = v >> 8 & 1u; M.cin = v >> 9 & 1u; M.cclk = (uint8_t)((v >> 10 & 7u) % 5u); }
     own_boot(); alone_ = 0; rest_ = 0; { uint8_t b[OWN_N + 1]; if (sv_tail_in(b, OWN_N + 1)) { own_in(b, OWN_N); if (b[OWN_N] < IN_COUNT) M.cin = b[OWN_N]; } } scale_user(user_bits());
+    fd_boot(); last_dev = 0; { uint8_t b[HOST_PORTS + FD_KEPT]; int i, there = sv_links_in(b, sizeof b); for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = there ? b[i] : 0; if (there) fd_in(b + HOST_PORTS, FD_KEPT); }
     ui_map(0);
     if (sv_last() && load(sv_last())) { slot_ = sv_last(); say_map(slot_, ""); }
 }
@@ -195,7 +206,7 @@ static void place(void)
     int h, in = 0;
     change(0);
     cell_init(c, brush);
-    c->out = last_out; c->och = last_och; c->len = last_len;
+    c->out = last_out; c->och = last_och; c->len = last_len; if (notes_(c)) c->net = (uint8_t)(last_dev + 1);
     for (h = 1; h < 16; h <<= 1) {
         int o = sees(cur, h);
         if (o >= 0 && (M.c[o].ports & back(h))) in |= h;
@@ -282,10 +293,10 @@ void ui_btn(int b, int down)
         if (!home_on) return;
         home_on = 0; down = 1;
     }
-    if (!down) return;
+    if (!down) { if (b == B_SAVE && fd_save) { const int tap = fd_save == 1; fd_save = 0; if (tap) save_own(); } return; }
     if (hp_on) { hp_id = (uint8_t)(10 + b); return; }
     if (menu_) {
-        if (b == B_SAVE) { save_own(); return; }
+        if (b == B_SAVE) { if (menu_ == 4) fd_save = 1; else save_own(); return; }   /* (on FADERS, when it is let go: held, it learns) */
         if (b == B_OCTD) { su_back(); return; }
         if (b == B_OCTU) { row_set(0); return; }
     } else if (page == P_ABOUT && b == B_OCTD) { page = back_; menu_ = 1; return; }
@@ -341,6 +352,32 @@ static const char *const SCALEN[NSCALES] = {"MAJOR", "NATURAL MINOR", "DORIAN", 
     "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM", "WHOLE-HALF DIM", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO", "YOUR OWN"};
 static const uint8_t ORDER[NSCALES] = {8, 0, 1, 2, 9, 4, 5, 11, 10, 3, 12, 13, 14, 7, 15, 16, 17, 18, 6, 19, 20, 21, 22, SC_USER};
 static int scale_at(void) { int i = 0; while (i < NSCALES - 1 && ORDER[i] != M.scale % NSCALES) i++; return i; }
+static void say_to(const cell_t *c) { static char b[16]; if (!host_on) return; b[0] = 'T'; b[1] = 'O'; b[2] = ' '; hw_put(b + 3, cell_dev(c) ? host_to(cell_dev(c)) : "ALL DEVICES", 12); say(b); }
+/* the faders (faders.c): what each number sets */
+static const char *fd_name(int to)
+{
+    static const char *const N[FD_TOP] = {"OFF", "VOICE 1 VEL", "VOICE 2 VEL", "VOICE 3 VEL", "VOICE 4 VEL", "VOICE 5 VEL", "VOICE 6 VEL", "VOICE 7 VEL", "VOICE 8 VEL", "ECHO", "REVERB", "TAIL", "BPM", "ROOT", "HERE VEL", "HERE LENGTH", "HERE NOTE", "HERE RATE"};
+    return N[to >= 0 && to < FD_TOP ? to : 0];
+}
+static void fd_set(int to, int v)
+{
+    cell_t *c = &M.c[cur]; int i, n = to - TO_VOICE;
+    if (carry >= 0 && to >= TO_VEL) return;
+    change(0xE000u);                                           /* (all the faders are one step of undo) */
+    if (n >= 0 && n < 8) { for (i = 0; i < NCELL; i++) if (notes_(&M.c[i]) && !n--) { M.c[i].vel = (uint8_t)lim(v, 1, 127); return; } return; }
+    switch (to) {
+    case TO_ECHO: M.echo = (uint8_t)((v * 90 + 63) / 127); break;
+    case TO_RVRB: M.verb = (uint8_t)((v * 100 + 63) / 127); break;
+    case TO_TAIL: M.tail = (uint8_t)((v * 100 + 63) / 127 + 1); break;
+    case TO_BPM: M.bpm = (uint8_t)(40 + (v * 180 + 63) / 127); break;
+    case TO_ROOT: M.root = (uint8_t)(v * 12 / 128); break;
+    case TO_VEL: if (notes_(c)) c->vel = (uint8_t)lim(v, 1, 127); break;
+    case TO_LEN: if (notes_(c)) c->len = (uint8_t)(1 + v / 2); break;
+    case TO_NOTE: if (notes_(c)) { i = c->type == T_COURT ? cstep : 0; c->note[i] = (uint8_t)(v * 36 / 128); if (c->type == T_BELL && c->late > 35 - c->note[0]) c->late = (uint8_t)(35 - c->note[0]); } break;
+    case TO_RATE: if (c->type == T_FOUNT) { c->rate = (uint8_t)(1 + v / 2); if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1); fount_fit(c); } break;
+    default: break;
+    }
+}
 void ui_enc(int e, int d)
 {
     cell_t *c = &M.c[cur];
@@ -400,7 +437,14 @@ void ui_enc(int e, int d)
         static const uint8_t LO[O_COUNT] = {0, 1, 0, 0, 0}, HI[O_COUNT] = {SND_COUNT - 1, 16, CR_COUNT - 1, 6, 4};
         if (!notes(cur)) return;
         change(key + 0x1000u);
-        if (e == K_1) { int o = lim(c->out + d, 0, O_COUNT - 1); if (o != c->out) { c->out = (uint8_t)o; c->och = LO[o]; if (o >= O_CROW && !crow_here) say("NO CROW YET"); } }
+        if (e == K_1) for (int n = d < 0 ? -d : d; n-- > 0;) {   /* MIDI is all of the devices, then each one there by its name */
+            const int s = d > 0 ? 1 : -1, to = c->out == O_MIDI ? host_step(cell_dev(c), s) : -1; int o;
+            if (to >= 0) { c->net = (uint8_t)(to + 1); say_to(c); continue; }
+            o = lim(c->out + s, 0, O_COUNT - 1); if (o == c->out) continue;
+            c->net = (uint8_t)(o == O_MIDI && s < 0 ? host_end() + 1 : 1); c->out = (uint8_t)o; c->och = LO[o];
+            if (o >= O_CROW && !crow_here) say("NO CROW YET");
+            if (o == O_MIDI) say_to(c);
+        }
         if (e == K_2) { const uint8_t was = c->och; c->och = (uint8_t)lim(c->och + d, LO[c->out % O_COUNT], HI[c->out % O_COUNT]); 
             if (c->out == O_FM1 && c->och != was) {
                 static int8_t short_ = -1; static uint8_t len_;     /* a pad needs time to swell: 8 at least, and back again if the knob goes on past it */
@@ -411,7 +455,7 @@ void ui_enc(int e, int d)
         }
         if (e == K_3) c->len = (uint8_t)lim(c->len + FAR, 1, 64);
         if (e == K_4) c->vel = (uint8_t)lim(c->vel + 5 * d, 5, 125);
-        last_out = c->out; last_och = c->och; last_len = c->len;
+        last_out = c->out; last_och = c->och; last_len = c->len; last_dev = (uint8_t)cell_dev(c);
         if (!playing) hear(cur);
         return;
     }
@@ -616,6 +660,7 @@ void ui_draw(void)
     if (host_on) hw_.crow = crow_here != 0;
     { const char *q = host_news(host_on); if (q) say(q); }                /* the USB port, as a host: what came or went */
     if (words_ == 3 && !host_on) words_ = 0;
+    { const int f = fd_frame(fd_save, menu_ == 4, 0); if (f != FD_NOTHING) { say(fd_say); if (f != FD_MOVED) fd_save = 2; } }   /* SAVE is a port or a save here, so only FADERS learns */
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
@@ -643,7 +688,7 @@ void ui_draw(void)
         static const char *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
         if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
         else {
-            list(0, "OUT", ON[c->out % O_COUNT]);
+            list(0, "OUT", c->out == O_MIDI && cell_dev(c) ? host_to4(cell_dev(c)) : ON[c->out % O_COUNT]);
             if (c->out == O_FM1) list(1, "SND", SND[c->och % SND_COUNT]);
             if (c->out == O_CROW) list(1, "OUTS", CR[c->och % CR_COUNT]);
             else if (c->out != O_FM1) list(1, c->out == O_MIDI ? "CH" : "VOIC", c->och ? num(c->och) : "ANY");

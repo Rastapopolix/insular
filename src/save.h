@@ -13,6 +13,7 @@ uint32_t sv_own(void);
 int sv_keep(uint32_t v, int over);
 void sv_tail(const uint8_t *b, uint32_t n);                    /* the FM-1's own settings, beside the maps: in RAM, until sv_write */
 int sv_tail_in(uint8_t *b, uint32_t n);
+void sv_links(const uint8_t *b, uint32_t n); int sv_links_in(uint8_t *b, uint32_t n);   /* the ports and the faders' links */
 int sv_write(void);
 int sv_host_read(uint8_t *b);                                  /* the host's: SV_LEN bytes; 0: no flash */
 int sv_host_write(const uint8_t *b);                           /* erased, written and read back; 0: it isn't right */

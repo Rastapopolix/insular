@@ -21,7 +21,7 @@ void syn_off(void);
 static char cq[CQ] INS_POOL;
 static volatile uint32_t cqw, cqr;
 uint8_t crow_here;
-static struct { int32_t left; uint8_t kind, ch, note; } off_[NOFF];   /* kind O_MIDI: ch, note; O_JF: ch the voice; 0 free */
+static struct { int32_t left; uint8_t kind, ch, note; } off_[NOFF];   /* kind O_MIDI: ch, its port << 4, note; O_JF: ch the voice; 0 free */
 static uint8_t use_, was_here;                                 /* what crow was set up for: 1 crow, 2 JF, 4 W/ */
 static uint8_t act_kind[4]; static uint16_t act_ms[4]; static uint8_t act_v[4];   /* each output's action, as crow has it */
 static int32_t ii_left; static uint32_t ii_t;
@@ -75,11 +75,12 @@ static int line_(const char *b, char *e)                       /* 0: no room, th
 static int32_t volts_(int midi, int zero) { int32_t s = midi - zero; return (s * 1000 + (s < 0 ? -6 : 6)) / 12; }   /* 0 V at the note zero: C3, but for crow's own outputs, which take the settings' */
 
 /* ---- notes to let go ---- */
-static void midi3(uint32_t st, uint32_t a, uint32_t b) { mon_mout = st | a << 8 | b << 16; host_midi(st >> 4 | st << 8 | a << 16 | b << 24); }
+static void midi3(uint32_t st, uint32_t a, uint32_t b, uint32_t to) { mon_mout = st | a << 8 | b << 16; host_midi(st >> 4 | to << 4 | st << 8 | a << 16 | b << 24); }   /* to: a bit a port, 0 all */
+static uint32_t port_(uint32_t dev) { return dev >= 1u && dev <= 4u ? 1u << (dev - 1u) : 0u; }   /* a device, as the USB host's cable bits */
 static void let_go(int i)
 {
     char b[48];
-    if (off_[i].kind == O_MIDI) midi3(0x80u | off_[i].ch, off_[i].note, 0);
+    if (off_[i].kind == O_MIDI) midi3(0x80u | (off_[i].ch & 15u), off_[i].note, 0, port_(off_[i].ch >> 4));
     if (off_[i].kind == O_JF && crow_here) (void)line_(b, s_(u_(s_(b, "ii.jf.play_voice("), off_[i].ch), ",0,0)"));
     off_[i].kind = 0;
 }
@@ -176,9 +177,10 @@ void out_note(int cell, int type, int midi, int vel)
     }
     if (c->out == O_MIDI) {
         int ch = (c->och - 1) & 15;
-        if ((i = held(O_MIDI, ch, midi)) >= 0) let_go(i);
-        midi3(0x90u | (uint32_t)ch, (uint32_t)midi, (uint32_t)vel);
-        hold(O_MIDI, ch, midi, ms > 12u ? ms - 6u : ms);
+        const int at = ch | cell_dev(c) << 4;
+        if ((i = held(O_MIDI, at, midi)) >= 0) let_go(i);
+        midi3(0x90u | (uint32_t)ch, (uint32_t)midi, (uint32_t)vel, port_((uint32_t)cell_dev(c)));
+        hold(O_MIDI, at, midi, ms > 12u ? ms - 6u : ms);
         return;
     }
     if (c->out == O_FM1 || !crow_here || !was_here) return;

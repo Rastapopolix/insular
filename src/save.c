@@ -19,16 +19,17 @@
 #define SV_MAPS 32u                                            /* where they start */
 #define SV_ROOM (SV_LEN - SV_MAPS)
 #define SV_TAIL 32u                                            /* the FM-1's own settings, at the end (sv_tail) */
+#define SV_LINKS 64u                                            /* before it: the ports and the faders (sv_links) */
 #define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
 #define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
 static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail)};
 #define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
-static const uint8_t USES[T_COUNT][14] = {                     /* what each cell keeps: places in cell_t */
-    {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len), AT(late), AT(walk)},
-    {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len)}, {AT(net)}, {AT(rate), AT(late)}};
-static const uint8_t NUSE[T_COUNT] = {0, 12, 0, 7, 14, 1, 2};
-static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->late || c->walk ? 7u : 5u; return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain or lantern as ever) */
-#define REC_MAX (1u + sizeof HEAD_ + NCELL * 17u)
+static const uint8_t USES[T_COUNT][15] = {                     /* what each cell keeps: places in cell_t */
+    {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {0}, {AT(note), AT(vel), AT(out), AT(och), AT(len), AT(late), AT(walk), AT(net)},
+    {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len), AT(net)}, {AT(net)}, {AT(rate), AT(late)}};
+static const uint8_t NUSE[T_COUNT] = {0, 12, 0, 8, 15, 1, 2};
+static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->net > 1 ? 8u : c->late || c->walk ? 7u : 5u; if (c->type == T_COURT) return c->net > 1 ? 15u : 14u; return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain or lantern as ever) */
+#define REC_MAX (1u + sizeof HEAD_ + NCELL * 18u)
 _Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");
 static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
@@ -141,6 +142,16 @@ int sv_tail_in(uint8_t *b, uint32_t n)                         /* 1: they are th
 {
     const uint8_t *t = state == ST_OURS ? tail_() : 0; uint32_t i;
     if (!t || t[0] != 'O' || t[1] != 'W' || t[2] < n) return 0;
+    for (i = 0; i < n; i++) b[i] = t[3u + i];
+    return 1;
+}
+/* and before them the ports and the faders' links, "FD", how many, then them: as the tail, there only if the maps leave them room */
+static uint8_t *links_(void) { return at_(SV_N + 1) <= SV_LEN - SV_TAIL - SV_LINKS ? im + SV_LEN - SV_TAIL - SV_LINKS : 0; }
+void sv_links(const uint8_t *b, uint32_t n) { uint8_t *t = links_(); uint32_t i; if (!t || n > SV_LINKS - 3u) return; t[0] = 'F'; t[1] = 'D'; t[2] = (uint8_t)n; for (i = 0; i < n; i++) t[3u + i] = b[i]; }
+int sv_links_in(uint8_t *b, uint32_t n)                        /* 1: they are there */
+{
+    const uint8_t *t = state == ST_OURS ? links_() : 0; uint32_t i;
+    if (!t || t[0] != 'F' || t[1] != 'D' || t[2] < n) return 0;
     for (i = 0; i < n; i++) b[i] = t[3u + i];
     return 1;
 }
