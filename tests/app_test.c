@@ -90,6 +90,7 @@ static void saving(void)
     ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && st_erase(0x97000u) && st_prog(0xF8FF0u, C->nor, 32) && !C->outside);
 }
 static void run_(unsigned n) { unsigned k; for (k = 0; k < n; k += 40) { audio(40); app_frame(fm1_ms); } }
+static void pic_(const char *n) { char b[60]; FILE *f; sprintf(b, "build/%s.raw", n); f = fopen(b, "wb"); fwrite(ins_fb, 1, 14400, f); fclose(f); }
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -138,7 +139,7 @@ int main(void)
     usb.up = 1; usb.config = 1; mo_r = mo_w; btn(4); enc(2, 1); btn(12); audio(100);
     ok("lantern to MIDI: a note on channel 1", out_n(0x90) >= 1); btn(12); audio(20); ok("  let go at STOP", out_n(0x80) >= 1);
     hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
-    btn(0); enc(2, 1); enc(2, 1); btn(1); enc(2, 1); enc(2, 1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
+    btn(0); enc(2, 1); enc(2, 1); enc(2, 1); btn(1); enc(2, 1); enc(2, 1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
     { int b0 = ins_M.bpm; ok("  after the build and the code", ins_words_ == 2); enc(2, -1); ok("  KNOB 1 left: the manual's code", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
     btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
     ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
@@ -161,6 +162,23 @@ int main(void)
       ins_menu_ = 3; run_(80); { FILE *f = fopen("build/usb-3.raw", "wb"); fwrite(ins_fb, 1, 14400, f); fclose(f); } ins_menu_ = 2; ins_row_ = SU_HOST; run_(80); { FILE *f = fopen("build/usb-4.raw", "wb"); fwrite(ins_fb, 1, 14400, f); fclose(f); } ins_menu_ = 0; uh_crow = 1; app_usb_host(); ok("  a crow beside it", !strcmp(host_words(), "CROW, EP-40 RIDDIM"));
       uh_d[0].addr = 0; uh_crow = 0; uh_dg.res[0][0] = 0; app_usb_host(); run_(80); ok("  gone, and what is left has no MIDI", !strcmp(host_words(), "NOT A MIDI DEVICE"));
       memset(&uh_dg, 0, sizeof uh_dg); host_wants = 0; uh.on = 0; app_usb_host(); run_(80); ok("  off: ABOUT without it", ins_words_ == 0); ins_page = pg; uh_crow = crow; run_(80); }
+    /* a hub with a crow, a USB to MIDI cable, a Rytm and a Digitone (Theo's), and then a 16n */
+    { static const char *const N[4] = {"CROW", "DOREMIDI", "ANALOG RYTM", "DIGITONE"}; static const uint32_t ID[4] = {0x04835740u, 0x19990001u, 0x19350006u, 0x1935000Eu}; unsigned k, n; const unsigned pg = ins_page; const uint8_t was = ins_M.bpm;
+      host_wants = 1; uh.on = 1; for (k = 0; k < 4; k++) { uh_d[k].addr = (uint8_t)(k + 1); uh_d[k].id = uh_mid[k] = ID[k]; uh_d[k].lp = (uint8_t)k; uh_d[k].cdc = !k; strcpy(uh_d[k].name, N[k]); } uh_crow = 1; app_usb_host(); run_(80);
+      ok("four on a hub: three to play to, and crow", !pt_.name[0][0] && !strcmp(pt_.name[1], "DOREMIDI") && !strcmp(pt_.name[2], "RYTM") && !strcmp(pt_.name[3], "DIGITONE") && !strcmp(host_words(), "CROW, 3 DEVICES"));
+      { char seen[80] = ""; ins_page = P_OUT; for (k = 0; k < 12; k++) { enc(2, -1); } for (k = 0; k < 12; k++) { const int o = ins_M.c[ins_cur].out, v = cell_dev(&ins_M.c[ins_cur]); strcat(seen, o == O_FM1 ? "FM1 " : o == O_CROW ? "CROW " : o == O_JF ? "JF " : o == O_WS ? "WS" : ""); if (o == O_MIDI) { strcat(seen, host_to4(v)); strcat(seen, " "); } if (o == O_WS) break; enc(2, 1); }
+        printf("     %s\n", seen); ok("  OUT: each by its name", !strcmp(seen, "FM1 ALL DORE RYTM DIGI CROW JF WS")); for (k = 0; k < 3; k++) enc(2, -1); ok("  and back through them", cell_dev(&ins_M.c[ins_cur]) == 4); run_(40); pic_("dev-out"); }
+      uh.run = 1; uh.out_mps = 64; mo_r = mo_w; btn(12); audio(3000); btn(12); audio(20); for (n = 0, k = mo_r; k != mo_w; k++) if ((midi_out_q[k % MQ_] >> 8 & 0xF0) == 0x90 || (midi_out_q[k % MQ_] >> 8 & 0xF0) == 0x80) n |= 1u << (midi_out_q[k % MQ_] >> 4 & 15u) % 16u; ok("  its notes, on and off, to the Digitone alone", n == 1u << 8);
+      uh_d[3].addr = 0; app_usb_host(); run_(40); ok("  it is unplugged: DEV4", !strcmp(host_to4(4), "DEV4") && cell_dev(&ins_M.c[ins_cur]) == 4);
+      uh_d[3].addr = 4; uh_d[3].lp = 0; uh_mid[0] = ID[3]; uh_d[0].lp = 3; uh_mid[3] = ID[0]; for (k = 0; k < 6; k++) app_usb_host(); ok("  back in another place: its own port again", !strcmp(pt_.name[3], "DIGITONE") && !pt_.name[0][0]);
+      /* the faders */
+      #define CC_(from, c, v) midi_enqueue(0x0Bu | (unsigned)(from) << 4 | 0xB000u | (unsigned)(c) << 16 | (unsigned)(v) << 24, (from) == 9 ? 2u : 1u), audio(10), app_frame(fm1_ms += 40)
+      CC_(2, 40, 127); ok("a 16n's CC 40 on the hub: the echo", ins_M.echo == 90 && !strcmp(ins_msg, "ECHO 127")); CC_(9, 32, 20); { int q; for (q = 0; q < 128 && !notes_(&ins_M.c[q]); q++) {} ok("  CC 32 by TRS: the first voice's VEL", ins_M.c[q].vel == 20); } CC_(3, 99, 1); CC_(3, 38, 90); ok("  an NRPN's CC 38 is no fader", !fd_v[6]);
+      CC_(2, 43, 9); ok("  HERE VEL: the cell under the cursor", ins_M.c[ins_cur].vel == 9);
+      ins_menu_ = 1; ins_row_ = SU_FADERS; enc(3, 1); ok("the settings' FADERS", ins_menu_ == 4); CC_(2, 41, 64); ok("  a moved fader's link comes up", fd_at == 9); run_(40); pic_("faders"); enc(4, 1); ok("  KNOB 3: what it sets", fd_to[9] == TO_TAIL);
+      hold(9); CC_(2, 32, 3); let(9); ok("  SAVE held: its CC onto this one, the other gets its old one, and nothing is saved", fd_cc[9] == 32 && fd_cc[0] == 41 && !ins_wait_ && !strcmp(ins_msg, "LEARNT CC32")); enc(5, 1); ok("  KNOB 4: from one device", fd_from == 2); { const int q = ins_M.echo; CC_(3, 40, 1); ok("  the others are not heard", ins_M.echo == q); }
+      { uint8_t b[FD_KEPT], c[FD_KEPT]; fd_out(b); fd_boot(); fd_in(b, FD_KEPT); fd_out(c); ok("  kept, and back", !memcmp(b, c, sizeof b)); fd_boot(); } btn(0); ok("  OCT-: the list", ins_menu_ == 1); run_(40); pic_("list"); ins_menu_ = 0;
+      for (k = 0; k < 4; k++) uh_d[k].addr = 0; uh_crow = 0; host_wants = 0; uh.on = 0; app_usb_host(); run_(80); ins_page = pg; ins_M.bpm = was; run_(2000); }
     ok("nothing written to flash without SAVE", C->writes == 0);
     { int was = bad; saving(); bad |= was; }
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;

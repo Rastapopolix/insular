@@ -25,7 +25,7 @@ typedef struct {
     uint8_t rate, late;                                        /* FOUNT: every RATE steps, LATE steps in */
     uint8_t note[NNOTE], vel;                                  /* BELL: note[0]; COURT: all. Scale degrees */
     uint8_t size, walk, at, dir;                               /* COURT: notes used, order, next one, PEND's way */
-    uint8_t net;                                               /* TUNNEL */
+    uint8_t net;                                               /* TUNNEL. A BELL or a COURT with out on MIDI: 1 all of the devices, 2-5 the one at port 1-4 (cell_dev) */
     uint8_t out, och, len;                                     /* BELL, COURT: where they play (out.h), how long in steps */
 } cell_t;
 typedef struct { uint8_t x, y, h, fresh; } sig_t;              /* h: N_ E_ S_ W_; fresh: born for this step, stands still */
@@ -42,6 +42,7 @@ extern map_t M;
 extern sig_t sig[NSIG];
 extern uint32_t nsig, gen;
 static inline int back(int h) { return h == N_ ? S_ : h == S_ ? N_ : h == E_ ? W_ : E_; }
+static inline int cell_dev(const cell_t *c) { return c->net >= 1 && c->net <= 5 ? c->net - 1 : 0; }
 static inline int fount_(const cell_t *c) { return c->net >= 1 && c->net <= F_COUNT ? c->net - 1 : F_EVERY; }
 void fount_mode(cell_t *c, int mode);                          /* with that mode's own first amount */
 void cell_turn(cell_t *c, int type);                           /* another kind, where it stands */

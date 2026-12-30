@@ -10,6 +10,27 @@ static struct { unsigned char n, crow, why, top, was_n, was_crow, was_why; char 
 static char *hw_put(char *d, const char *s, int most) { while (*s && most-- > 0) *d++ = *s++; while (most > -99 && d[-1] == ' ') d--; *d = 0; return d; }
 static void host_dev(int i, const char *name) { if (i >= 0 && i < HOST_DEVS) hw_put(hw_.name[i], *name ? name : "MIDI DEVICE", HOST_NAME); }
 static void host_is(int n, int crow, int why) { hw_.n = (unsigned char)(n > HOST_DEVS ? HOST_DEVS : n); hw_.crow = crow != 0; hw_.why = (unsigned char)why; }
+/* The devices as somewhere to play to, or to hear from: ports 1 to 4, as Tessera's (its DEV 1-4). A device keeps its port from one power-on to the next, by pt_.id, a
+ * number made of what it is, which is saved: the app gives each port its device (host_port), and puts one that comes back where it was. 0 is all of them */
+enum { HOST_PORTS = 4 };
+static struct { unsigned char id[HOST_PORTS]; char name[HOST_PORTS][9]; } pt_;             /* a name while it is there, else "" */
+static void host_port(int p, const char *name) { if (p < 0 || p >= HOST_PORTS) return; if (*name) hw_put(pt_.name[p], name, 8); else pt_.name[p][0] = 0; }   /* eight letters: the platform's short name; "": nobody */
+static const char *host_to(int to)                             /* 1-4: who is there, or DEV and its number */
+{
+    static char b[6]; if (to < 1 || to > HOST_PORTS) return "ALL"; if (pt_.name[to - 1][0]) return pt_.name[to - 1];
+    hw_put(b, "DEV ", 3); b[3] = ' '; b[4] = (char)('0' + to); b[5] = 0; return b;
+}
+static const char *host_to4(int to)                            /* the same in four letters, for a box; two that look alike get their number */
+{
+    static char b[5]; int p, i, same = 0; if (to < 1 || to > HOST_PORTS) return "ALL";
+    if (!pt_.name[to - 1][0]) { b[0] = 'D'; b[1] = 'E'; b[2] = 'V'; b[3] = (char)('0' + to); b[4] = 0; return b; }
+    hw_put(b, pt_.name[to - 1], 4);
+    for (p = 0; p < HOST_PORTS; p++) if (p != to - 1 && pt_.name[p][0]) { for (i = 0; i < 4 && pt_.name[p][i] == pt_.name[to - 1][i] && pt_.name[p][i]; i++) {} same |= i == 4; }
+    if (same) b[3] = (char)('0' + to);
+    return b;
+}
+static int host_step(int to, int d) { for (to += d; to > 0 && to <= HOST_PORTS; to += d) if (pt_.name[to - 1][0]) return to; return to ? -1 : 0; }   /* the next one there that way, from 0, all of them; -1: past the last */
+static int host_end(void) { int to = HOST_PORTS; while (to && !pt_.name[to - 1][0]) to--; return to; }                /* the last one there */
 /* a line for a list's foot or the monitor: twenty letters at most */
 static const char *host_words(void)
 {

@@ -75,7 +75,7 @@ void cell_turn(cell_t *c, int type)                            /* what a fountai
 {
     if (c->type == type) return;
     if (c->type == T_FOUNT && fount_(c) != F_EVERY) { fount_mode(c, F_EVERY); }
-    if (type == T_FOUNT || c->type == T_FOUNT) c->net = 1;
+    if (type == T_FOUNT || c->type == T_FOUNT || type == T_TUNNEL || c->type == T_TUNNEL) c->net = 1;
     if (type == T_WELL || c->type == T_WELL) { c->rate = type == T_WELL ? 4 : 8; c->late = 0; }
     if (type == T_BELL || c->type == T_BELL) c->late = c->walk = 0;
     c->type = (uint8_t)type; c->at = c->dir = 0;

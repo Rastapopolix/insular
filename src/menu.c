@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: Insular's own rows, for setup.c's list. SAVE in there keeps them. Part of ui.c's unit. */
-static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT},
+static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_FADERS, SU_MON, SU_ABOUT},
     SU_B[] = {SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2};
 #define SU_NB 9
 #define SU_COLORS "ONE INK, OR A COLOR FOR EACH KIND OF CELL."
@@ -52,4 +52,5 @@ static int su_outs(int o, char *b)                             /* how many cells
     if (ck) { b[0] = 'C'; b[1] = 'K'; b[2] = 0; } else if (n) { b[0] = 'X'; b[1] = (char)('0' + (n > 9 ? 9 : n)); b[2] = 0; }
     return ck && n;                                            /* (cells share an output as they like; a clock and a cell there do not mix) */
 }
+static void px(int x, int y, int c);
 #include "setup.c"

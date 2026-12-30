@@ -4,7 +4,7 @@
 #define OWN_H
 #include <stdint.h>
 enum { IN_OFF, IN_CLOCK, IN_KEY, IN_RESET, IN_COUNT };         /* what crow's inputs do: nothing; a pulse a step; volts the key; a pulse from the top */
-enum { SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT, SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2, SU_MARK, SU_EARLY, SU_COUNT };   /* the settings' rows (setup.c) */
+enum { SU_COLOR, SU_DAY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_WIRES, SU_MON, SU_ABOUT, SU_HOST, SU_MCLK, SU_KIN, SU_KCH, SU_CCLK, SU_GLIDE, SU_ZERO, SU_IN1, SU_IN2, SU_MARK, SU_EARLY, SU_FADERS, SU_COUNT };   /* the settings' rows (setup.c) */
 typedef struct {
     uint8_t accel, lights, dark, idle;                         /* a fast turn goes further; how bright 0-3; the screen off after 0, 5, 15, 30, 60 minutes; the picture when left alone */
     uint8_t kin, kch;                                          /* a MIDI note sets the key; on which channel, 0 all */
