@@ -28,7 +28,7 @@ static int32_t ii_left; static uint32_t ii_t;
 static uint8_t jf_at, ws_at;
 static uint32_t scan_t;
 static uint8_t glide_at[2], as_in[2];                          /* pitch's glide and the inputs, as crow has them */
-static int in_mode(int n) { return as_in[n]; }
+static int in_mode(int n) { if (as_in[n] == IN_DOOR) { run_crow_door(n); return IN_OFF; } return as_in[n]; }      /* (wires.c asks once a line that came, and has no doors of its own) */
 #define WIRES_IN
 #include "wires.c"
 
@@ -147,8 +147,8 @@ static void setup(void)                                        /* crow as the ma
     if ((w ^ use_) & 2u) (void)line_(b, s_(b, w & 2u ? "ii.pullup(true) ii.jf.mode(1)" : "ii.jf.play_voice(0,0,0) ii.jf.mode(0)"));
     if (w & ~use_ & 4u) (void)line_(b, s_(b, "ii.pullup(true) ii.wsyn.ar_mode(1)"));
     for (i = 0; i < 2u; i++) {
-        static const char *const IN[IN_COUNT] = {"'none')", "'change',1,0.1,'rising')", "'stream',0.05)", "'change',1,0.1,'rising')"};
-        const uint8_t m = (i ? Own.in2 : M.cin) % IN_COUNT; char *d;
+        static const char *const IN[INS_IN] = {"'none')", "'change',1,0.1,'rising')", "'stream',0.05)", "'change',1,0.1,'rising')", "'change',1,0.1,'rising')"};
+        const uint8_t m = (i ? Own.in2 : M.cin) % INS_IN; char *d;
         if (m == as_in[i]) continue;
         d = s_(b, "input["); *d++ = (char)('1' + i); (void)line_(b, s_(s_(d, "].mode("), IN[m])); as_in[i] = m;
     }

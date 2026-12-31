@@ -31,6 +31,7 @@ int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": t
  ui_btn(B_HOME,1);calm();ui_btn(B_HOME,0);calm();shot("screen-setup");for(int k=0;k<8;k++)ui_enc(K_1,1);ui_enc(K_2,1);{extern void ui_cc(int from,int cc,int v);static map_t was;was=M;ui_cc(0,41,88);calm();ui_cc(0,40,64);calm();shot("screen-faders");M=was;}ui_btn(B_OCTD,1);host_on=1;ui_enc(K_1,1);ui_enc(K_2,1);run_heard(0x90,60,99);crow_in_((const uint8_t*)"^^change(1,1)\n",14);calm();shot("screen-monitor");ui_btn(B_OCTD,1);ui_enc(K_1,-1);ui_enc(K_1,-1);ui_enc(K_2,1);for(int k=0;k<4;k++)ui_enc(K_1,1);{int w=M.c[2*16+3].out;M.c[2*16+3].out=O_CROW;M.c[2*16+3].och=CR_12;M.cclk=4;calm();shot("screen-wires");M.c[2*16+3].out=(uint8_t)w;M.cclk=0;}ui_btn(B_OCTD,1);host_on=0;for(int k=0;k<10;k++)ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);calm();shot("about-words");ui_enc(K_1,1);shot("about-qr");ui_enc(K_1,1);shot("screen-about");ui_btn(B_HOME,1);ui_btn(B_HOME,0);
  ui_map(1);calm();ui_goto(3*16+7);ui_btn(B_PLAY,1);go(4200);for(ui_look=9;ui_look<13;ui_look++){char n[20];ui_draw();sprintf(n,ui_look==9?"screen-mosaic":"mosaic-%d",ui_look);shot(n);}ui_btn(B_PLAY,1);go(20);
  ui_map(0);for(int k=0;k<4;k++)ui_btn(B_GLO,1);ui_btn(B_PLAY,1);go(30200);for(ui_look=9;ui_look<13;ui_look++){char n[20];sprintf(n,"shore-%d",ui_look);shot(n);}ui_look=0;shot("screen-shore");
+ ui_btn(B_PLAY,1);go(20);ui_map(0);ui_btn(B_GLO,1);ui_goto(2*16);ui_enc(K_3,5);ui_enc(K_4,3);calm();shot("screen-door");
  return 0;}
 '''
 (B / "screens.c").write_text(C)

@@ -14,13 +14,13 @@
 #define SCR 240
 enum { N_ = 1, E_ = 2, S_ = 4, W_ = 8 };                       /* ports */
 enum { T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, T_COUNT };   /* on the screen FOUNTAIN, GATE, LANTERN, COURT, BRIDGE, WELL. FIXED: only add to the end (saved) */
-enum { F_EVERY, F_EUCLID, F_TURING, F_RANDOM, F_SPIN, F_COUNT };   /* how a FOUNT runs. FIXED: only add to the end (saved) */
+enum { F_EVERY, F_EUCLID, F_TURING, F_RANDOM, F_SPIN, F_DOOR, F_COUNT };   /* how a FOUNT runs. FIXED: only add to the end (saved) */
 enum { W_FWD, W_BACK, W_PEND, W_RAND, W_ALL, W_DRUNK, W_COUNT };   /* ALL: every note at once, a chord; DRUNK: to a neighbour, or not. FIXED: only add to the end (saved) */
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
 typedef struct {
     uint8_t type, ports;                                       /* a BELL also uses late (how many degrees over its note it may go) and walk (how much softer it may be, in a hundred);
-                                                                * a FOUNT also uses net (its F_ + 1), vel (that one's amount) and, on TURING, note (its loop, a bit a step);
+                                                                * a FOUNT also uses net (its F_ + 1), vel (that one's amount; a DOOR's is a DK_), at (a DOOR: opened, and waiting for its step) and, on TURING, note (its loop, a bit a step);
                                                                 * a WELL rate (how many it takes), late (how many it pours, - 1), at (how many are in) and dir (the way it was filled, and how many are still to pour << 4) */
     uint8_t rate, late;                                        /* FOUNT: every RATE steps, LATE steps in */
     uint8_t note[NNOTE], vel;                                  /* BELL: note[0]; COURT: all. Scale degrees */
@@ -45,6 +45,12 @@ extern uint32_t nsig, gen;
 static inline int back(int h) { return h == N_ ? S_ : h == S_ ? N_ : h == E_ ? W_ : E_; }
 static inline int cell_dev(const cell_t *c) { return c->net >= 1 && c->net <= 5 ? c->net - 1 : 0; }
 static inline int fount_(const cell_t *c) { return c->net >= 1 && c->net <= F_COUNT ? c->net - 1 : F_EVERY; }
+/* what opens a DOOR: anything; a note, C to B, on SHORE's keys or by MIDI; a pulse at crow's input 1 or 2 (while that input is on DOOR) */
+enum { DK_ANY = 1, DK_C, DK_IN1 = DK_C + 12, DK_IN2 };
+static inline int is_door(const cell_t *c) { return c->type == T_FOUNT && fount_(c) == F_DOOR; }
+static inline int door_by(const cell_t *c, int k) { return is_door(c) && (c->vel == DK_ANY || c->vel == k); }
+void eng_open(int k);                                          /* every door that k, a DK_, opens */
+void eng_knock(int i);                                         /* this one, if it is a door */
 void fount_mode(cell_t *c, int mode);                          /* with that mode's own first amount */
 void cell_turn(cell_t *c, int type);                           /* another kind, where it stands */
 void fount_fit(cell_t *c);                                     /* a FOUNT's or a WELL's values into range */

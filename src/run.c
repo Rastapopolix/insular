@@ -14,7 +14,7 @@ static uint32_t pc, ext_n;                                     /* the next pulse
 static uint32_t ext_ms; static float ext_iv; static uint8_t ext_have;
 static volatile uint8_t edges;
 static uint8_t edges_seen;
-static volatile uint8_t reset_, key_; static volatile int cents_;
+static volatile uint8_t reset_, key_, door_[2]; static volatile int cents_;
 static int by_crow(void) { return crow_here && (M.cin == IN_CLOCK || Own.in2 == IN_CLOCK); }   /* crow's input is the clock */
 
 void run_cmd(uint32_t c) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u] = (uint16_t)c; INS_PUBLISH(); cw_++; } }
@@ -60,11 +60,13 @@ void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); 
 void run_stop_in(void) { stop(); }
 void run_crow_edge(void) { edges++; }
 void run_crow_reset(void) { reset_ = 1; }
+void run_crow_door(int n) { door_[n & 1] = 1; }
 void run_crow_key(int cents) { cents_ = cents; INS_PUBLISH(); key_ = 1; }
 void run_heard(uint32_t st, uint32_t a, uint32_t b)            /* anything that comes in by MIDI but a clock */
 {
     mon_min = st | a << 8 | b << 16;
     if (Own.kin && (st & 0xF0u) == 0x90u && b && (!Own.kch || (st & 15u) == Own.kch - 1u)) M.root = (uint8_t)(a % 12u);
+    if (playing && (st & 0xF0u) == 0x90u && b) eng_open(DK_C + (int)(a % 12u));
 }
 void run_block(uint32_t n)
 {
@@ -73,15 +75,19 @@ void run_block(uint32_t n)
         uint32_t c = cq_[cr_ & 15u];
         INS_PUBLISH(); cr_++;
         if (c == C_PLAY) { if (playing) { stop(); if (!ext_n) out_midi_rt(0xFCu); } else { start(1); if (!ext_n) out_midi_rt(0xFAu); } }
+        else if (c == C_START) { if (!playing) { start(1); if (!ext_n) out_midi_rt(0xFAu); } }
+        else if (c >= C_DOOR) eng_open((int)(c - C_DOOR));
         else if (c == C_STEP) { if (!playing) { out_clock_step(); eng_step(out_note); sg_n++; } }
         else if (c == C_REWIND) { eng_rewind(); sg_from(0); }
         else if (c < 0x8000u) {
             const cell_t *k = &M.c[c & 127u];
-            if (k->type == T_BELL && (c >> 8 & 7u)) { int m, v; bell_note(k, &m, &v); out_note((int)(c & 127u), T_BELL, m, v); }   /* (as a signal would play it) */
+            if (k->type == T_FOUNT) eng_knock((int)(c & 127u));
+            else if (k->type == T_BELL && (c >> 8 & 7u)) { int m, v; bell_note(k, &m, &v); out_note((int)(c & 127u), T_BELL, m, v); }   /* (as a signal would play it) */
             else if (k->type == T_BELL || k->type == T_COURT) out_note((int)(c & 127u), k->type, note_midi(k->note[c >> 8 & 7u]), k->vel);
         }
     }
     if (reset_) { reset_ = 0; eng_rewind(); sg_from(0); }
+    for (int i = 0; i < 2; i++) if (door_[i]) { door_[i] = 0; if (playing) eng_open(DK_IN1 + i); }
     if (key_) {                                                /* volts, in cents from C; between two notes it stays */
         const int c = cents_ + 1200000 + 50, near = c % 100 - 50; key_ = 0;
         if (near > -40 && near < 40) M.root = (uint8_t)(c / 100 % 12);

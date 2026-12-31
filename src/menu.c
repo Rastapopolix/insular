@@ -22,13 +22,14 @@ static int unkept(void)                                        /* something isn'
 static const char *su_foot(void) { return wait_ ? "WRITTEN AT STOP" : sv_own() == own_now() && !unkept() ? "SAVED" : "TAP SAVE TO KEEP"; }
 static const char *su_value(int r)
 {
-    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
+    static const char *const CK[5] = {"OFF", "OUT 1", "OUT 2", "OUT 3", "OUT 4"}, *const INN[INS_IN] = {"OFF", "CLOCK", "KEY", "RESET", "DOOR"};
     switch (r) {
     case SU_COLOR: return look_name();
     case SU_DAY: return ui_day ? "DAY" : "NIGHT";
     case SU_MCLK: return M.mclk ? "ON" : "OFF";
     case SU_CCLK: return CK[M.cclk % 5];
-    case SU_IN1: return INN[M.cin % IN_COUNT];
+    case SU_IN1: return INN[M.cin % INS_IN];
+    case SU_IN2: return INN[Own.in2 % INS_IN];
     default: return 0;
     }
 }
@@ -39,7 +40,8 @@ static int su_change(int r, int d)
     case SU_DAY: ui_day = su_to(ui_day, d, 0, 1); break;
     case SU_MCLK: M.mclk = su_to(M.mclk, d, 0, 1); break;
     case SU_CCLK: M.cclk = su_to(M.cclk, d, 0, 4); break;
-    case SU_IN1: M.cin = su_to(M.cin, d, 0, IN_COUNT - 1); break;
+    case SU_IN1: M.cin = su_to(M.cin, d, 0, INS_IN - 1); break;
+    case SU_IN2: Own.in2 = su_to(Own.in2, d, 0, INS_IN - 1); break;
     case SU_ABOUT: if (d >= 0) { menu_ = 0; back_ = (uint8_t)page; page = P_ABOUT; words_ = 0; } break;
     default: return 0;
     }

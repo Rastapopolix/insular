@@ -131,6 +131,28 @@ static void swing_test(void)
     /* what the picture is moved by: on through each step, never back but at a new one */
     { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } yes("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); M.swing = 0; M.mclk = 0;
 }
+/* DOOR: a fountain that waits. Opened by a key on SHORE, a MIDI note, crow, or HEAR; it goes on the next of its RATE steps */
+extern uint8_t led_key[];static void doors_(void)
+{
+  int i,k,n,ok;cell_t*f,*g;map_t m;map_clear();ui_boot();for(i=0;i<80;i++)ui_draw();map_clear();if(playing){run_cmd(C_PLAY);run_block(32);}crow_here=0;M.cin=0;Own.in2=0;
+  f=put(1,2,T_FOUNT,E_);put(2,2,T_BELL,W_);fount_mode(f,F_DOOR);yes("DOOR: at once, for anything",f->rate==1&&f->vel==DK_ANY);yes("  shut, it waits",!strchr(beats(2*16+2,40),'x'));
+  eng_knock(33);yes("  opened: one signal, once",!strcmp(beats(2*16+2,8),"x......."));
+  f->rate=8;f->late=2;eng_rewind();bs2=34;memset(beat_,0,sizeof beat_);memset(beat_,'.',24);for(nb_=0;nb_<24;nb_++){if(nb_==4||nb_==5)eng_open(DK_C+3);eng_step(tap);}yes("  RATE 8, LATE 2: on the next one, twice opened or not",!strcmp(beat_,"..........x............."));
+  f->vel=DK_C+3;eng_open(DK_C+4);eng_open(DK_IN1);ok=!f->at;eng_open(DK_C+3);yes("  its own note, and no other",ok&&f->at);f->at=0;f->rate=1;f->late=0;
+  sv_put(1,&M,1);yes("  saved with the map",sv_get(1,&m)&&fount_(&m.c[33])==F_DOOR&&m.c[33].vel==DK_C+3&&m.c[33].rate==1);fount_mode(f,F_SPIN);yes("  another mode: every 8 again",f->rate==8);fount_mode(f,F_DOOR);
+  /* the panel: the mode, the key, HEAR while it is stopped */
+  cur=33;ui_btn(B_OCTU,0);fount_mode(f,F_SPIN);ui_enc(K_3,1);yes("KNOB 3 to DOOR",fount_(f)==F_DOOR);for(k=0,ok=1;k<20;k++){ok&=f->vel>=DK_ANY&&f->vel<=DK_IN2;ui_enc(K_4,1);ui_draw();}yes("  KNOB 4: ANY to IN2",ok&&f->vel==DK_IN2);ui_enc(K_4,-30);yes("  and back",f->vel==DK_ANY);
+  ui_key(25,1);run_block(32);yes("  HEAR, stopped: it goes on PLAY",f->at&&!playing);ui_draw();run_cmd(C_PLAY);run_block(32);yes("  and it has",!f->at&&playing&&nsig==0&&gen==1);
+  /* SHORE's keys, two doors: any, and D (key 9 is D) */
+  g=put(5,5,T_FOUNT,E_);fount_mode(g,F_DOOR);g->vel=DK_C+2;f->vel=DK_C+9;f->rate=g->rate=64;run_cmd(C_PLAY);run_block(32);for(k=0;k<9&&!(led_key[0]==0&&led_key[9]==2);k++){ui_btn(B_GLO,1);ui_draw();}
+  for(i=0,ok=1;i<27;i++)ok&=led_key[i]==((i+5)%12==2||(i+5)%12==9?2:0);yes("SHORE: the keys that open one are lit",ok);n=cur;ui_key(3,1);ui_draw();run_block(32);yes("  another does nothing, and stays there",!playing&&cur==n&&led_key[9]==2);
+  ui_key(9,1);ui_key(9,1);run_block(32);yes("  stopped, a key starts it, and its door goes",playing&&!g->at&&nsig==1&&!f->at);ui_key(21,1);run_block(32);yes("  the octave above opens it too, and waits",g->at&&!f->at);g->at=0;
+  run_heard(0x9A,69,90);yes("a MIDI note: the A door",f->at&&!g->at);f->at=0;run_heard(0x80,69,90);run_heard(0x90,69,0);yes("  letting go opens nothing",!f->at);
+  f->vel=DK_IN2;g->vel=DK_ANY;crow_here=1;M.cin=IN_CLOCK;Own.in2=IN_DOOR;ms(5);crow();yes("crow: IN 2 sends pulses",strstr(log_,"input[2].mode('change',1,0.1,'rising')")!=0);crow_in_((const uint8_t*)"^^change(1,1)\n",14);run_block(32);ok=!f->at;crow_in_((const uint8_t*)"^^change(2,1)\n",14);run_block(32);yes("  one at IN 2 opens its doors, and ANY's",ok&&f->at&&g->at);
+  M.cin=0;run_cmd(C_PLAY);run_block(32);f->at=g->at=0;run_heard(0x90,69,90);crow_in_((const uint8_t*)"^^change(2,1)\n",14);run_block(32);yes("  stopped: none waits",!g->at&&!f->at);
+  ui_btn(B_HOME,1);for(k=0;k<15;k++)ui_draw();ui_btn(B_HOME,0);ui_btn(B_SAVE,1);ui_btn(B_SAVE,0);for(k=0;k<120;k++)ui_draw();Own.in2=0;ui_boot();yes("  the input on DOOR is kept",Own.in2==IN_DOOR);
+  Own.in2=0;M.cin=0;crow_here=0;map_clear();cur=0;ui_btn(B_HOME,1);ui_btn(B_HOME,0);ui_key(0,1);for(k=0;k<80;k++)ui_draw();if(playing){run_cmd(C_PLAY);run_block(32);}memset(chip_,255,SV_LEN);ui_boot();
+}
 int main(void){
   static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
   map_clear();put(0,0,1,E_)->rate=16;put(3,0,3,W_|E_);put(7,0,3,W_);run(20);is("distance is time","2:3,0 6:7,0 18:3,0 ");
@@ -199,7 +221,7 @@ int main(void){
    for(k=0;k<13;k++){n+=ui_look==k;ui_enc(K_2,1);ui_draw();}yes("  COLOR: thirteen, and round",n==13&&!ui_look);
    ui_enc(K_1,1);ui_btn(B_OCTU,1);ui_btn(B_OCTU,0);ok=ui_day==1;ui_enc(K_1,-1);for(k=0;!k||ui_look;k++)ui_enc(K_2,1);yes("  by day the ten that differ",ok&&k==10);
    row(SU_HOST);ui_enc(K_2,1);ok=host_wants==1;ui_enc(K_2,-1);ui_enc(K_PRESETS,1);ui_enc(K_2,1);ui_btn(B_OCTD,1);row(SU_CCLK);ui_enc(K_2,1);ui_enc(K_2,1);ui_btn(B_OCTD,1);row(SU_IN1);ui_enc(K_2,1);yes("  the host and the three clocks",ok&&!host_wants&&M.mclk&&M.cclk==2&&M.cin==1);ui_btn(B_OCTD,1);yes("  OCT-: the first list",row_at()==SU_WIRES);
-   {static const struct{uint8_t r,n;uint8_t*v;}V[]={{SU_ACCEL,2,&Own.accel},{SU_LIGHTS,7,&Own.lights},{SU_DARK,5,&Own.dark},{SU_IDLE,2,&Own.idle},{SU_KIN,2,&Own.kin},{SU_KCH,17,&Own.kch},{SU_GLIDE,21,&Own.glide},{SU_ZERO,61,&Own.zero},{SU_IN1,4,&M.cin},{SU_IN2,4,&Own.in2}};int fine=1,q,was_,top,i;for(q=0;q<10;q++){row(V[q].r);was_=*V[q].v;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<V[q].n-1;i++){ui_enc(K_2,1);ui_draw();}top=*V[q].v;ui_enc(K_2,1);fine&=*V[q].v==top;ui_enc(K_2,-1);fine&=*V[q].v!=top;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<70&&*V[q].v!=was_;i++)ui_enc(K_2,1);fine&=*V[q].v==was_;if(V[q].r>=SU_HOST)ui_btn(B_OCTD,1);if(!fine){printf("     row %d\n",V[q].r);break;}}yes("  every row, end to end",fine);}
+   {static const struct{uint8_t r,n;uint8_t*v;}V[]={{SU_ACCEL,2,&Own.accel},{SU_LIGHTS,7,&Own.lights},{SU_DARK,5,&Own.dark},{SU_IDLE,2,&Own.idle},{SU_KIN,2,&Own.kin},{SU_KCH,17,&Own.kch},{SU_GLIDE,21,&Own.glide},{SU_ZERO,61,&Own.zero},{SU_IN1,5,&M.cin},{SU_IN2,5,&Own.in2}};int fine=1,q,was_,top,i;for(q=0;q<10;q++){row(V[q].r);was_=*V[q].v;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<V[q].n-1;i++){ui_enc(K_2,1);ui_draw();}top=*V[q].v;ui_enc(K_2,1);fine&=*V[q].v==top;ui_enc(K_2,-1);fine&=*V[q].v!=top;for(i=0;i<70;i++)ui_enc(K_2,-1);for(i=0;i<70&&*V[q].v!=was_;i++)ui_enc(K_2,1);fine&=*V[q].v==was_;if(V[q].r>=SU_HOST)ui_btn(B_OCTD,1);if(!fine){printf("     row %d\n",V[q].r);break;}}yes("  every row, end to end",fine);}
    row(SU_MON);ui_enc(K_2,1);ui_draw();ui_enc(K_2,1);ui_enc(K_1,3);yes("  MONITOR",fb[9*120]==1&&fb[(11+60)*120]!=1);ui_btn(B_OCTD,1);yes("    and back",row_at()==SU_MON);
    Own.accel=0;Own.lights=3;Own.dark=2;Own.idle=1;Own.kin=1;Own.kch=5;Own.glide=40;Own.zero=60;Own.in2=IN_RESET;M.cin=IN_KEY;Own.user[0]=0x91;Own.user[1]=4;
    ui_look=9;wr=0;ui_btn(B_SAVE,1);yes("  SAVE keeps them, and no map",wr==1&&!sv_last()&&M.c[cur].ports==p);
@@ -217,7 +239,7 @@ int main(void){
    for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<4;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();modes();sounds();fuzz=1;ui_boot();srand(1);
+  saves();modes();doors_();sounds();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;
