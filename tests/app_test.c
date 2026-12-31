@@ -179,6 +179,15 @@ int main(void)
       hold(9); CC_(2, 32, 3); let(9); ok("  SAVE held: its CC onto this one, the other gets its old one, and nothing is saved", fd_cc[9] == 32 && fd_cc[0] == 41 && !ins_wait_ && !strcmp(ins_msg, "LEARNT CC32")); enc(5, 1); ok("  KNOB 4: from one device", fd_from == 2); { const int q = ins_M.echo; CC_(3, 40, 1); ok("  the others are not heard", ins_M.echo == q); }
       { uint8_t b[FD_KEPT], c[FD_KEPT]; fd_out(b); fd_boot(); fd_in(b, FD_KEPT); fd_out(c); ok("  kept, and back", !memcmp(b, c, sizeof b)); fd_boot(); } btn(0); ok("  OCT-: the list", ins_menu_ == 1); run_(40); pic_("list"); ins_menu_ = 0;
       for (k = 0; k < 4; k++) uh_d[k].addr = 0; uh_crow = 0; host_wants = 0; uh.on = 0; app_usb_host(); run_(80); ins_page = pg; ins_M.bpm = was; run_(2000); }
+    #define STEP_ ((int)ins_gen)
+    {   /* one clock at a time, and in step after a Stop inside a 16th (the audit of 2026-12-31) */
+        #define RT_(st, from) midi_enqueue(0xFu | (unsigned)(st) << 8, from)
+        #define PULSES_(n, both) do { int z_; for (z_ = 0; z_ < (n); z_++) { RT_(0xF8, 2u); audio(10); if (both) RT_(0xF8, 1u); audio(10); if (STEP_ != was_) { was_ = STEP_; got_++; } } } while (0)
+        int was_, got_ = 0, cut; audio(1000); RT_(0xFA, 2u); was_ = STEP_; PULSES_(48, 0); got_ = 0; PULSES_(96, 0); ok("a clock by TRS: 16 steps in 96 pulses", got_ == 16);
+        got_ = 0; PULSES_(96, 1); ok("  one by USB as well: still 16", got_ == 16); RT_(0xFA, 1u); RT_(0xFC, 1u); audio(5); got_ = 0; PULSES_(96, 0); ok("  its Start and Stop change nothing meanwhile", got_ == 16);
+        for (cut = 1; cut < 6; cut++) { int k, at = -1; RT_(0xFA, 2u); audio(5); PULSES_(48 + cut, 0); RT_(0xFC, 2u); audio(10); was_ = STEP_; RT_(0xFB, 2u); for (k = 0; k < 12 && at < 0; k++) { got_ = 0; PULSES_(1, 0); if (got_) at = k; } if (at != 6 - cut) { printf("     cut at %d: the next step on pulse %d\n", cut, at); break; } } ok("  Continue after a Stop inside a 16th: in step", cut == 6);
+        RT_(0xFC, 2u); audio(2000);
+    }
     ok("nothing written to flash without SAVE", C->writes == 0);
     { int was = bad; saving(); bad |= was; }
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;

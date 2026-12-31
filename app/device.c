@@ -56,3 +56,16 @@ static int dev_frame(void)
     return dev_st != DEV_SHOW;
 }
 static void dev_shown(void) { if (dev_st == DEV_SHOW) { lcd_power(2); dev_st = DEV_ON; } }
+/* One clock at a time (2026-12-31): two at once, by TRS and USB or from two devices on the hub, counted every pulse twice. src: who sent it, any number but 0. A clock is
+ * followed until it has been gone for half a second; a Start, Continue or Song Position by another takes over only while the one followed isn't rolling. 1: act on it */
+static int dev_clock(uint32_t st, uint32_t src, uint32_t ms)
+{
+    static uint32_t who, last; static uint8_t rolls;
+    const int other = who && who != src && ms - last < 500u, go = st == 0xFAu || st == 0xFBu;
+    if (other && (st == 0xF8u || st == 0xFCu || rolls)) return 0;
+    if (st == 0xF2u) return 1;                          /* (a place to go to: the clock stays whose it was) */
+    if (st == 0xFCu) { rolls = 0; return 1; }
+    if (go) rolls = 1; else if (who != src) rolls = 0;
+    who = src; last = ms;
+    return 1;
+}
