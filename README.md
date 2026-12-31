@@ -56,7 +56,7 @@ copies (it can be the newest). So do Achuma, Carpincho and Ferric. Each overwrit
 There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
 ## SHORE
-GLO twice: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
+GLO four times: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
 near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
 sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 

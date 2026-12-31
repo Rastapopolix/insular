@@ -18,8 +18,9 @@ int cur = 0;
 #define map_no M.home
 static int brush = T_FOUNT, cstep, page, carry = -1, clip_ok;
 static cell_t clip_, carried;
-enum { P_CELL, P_OUT, P_CITY, P_AIR, P_SHORE, P_ABOUT };      /* the cell; where it plays (ENV); the map's, its reverb, the city from the water (GLO); the mark (in the settings) */
-#define ON_CITY (page == P_CITY || page == P_AIR)
+enum { P_CELL, P_OUT, P_CITY, P_SCALES, P_AIR, P_SHORE, P_ABOUT };      /* the cell; where it plays (ENV); the map's, its scale in a list, its reverb, the city from the water (GLO); the mark (in the settings) */
+#define ON_CITY (page == P_CITY || page == P_SCALES || page == P_AIR)
+#define ON_KEYS ((page == P_CITY || page == P_SCALES) && !menu_ && M.scale == SC_USER)      /* the keys are USER's notes */
 /* the settings are the FM-1's, not a map's: a map loaded, sent or undone leaves them. The clocks are in M, where out.c and run.c read them (own_) */
 #define NLOOK 13
 uint8_t ui_look, ui_day;                                       /* look.c: the ink, or the colours; on paper */
@@ -284,7 +285,7 @@ void ui_key(int k, int down)
     if (k < 0 || k > 26 || !down) return;
     (void)rested();
     if (hp_on) { hp_id = (uint8_t)(WH[k] >= 0 ? 30 : BL[k] < 8 ? 31 : 24 + BL[k]); return; }
-    if (page == P_CITY && !menu_ && M.scale == SC_USER) {      /* your own scale: a key puts its note in, or takes it out */
+    if (ON_KEYS) {      /* your own scale: a key puts its note in, or takes it out */
         const int b = (k + 5 + 12 - M.root) % 12;
         if (!b) { say("THE ROOT STAYS"); return; }
         Own.user[b >> 3] ^= (uint8_t)(1 << (b & 7)); scale_user(user_bits()); say(user_bits() >> b & 1u ? "IN" : "OUT"); return;
@@ -360,7 +361,7 @@ void ui_btn(int b, int down)
         else if (clip_ok) { change(0); *c = clip_; c->at = 0; hear(cur); }
         else say("COPY FIRST");
         break;
-    case B_GLO: page = page == P_CITY ? P_AIR : page == P_AIR ? P_SHORE : page == P_SHORE ? P_CELL : P_CITY; break;
+    case B_GLO: page = page == P_CITY ? P_SCALES : page == P_SCALES ? P_AIR : page == P_AIR ? P_SHORE : page == P_SHORE ? P_CELL : P_CITY; break;
     case B_SEQ: run_cmd(C_STEP); break;
     case B_OCTD: case B_OCTU:
         if (c->type == T_BELL || c->type == T_COURT) {
@@ -373,11 +374,13 @@ void ui_btn(int b, int down)
     default: break;
     }
 }
-/* the scales' names: a box's, and in full for the header; and the order the knob has them in, Tessera's */
+/* the scales' names: a box's, and in full for the header; and the order the knob has them in */
 static const char *const SCN[NSCALES] = {"MAJ", "MIN", "DOR", "LYD", "MAJ5", "MIN5", "HIRA", "WHOL", "CHR", "MIX", "PHRY", "HARM", "LOC", "MEL", "BLUE", "H-W", "W-H", "IN", "YO", "IWAT", "KUMO", "RYUK", "MINY", "USER"};
 static const char *const SCALEN[NSCALES] = {"MAJOR", "NATURAL MINOR", "DORIAN", "LYDIAN", "MAJOR PENTA.", "MINOR PENTA.", "HIRAJOSHI", "WHOLE TONE", "CHROMATIC", "MIXOLYDIAN", "PHRYGIAN", "HARMONIC MINOR",
     "LOCRIAN", "MELODIC MINOR", "BLUES", "HALF-WHOLE DIM", "WHOLE-HALF DIM", "MIYAKO-BUSHI", "YO", "IWATO", "KUMOI", "RYUKYU", "MIN'YO", "YOUR OWN"};
-static const uint8_t ORDER[NSCALES] = {8, 0, 1, 2, 9, 4, 5, 11, 10, 3, 12, 13, 14, 7, 15, 16, 17, 18, 6, 19, 20, 21, 22, SC_USER};
+static const uint8_t ORDER[NSCALES] = {0, 1, 2, 9, 10, 3, 12, 11, 13, 4, 5, 14, 7, 15, 16, 8, 17, 18, 6, 19, 20, 21, 22, SC_USER};      /* scl.h's, by groups */
+static void px(int x, int y, int c);
+#include "scl.h"                                              /* the SCALE page */
 static int scale_at(void) { int i = 0; while (i < NSCALES - 1 && ORDER[i] != M.scale % NSCALES) i++; return i; }
 static void say_to(const cell_t *c) { static char b[16]; if (!host_on) return; b[0] = 'T'; b[1] = 'O'; b[2] = ' '; hw_put(b + 3, cell_dev(c) ? host_to(cell_dev(c)) : "ALL DEVICES", 12); say(b); }
 /* the faders (faders.c): what each number sets */
@@ -451,6 +454,12 @@ void ui_enc(int e, int d)
         if (e == K_1) M.verb = (uint8_t)lim(M.verb + 5 * FAR, 0, 100);
         if (e == K_2) M.tail = (uint8_t)(lim(map_tail(&M) + 5 * FAR, 0, 100) + 1);
         if (e == K_3) M.swing = (uint8_t)lim(M.swing + d, 0, 25);
+        return;
+    }
+    if (page == P_SCALES) {
+        if (e > K_2) return;
+        change(0x8000u + (uint32_t)K_3);                       /* (CITY's KNOB 3: the same setting) */
+        M.scale = ORDER[e == K_1 ? sl_next(scale_at(), d) : lim(scale_at() + d, 0, NSCALES - 1)];
         return;
     }
     if (page == P_CITY) {
@@ -711,16 +720,17 @@ void ui_draw(void)
     if (page == P_SHORE) { shore(phase256); goto lights; }
     if (page == P_ABOUT) { about(); fade: for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
-    t = page == P_CITY ? "CITY" : page == P_AIR ? "AIR" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
+    t = page == P_CITY ? "CITY" : page == P_SCALES ? "SCALE" : page == P_AIR ? "AIR" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
     else {
         text(t, 1, 1, INK);
         if (page < P_CITY) { pair(cx + 1, ':', cy + 1); text(nb, 92 - tw(nb), 1, DIM); }
-        else text(page == P_CITY ? "1/3" : "2/3", 5 + tw(t), 1, DIM);
+        else text(page == P_CITY ? "1/4" : page == P_SCALES ? "2/4" : "3/4", 5 + tw(t), 1, DIM);
     }
     t = num(M.bpm); text(t, 119 - tw(t), 1, DIM);
     if (playing) { for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); } else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
     fill(0, 9, 120, 1, INK);
+    if (page == P_SCALES) { sl_view(scale_at(), scale_(), M.root % 12); for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto foot; }
     /* the dials */
     if (page == P_OUT && carry < 0 && c->type) {
         static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
@@ -808,6 +818,7 @@ void ui_draw(void)
     x = MX + cx * 7; y = MY + cy * 7;
     if (carry >= 0) tile(x, y, &carried, 1, KC(carried.type), (ticks >> 3) & 1);
     frame(x - 2, y - 2, 11, 11, BG); frame(x - 1, y - 1, 9, 9, INK);
+foot:
     /* the foot: the kinds of cell, the one in hand by name; on CITY the maps */
     fill(0, 109, 120, 1, INK);
     if (ON_CITY && slot_) {                      /* the places: ink, a map in it; faint, empty; inverted, this one */
@@ -830,7 +841,7 @@ lights:
         for (i = 0; i < 27; i++) led_key[i] = 0;
         for (i = 0; i < NCELL; i++) if (M.c[i].type) { led_key[WK[i % GW]] = 1; led_key[BK[i / GW]] = 1; }
         led_key[WK[cx]] = led_key[BK[cy]] = 2;
-        if (page == P_CITY && !menu_ && M.scale == SC_USER) for (i = 0; i < 27; i++) { const int q = (int)(i + 5 + 12 - M.root) % 12; led_key[i] = !q ? 2 : user_bits() >> q & 1u; }
+        if (ON_KEYS) for (i = 0; i < 27; i++) { const int q = (int)(i + 5 + 12 - M.root) % 12; led_key[i] = !q ? 2 : user_bits() >> q & 1u; }
         for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
         led_btn[B_PLAY] = playing ? 2 : 1; led_btn[B_REC] = c->type ? 2 : 1; led_btn[B_GLO] = page >= P_CITY && page != P_ABOUT ? 2 : 1; led_btn[B_ENV] = page == P_OUT ? 2 : 1; led_btn[B_EDIT] = carry >= 0 ? 2 : 1;
         led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ || menu_ || page == P_ABOUT ? 2 : 1; led_btn[B_SAVE] = ON_CITY ? (wait_ ? 2 : 1) : c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;
