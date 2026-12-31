@@ -131,7 +131,7 @@ static void sh_fish(void)                                      /* out, over and 
     static int x0;
     int a = (int)(sh_quiet - SH_FISH), x, y, s;
     if (a < 0) return;
-    if (!a) x0 = 16 + (int)((gen * 37u + (uint32_t)map_no * 29u) % 72u);
+    if (!a) x0 = 16 + (int)(((gen + run_sky) * 37u + (uint32_t)map_no * 29u) % 72u);
     sh_splash(x0, a); sh_splash(x0 + 18, a - (int)SH_LEAP);
     if (a >= (int)SH_LEAP) return;
     x = x0 + a * 18 / (int)SH_LEAP; s = a * 2 < (int)SH_LEAP ? -1 : 1; y = SH_POOL - 1 - 10 * sh_sin(a * 32 / (int)SH_LEAP) / 127;
@@ -166,7 +166,7 @@ static void shore(int phase256)
     static const char *const BOAT[4] = {"...#..", ".###..", "######", ".####."};
     uint32_t s = 0x2545F491u + (uint32_t)map_no * 40503u;
     int i, j, k, x, y, lo[2] = {16, 16}, hi[2] = {-1, -1}, half, base, pine, stars = 14 - (int)(nsig > 9 ? 9 : nsig);
-    uint32_t sky = gen + 48u, at = sky % SH_DAY;               /* (PLAY: it is already half up) */
+    uint32_t sky = gen + run_sky + 48u, at = sky % SH_DAY;               /* (PLAY: it is already half up) */
     int night = !ui_day, mx = 8 + (int)(at * 103u / SH_DAY), f = (int)(at % 16u), a16 = (int)(at / 16u),
         my = SH_FAR + 8 - 43 * (sh_sin(a16) * (16 - f) + sh_sin(a16 + 1) * f) / (127 * 16), dark = (int)(at < SH_DAY - at ? at : SH_DAY - at) / 4;
     const char *t = num(M.bpm);

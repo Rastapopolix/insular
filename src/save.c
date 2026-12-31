@@ -33,6 +33,10 @@ static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->net > 
 _Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");
 static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
+/* maps changed while a chain played, till they are saved or the power goes: a place's own, packed as in the sector, one after another in no order */
+#define ED_LEN 3840u
+static uint8_t ed_[ED_LEN] INS_POOL;
+static uint16_t ed_at[SV_N + 1], ed_n[SV_N + 1], ed_all;       /* where, how long (0: none); all of it */
 static uint8_t state;                                          /* SV_* below */
 enum { ST_NONE, ST_BLANK, ST_OURS, ST_OTHER, ST_NEWER };       /* no flash; nothing there; maps; something else's, or torn; a later Insular's */
 
@@ -51,11 +55,12 @@ static uint32_t crc(void)
 }
 static uint32_t len_(int n) { return r16(im + 14 + 2 * n); }   /* place n, 1 .. SV_N */
 static uint32_t at_(int n) { uint32_t a = SV_MAPS; int i; for (i = 1; i < n; i++) a += len_(i); return a; }
-static void none(void) { uint32_t i; for (i = 0; i < SV_LEN; i++) im[i] = i < SV_MAPS ? 0u : 0xFFu; }
+static void none(void) { uint32_t i; for (i = 0; i <= SV_N; i++) ed_n[i] = 0; ed_all = 0; for (i = 0; i < SV_LEN; i++) im[i] = i < SV_MAPS ? 0u : 0xFFu; }
 
 void sv_boot(void)                                             /* what the sector holds; nothing is written */
 {
     uint32_t i, ff = 1, zero = 1;
+    none();
     if (!sv_host_read(im)) { none(); state = ST_NONE; return; }
     for (i = 0; i < SV_LEN; i++) { ff &= im[i] == 0xFFu; zero &= !im[i]; }
     state = ST_OTHER;
@@ -67,7 +72,8 @@ int sv_used(int n) { return n >= 1 && n <= SV_N && len_(n) != 0; }
 int sv_last(void) { return sv_used(im[13]) ? im[13] : 0; }
 int sv_free(void) { int n; for (n = 1; n <= SV_N; n++) if (!len_(n)) return n; return 0; }
 
-static uint32_t pack(const map_t *m)                           /* into rec; 0: no cells */
+static uint32_t pack_n;
+static uint32_t pack(const map_t *m)                           /* into rec, pack_n bytes; 0: no cells */
 {
     const uint8_t *b = (const uint8_t *)m;
     uint32_t i, k, n = 0, cells = 0;
@@ -80,14 +86,13 @@ static uint32_t pack(const map_t *m)                           /* into rec; 0: n
         rec[n++] = (uint8_t)i; rec[n++] = (uint8_t)(c->type << 4 | (c->ports & 15u)); rec[n++] = (uint8_t)keeps(c);
         for (k = 0; k < keeps(c); k++) rec[n++] = ((const uint8_t *)c)[USES[c->type][k]];
     }
+    pack_n = n;
     return cells ? n : 0;
 }
-int sv_get(int n, map_t *m)                                    /* 1: place n's map in m (its values not yet checked: ui.c does) */
+static int unpack(const uint8_t *p, uint32_t len, map_t *m)
 {
-    const uint8_t *p, *e;
+    const uint8_t *e = p + len;
     uint32_t i, k, h;
-    if (!sv_used(n)) return 0;
-    p = im + at_(n); e = p + len_(n);
     for (i = 0; i < sizeof *m; i++) ((uint8_t *)m)[i] = 0;
     m->ver = 2;
     for (i = 0; i < NCELL; i++) cell_init(&m->c[i], T_NONE);
@@ -103,6 +108,40 @@ int sv_get(int n, map_t *m)                                    /* 1: place n's m
         for (i = 0; i < k && i < NUSE[t]; i++) ((uint8_t *)&m->c[at])[USES[t][i]] = p[i];
     }
     return 1;
+}
+int sv_get(int n, map_t *m) { return sv_used(n) && unpack(im + at_(n), len_(n), m); }   /* 1: place n's map in m (its values not yet checked: ui.c does) */
+int sv_parked(int n) { return n >= 1 && n <= SV_N && ed_n[n] != 0; }
+int sv_get_parked(int n, map_t *m) { return sv_parked(n) && unpack(ed_ + ed_at[n], ed_n[n], m); }
+void sv_unpark(int n)
+{
+    uint32_t i; int k;
+    if (!sv_parked(n)) return;
+    for (i = ed_at[n]; i + ed_n[n] < ed_all; i++) ed_[i] = ed_[i + ed_n[n]];
+    for (k = 1; k <= SV_N; k++) if (ed_n[k] && ed_at[k] > ed_at[n]) ed_at[k] -= ed_n[n];
+    ed_all -= ed_n[n]; ed_n[n] = 0;
+}
+int sv_park(int n, const map_t *m)                             /* m, changed and not saved, kept for place n. As it was saved: nothing to keep. 0: no room, and what was there stays */
+{
+    uint32_t i;
+    if (n < 1 || n > SV_N) return 0;
+    if (pack(m) && pack_n == len_(n)) { const uint8_t *p = im + at_(n); for (i = 0; i < pack_n && p[i] == rec[i]; i++) {} if (i == pack_n) { sv_unpark(n); return 1; } }
+    if (ed_all - ed_n[n] + pack_n > ED_LEN) return 0;
+    sv_unpark(n);
+    ed_at[n] = ed_all; ed_n[n] = (uint16_t)pack_n;
+    for (i = 0; i < pack_n; i++) ed_[ed_all + i] = rec[i];
+    ed_all = (uint16_t)(ed_all + pack_n);
+    return 1;
+}
+uint32_t sv_outs(int n)                                        /* a bit for each O_ that place n's lanterns and courts play to, as it would play now */
+{
+    const uint8_t *p, *e; uint32_t w = 0, i, k, t;
+    if (sv_parked(n)) { p = ed_ + ed_at[n]; e = p + ed_n[n]; } else if (sv_used(n)) { p = im + at_(n); e = p + len_(n); } else return 0;
+    for (p += p[0] + 1u; e - p >= 3; p += k) {
+        t = p[1] >> 4; k = p[2]; p += 3;
+        if (k > (uint32_t)(e - p)) break;
+        if (t == T_BELL || t == T_COURT) for (i = 0; i < k && i < NUSE[t]; i++) if (USES[t][i] == AT(out)) w |= 1u << (p[i] & 7u);
+    }
+    return w;
 }
 int sv_put(int n, const map_t *m, int over)                    /* m into place n, in RAM: sv_write puts it in the flash. A map without cells empties the place */
 {
@@ -137,6 +176,7 @@ int sv_keep(uint32_t v, int over)                              /* the settings i
 /* the FM-1's own settings: the sector's last bytes, "OW", how many, then them. An older Insular fills them with FF when it saves, and reads none of it.
  * They are there only if the maps leave them room */
 static uint8_t *tail_(void) { return at_(SV_N + 1) <= SV_LEN - SV_TAIL ? im + SV_LEN - SV_TAIL : 0; }
+int sv_tail_there(void) { return tail_() != 0; }
 void sv_tail(const uint8_t *b, uint32_t n) { uint8_t *t = tail_(); uint32_t i; if (!t || n > SV_TAIL - 3u) return; t[0] = 'O'; t[1] = 'W'; t[2] = (uint8_t)n; for (i = 0; i < n; i++) t[3u + i] = b[i]; }
 int sv_tail_in(uint8_t *b, uint32_t n)                         /* 1: they are there */
 {

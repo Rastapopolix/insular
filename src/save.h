@@ -9,10 +9,13 @@ void sv_boot(void);
 int sv_used(int n), sv_last(void), sv_free(void);              /* places are 1 .. SV_N; 0 none */
 int sv_get(int n, map_t *m);
 int sv_put(int n, const map_t *m, int over);                   /* over: 1, write over what isn't Insular's */
+int sv_park(int n, const map_t *m), sv_parked(int n), sv_get_parked(int n, map_t *m);   /* changed in a chain and not saved: kept in RAM, place by place */
+void sv_unpark(int n);
+uint32_t sv_outs(int n);
 uint32_t sv_own(void);
 int sv_keep(uint32_t v, int over);
 void sv_tail(const uint8_t *b, uint32_t n);                    /* the FM-1's own settings, beside the maps: in RAM, until sv_write */
-int sv_tail_in(uint8_t *b, uint32_t n);
+int sv_tail_in(uint8_t *b, uint32_t n), sv_tail_there(void);
 void sv_links(const uint8_t *b, uint32_t n); int sv_links_in(uint8_t *b, uint32_t n);   /* the ports and the faders' links */
 int sv_write(void);
 int sv_host_read(uint8_t *b);                                  /* the host's: SV_LEN bytes; 0: no flash */

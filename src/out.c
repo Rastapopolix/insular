@@ -14,7 +14,7 @@
 #define INS_PUBLISH() __asm__ volatile("" ::: "memory")
 #endif
 void syn_play(int snd, int cell, int type, int midi, int vel, uint32_t ms);
-void syn_off(void);
+void syn_off(void), syn_let(void);
 #define CQ 512u
 #define NOFF 32
 #define II_MAX 12                                              /* ii calls a step at most: crow drops them past 16 waiting */
@@ -100,6 +100,7 @@ static int held(int kind, int ch, int note)                    /* the place of a
     for (i = 0; i < NOFF; i++) if (off_[i].kind == kind && off_[i].ch == ch && (kind == O_JF || off_[i].note == note)) return i;
     return -1;
 }
+void out_let_all(void) { int i; for (i = 0; i < NOFF; i++) if (off_[i].kind) let_go(i); syn_let(); }
 void out_off_all(void) { int i; for (i = 0; i < NOFF; i++) if (off_[i].kind) let_go(i); syn_off(); }
 
 /* ---- crow ---- */
@@ -124,7 +125,7 @@ static void ii_play(const char *mod, int voice, int midi, uint32_t v)
 }
 static uint32_t wants(void)
 {
-    uint32_t i, w = (M.cclk ? 1u : 0u) ;
+    uint32_t i, w = (M.cclk ? 1u : 0u) | ch_outs;
     for (i = 0; i < NCELL; i++)
         if (M.c[i].type == T_BELL || M.c[i].type == T_COURT) w |= M.c[i].out == O_CROW ? 1u : M.c[i].out == O_JF ? 2u : M.c[i].out == O_WS ? 4u : 0u;
     return w;

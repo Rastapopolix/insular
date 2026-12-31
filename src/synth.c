@@ -173,6 +173,7 @@ void syn_play(int snd, int cell, int type, int midi, int vel, uint32_t ms)
     else if (snd > SND_FM && snd < SND_COUNT) syn_kit(snd, cell, midi, vel, ms);
     else syn_note(cell, type, midi, vel);
 }
+void syn_let(void) { int i; bs_.hold = 0; for (i = 0; i < NP; i++) pd_[i].hold = 0; for (i = 0; i < NK; i++) if (kt_[i].hold > 1) kt_[i].hold = 1; }   /* held sounds end as at their LEN; the rest ring on */
 void syn_off(void) { int i; for (i = 0; i < NK; i++) kt_[i].gd = 1.f - 60.f / SRr; bs_.hold = 0; for (i = 0; i < NV; i++) v[i].da = 1.f - 30.f / SRr; for (i = 0; i < NP; i++) { pd_[i].hold = 0; pd_[i].kr = 1.f - 8.f / SRr; } }
 static inline float clip(float x) { x = x > 3.f ? 3.f : x < -3.f ? -3.f : x; return x * (27.f + x * x) / (27.f + 9.f * x * x); }
 static inline int16_t s16(float x) { x *= 24000.f; return (int16_t)(x > 32767.f ? 32767.f : x < -32767.f ? -32767.f : x); }

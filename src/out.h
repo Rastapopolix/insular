@@ -18,6 +18,7 @@ void out_boot(void);
 void out_note(int cell, int type, int midi, int vel);          /* eng_step's note_fn */
 void out_tick(uint32_t ms8);                                   /* each audio block: ms8 = its length, 1/256 ms */
 void out_off_all(void);
+void out_let_all(void);                                        /* another map: what is held lets go, what rings rings on */
 void out_clock_step(void);                                     /* a step begins: crow's CLK output */
 void out_midi_rt(uint32_t b);                                  /* F8, FA, FC (MCLK on) */
 uint32_t out_step_ms(void);
@@ -40,4 +41,19 @@ void run_crow_edge(void), run_crow_reset(void), run_crow_key(int cents), run_cro
 void run_heard(uint32_t st, uint32_t a, uint32_t b);           /* a MIDI message in, but a clock's */
 int run_phase(void);                                           /* 0..255 through this step */
 extern float run_step_frames;
+extern uint32_t run_sky;                                       /* steps played before this map came in: SHORE's sky goes on through a chain */
+/* CHAIN: the saved maps in an order, each for its bars. The main loop (chain.c) puts the next map in ch_buf and says CH_READY; the audio, on the bar,
+ * changes it with M and says CH_TAKEN, so ch_buf then holds the map that went. Neither touches ch_buf in the other's time */
+enum { CH_N = 16, CH_HELD = 0xFF, CH_END = 0xFE };
+enum { CH_OFF, CH_LOOP, CH_ONCE };                             /* FIXED: saved */
+enum { CH_IDLE, CH_READY, CH_TAKEN };
+enum { CH_START, CH_NEXT, CH_JUMP };                           /* what it is ready for: PLAY; when this row is over; the next bar */
+extern map_t ch_buf;
+extern uint8_t ch_rows[CH_N];                                  /* the place (0: the chain ends here) | how long << 4 */
+extern volatile uint8_t ch_st, ch_kind, ch_to, ch_same, ch_row, ch_outs;   /* ch_to: a row, or CH_END; ch_same: it is the map that plays; ch_row: the one playing, or CH_HELD; ch_outs: what the chain's maps want of crow (out.c wants) */
+extern volatile uint32_t ch_n;                                 /* steps since this row began */
+static inline uint32_t ch_bars(uint32_t row) { const uint32_t b = ch_rows[row & 15u] >> 4; return 1u << (b < 7u ? b : 6u); }
+/* over 0 while the main loop reads or changes what must not meet a change of map halfway. The audio, which breaks into the main loop, then puts the step off
+ * to its next block: 3 ms at most, and the beat after it is in time. (Not for an audio that runs beside the main loop, on another core) */
+extern volatile uint8_t ch_hands;
 #endif

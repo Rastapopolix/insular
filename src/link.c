@@ -3,7 +3,7 @@
  * pr_sysex: 56 bytes a chunk, packed 7 bits a byte, the lowest first, 64 bytes).
  *   01            the map, please            -> 10 n (chunks), then 11 i data each
  *   02 i data     chunk i of a map to take   -> 12 i
- *   03            take it                    -> 13 r (0 taken; 1 not whole, or not a map: nothing changed)
+ *   03            take it                    -> 13 r (0 taken; 1 not whole, or not a map; 2 a chain plays another map than the one last read: nothing changed)
  * The image is map_t as it stands (bytes only). Taken into RAM, as one UNDO; every value is brought into range first
  * and the city plays on. A message is collected in the USB's interrupt and handled in the main loop, one at a time. */
 #include "out.h"
@@ -17,7 +17,7 @@
 #define LK_N ((sizeof(map_t) + LK - 1u) / LK)
 int host_sysex(const uint8_t *m, uint32_t n);                  /* the host's: a whole message out; 0 no room */
 int host_sysex_room(void);                                     /* room for a chunk's */
-int ui_take(const map_t *m);
+int ui_take(const map_t *m); extern uint8_t ui_moved; void ui_sync(void);
 static uint8_t rx_[80], rx_at, rx_on;
 static volatile uint8_t rx_n;                                  /* a whole message waits: its length */
 static union { map_t m; uint8_t b[LK_N * LK]; } im_ INS_POOL;
@@ -52,7 +52,7 @@ void link_run(void)                                            /* the main loop,
         if (m[0] == 0x01u) {
             uint8_t r = (uint8_t)LK_N;
             for (i = 0; i < sizeof im_; i++) im_.b[i] = 0;
-            im_.m = M; out_ = 0;
+            ch_hands++; ui_sync(); im_.m = M; ui_moved = 0; ch_hands--; out_ = 0;
             answer(0x10u, &r, 1);
         } else if (m[0] == 0x02u && n == 3u + 2u + 64u && m[1] < LK_N) {
             uint8_t c = m[1];
@@ -67,7 +67,7 @@ void link_run(void)                                            /* the main loop,
         } else if (m[0] == 0x03u) {
             uint8_t r = 0;
             for (i = 0; i < LK_N; i++) if (!(got_[i >> 3] >> (i & 7u) & 1u)) r = 1;
-            if (!r && !ui_take(&im_.m)) r = 1;
+            if (!r) { const int t = ui_take(&im_.m); r = t > 0 ? 0 : t ? 2 : 1; }
             for (i = 0; i < sizeof got_; i++) got_[i] = 0;
             answer(0x13u, &r, 1);
         }

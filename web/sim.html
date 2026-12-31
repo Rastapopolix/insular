@@ -68,7 +68,7 @@ const $=i=>document.getElementById(i);
 const key={},PORT=' PORT';WHITE.forEach((k,i)=>{key[k]='COLUMN '+(i+1)});BLACK.forEach((k,i)=>{key[k]=i<8?'ROW '+(i+1):['PREVIOUS CELL','NEXT CELL','HEAR THE CELL'][i-8]});
 let x,ac,gain,vol=.8,heard=0,wake=()=>{};
 const fm=fm1($('fm'),{screen:"The FM-1's screen: the map above, the chosen cell below",hint:'Press GLO, turn SELECT for another map',down:[1],
- names:{btn:['UNDO, HELD: REDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CITY, SHORE','WEST'+PORT+', HELD: SETTINGS','SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['KIND OF CELL','UP AND DOWN THE MAP','ACROSS THE MAP']},
+ names:{btn:['UNDO, HELD: REDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CITY, SHORE, CHAIN','WEST'+PORT+', HELD: SETTINGS','SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['KIND OF CELL','UP AND DOWN THE MAP','ACROSS THE MAP']},
  start:()=>wake(),button:(b,d)=>{wake();x.btn(b,d)},key:(k,d)=>{wake();x.key(k,d)},turn:(i,d)=>{wake();x.enc(i,d)},master:v=>{vol=v*v*1.5;if(gain)gain.gain.value=vol}});
 const G=[[10,21,21,4,31],[31,10,31,10,10],[14,31,10,14,31],[21,0,21,0,21],[0,14,31,27,17],[14,31,4,31,31]];
 recorder({ root: $("fm"), canvas: fm.canvas, button: $("rec"), say: (s) => { $("recsay").textContent = s; }, name: "insular", whole: () => $("whole").checked, audio: () => (ac && fm.isOn() ? { ac: ac, node: gain } : null) });

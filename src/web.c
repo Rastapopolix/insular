@@ -55,7 +55,7 @@ X(mapsize) uint32_t mapsize(void) { return sizeof(map_t); }
 int ui_take(const map_t *); void ui_place(int, int); void ui_goto(int); extern sig_t sig[]; extern uint32_t nsig; extern uint8_t ev_cell[], ev_die[];
 static map_t inbox;
 X(in_buf) map_t *in_buf(void) { return &inbox; }
-X(take) int take(void) { return ui_take(&inbox); }
+X(take) int take(void) { return ui_take(&inbox) > 0; }
 X(starter) void starter(int n) { ui_map(n); }
 __attribute__((export_name("place"), used)) void place_(int i, int type) { ui_place(i, type); }
 void ui_kind(int, int); void ui_mode(int, int);

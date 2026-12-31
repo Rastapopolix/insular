@@ -59,13 +59,19 @@ They are at `0xF9000`, with room for 3,808 bytes in all: a usual map takes 60 to
 copies (it can be the newest). So do Achuma, Carpincho and Ferric. Each overwrites the others'. Insular asks before it writes over data it doesn't know.
 There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
+## Chain
+GLO five times: the saved maps in an order, 16 rows, each a map and its bars (1 to 64); LOOP, ONCE or OFF. White keys 1 to 8 fill the rows, REC adds
+one, SAVE + REC takes one out, PRESETS jumps a row on the bar. Each map starts fresh, with its own tempo and key. A map changed while the chain plays keeps the
+change in RAM until it is saved. The main loop makes the next map ready (`src/chain.c`); the audio only swaps it in on the bar (`src/run.c`). The chain is 13 bytes
+beside the settings, so it takes no room from the maps. An older Insular still reads the maps; if it saves, the chain is gone.
+
 ## SHORE
 GLO four times: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
 near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
 sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 
 ## Files
-`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/shore.c` the
+`src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/chain.c` the chain; `src/shore.c` the
 cells as Tessera's landmarks, and SHORE;
 `src/synth.c` the voices, echo and reverb; `app/app.c` the FM-1; `src/link.c` the map over SysEx, for the editor;
 `src/web.c` the browser; `docs/` the site, `web/sim.html` the simulator.
