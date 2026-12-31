@@ -37,7 +37,13 @@ typedef struct {                                               /* what a project
     uint8_t verb, tail;                                        /* the reverb's level, 0 .. 100; its length + 1 (0: TAIL_0) */
     uint8_t swing;                                             /* 0 .. 25: every other 16th so much of the two later */
     cell_t c[NCELL];
+    uint8_t tide, deep;                                        /* the sea: TD_; how many squares in from every edge it comes at high water, 1 .. 3 (0: DEEP_0). After the cells, so the image the web editor sends (link.c) only grows into its last chunk's empty bytes, and an older one's zeros are no tide */
 } map_t;
+enum { TD_OFF, TD_16, TD_32, TD_COUNT };                       /* bars from low water to low water. FIXED: only add to the end (saved) */
+#define DEEP_0 2
+#define DEEP_MAX 3
+static inline int map_deep(const map_t *m) { return m->deep >= 1 && m->deep <= DEEP_MAX ? m->deep : DEEP_0; }
+static inline int from_edge(int i) { const int x = i % GW, y = i / GW, a = x < GW - 1 - x ? x : GW - 1 - x, b = y < GH - 1 - y ? y : GH - 1 - y; return a < b ? a : b; }   /* squares between this one and the nearest edge */
 typedef void (*note_fn)(int cell, int type, int midi, int vel);
 #define TAIL_0 50
 static inline int map_tail(const map_t *m) { return m->tail ? m->tail - 1 : TAIL_0; }
@@ -59,6 +65,8 @@ void fount_fit(cell_t *c);                                     /* a FOUNT's or a
 void map_clear(void);
 void cell_init(cell_t *c, int type);
 void eng_rewind(void);
+int eng_tide(uint32_t step);                                   /* how many squares in from the edges are under water at that step since PLAY */
+int eng_sea(void);                                             /* the same at the step that sounded last, for the screen */
 void eng_step(note_fn out);                                    /* one beat of the map */
 int note_midi(int degree);
 void bell_note(const cell_t *c, int *midi, int *vel);          /* a BELL's, by its chance */

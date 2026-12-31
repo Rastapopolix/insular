@@ -84,7 +84,8 @@ WebAssembly.instantiate(bin,{}).then(({instance})=>{x=instance.exports;
  const SK='insular-saved-1';try{const s=localStorage.getItem(SK);if(s){const d=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(d.length===x.store_len())u8().set(d,x.store())}}catch(e){}
  x.boot(44100);let sn=x.saved();
  const KEY='insular-map-2',OLD='insular-map-1',n=x.mapsize();
- const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),load=d=>{if(d.length===n&&d[0]===2)u8().set(d,x.map())},dump=()=>btoa(String.fromCharCode(...u8().slice(x.map(),x.map()+n)));
+ const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),load=d=>{if((d.length===n||d.length===n-2)&&d[0]===2){const o=new Uint8Array(n);o.set(d);u8().set(o,x.map())}}   /* (two bytes shorter: from before the tide) */
+ const dump=()=>btoa(String.fromCharCode(...u8().slice(x.map(),x.map()+n)));
  /* a map from the first version: 18 bytes a cell, now 21 with where it plays */
  const older=d=>{if(d.length!==2312||d[0]!==1)return d;const o=new Uint8Array(n);o.set(d.subarray(0,7));o[0]=2;for(let i=0;i<128;i++){o.set(d.subarray(8+18*i,26+18*i),12+21*i);o[12+21*i+20]=2}return o};
  try{const s=localStorage.getItem(KEY)||localStorage.getItem(OLD);if(s)load(older(bytes(s)))}catch(e){}

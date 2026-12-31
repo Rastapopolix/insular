@@ -21,15 +21,17 @@
 #define SV_TAIL 32u                                            /* the FM-1's own settings, at the end (sv_tail) */
 #define SV_LINKS 64u                                            /* before it: the ports and the faders (sv_links) */
 #define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
-#define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
-static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail), MAT(swing)};
+#define MAT(f) (uint16_t)__builtin_offsetof(map_t, f)
+static const uint16_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail), MAT(swing), MAT(tide), MAT(deep)};
+#define NHEAD (sizeof HEAD_ / sizeof *HEAD_)
+#define NHEAD_0 12u                                            /* without a tide the head is as long as it was before there was one, and so is the map */
 #define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
 static const uint8_t USES[T_COUNT][15] = {                     /* what each cell keeps: places in cell_t */
     {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {AT(walk)}, {AT(note), AT(vel), AT(out), AT(och), AT(len), AT(late), AT(walk), AT(net)},
     {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len), AT(net)}, {AT(net)}, {AT(rate), AT(late)}};
 static const uint8_t NUSE[T_COUNT] = {0, 12, 1, 8, 15, 1, 2};
 static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->net > 1 ? 8u : c->late || c->walk ? 7u : 5u; if (c->type == T_COURT) return c->net > 1 ? 15u : 14u; if (c->type == T_GATE) return c->walk ? 1u : 0u; return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain, gate or lantern as ever) */
-#define REC_MAX (1u + sizeof HEAD_ + NCELL * 18u)
+#define REC_MAX (1u + NHEAD + NCELL * 18u)
 _Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");
 static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
@@ -76,9 +78,10 @@ static uint32_t pack_n;
 static uint32_t pack(const map_t *m)                           /* into rec, pack_n bytes; 0: no cells */
 {
     const uint8_t *b = (const uint8_t *)m;
+    const uint32_t head = m->tide || m->deep ? NHEAD : NHEAD_0;
     uint32_t i, k, n = 0, cells = 0;
-    rec[n++] = (uint8_t)sizeof HEAD_;
-    for (k = 0; k < sizeof HEAD_; k++) rec[n++] = b[HEAD_[k]];
+    rec[n++] = (uint8_t)head;
+    for (k = 0; k < head; k++) rec[n++] = b[HEAD_[k]];
     for (i = 0; i < NCELL; i++) {
         const cell_t *c = &m->c[i];
         if (!c->type || c->type >= T_COUNT) continue;
@@ -98,7 +101,7 @@ static int unpack(const uint8_t *p, uint32_t len, map_t *m)
     for (i = 0; i < NCELL; i++) cell_init(&m->c[i], T_NONE);
     h = *p++;
     if (h > (uint32_t)(e - p)) return 0;
-    for (k = 0; k < h && k < sizeof HEAD_; k++) ((uint8_t *)m)[HEAD_[k]] = p[k];
+    for (k = 0; k < h && k < NHEAD; k++) ((uint8_t *)m)[HEAD_[k]] = p[k];
     for (p += h; e - p >= 3; p += k) {
         uint32_t at = p[0], t = p[1] >> 4, ports = p[1] & 15u;
         k = p[2]; p += 3;

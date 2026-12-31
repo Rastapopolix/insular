@@ -68,7 +68,8 @@ beside the settings, so it takes no room from the maps. An older Insular still r
 ## SHORE
 GLO four times: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
 near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
-sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
+sky in 32 bars, on paper its sun; PLAY starts it again. KNOB 1, TIDE: the sea comes in over the map's edges and goes out again in 16 or 32 bars, KNOB 2 how DEEP (`eng_tide`,
+by the step count alone). The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 
 ## Files
 `src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/chain.c` the chain; `src/shore.c` the

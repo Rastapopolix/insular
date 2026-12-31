@@ -17,6 +17,8 @@ const map = () => u8().slice(x.map(), x.map() + SIZE), same = (a, b) => a.length
 const ok = (n, v) => { console.log(v ? "ok  " : "FAIL", n); if (!v) process.exitCode = 1; };
 x.start(1); const was = map(), got = await getMap(link, SIZE); ok("GET reads the map whole", same(got, was));
 x.start(3); ok("  (another map on the FM-1)", !same(map(), was)); await sendMap(link, got); ok("SEND puts it back, byte for byte", same(map(), was));
+{ const b = map(); b[SIZE - 2] = 2; b[SIZE - 1] = 3; await sendMap(link, b); ok("a tide goes with it", same(map(), b));
+  const old = b.slice(0, SIZE - 2); await sendMap(link, old); ok("  a map from an editor before there was one: none", map()[SIZE - 2] === 0 && map()[SIZE - 1] === 0); await sendMap(link, was); }
 got[0] = 9; let no = ""; try { await sendMap(link, got); } catch (e) { no = e.message; } ok("a map of another version is refused", /refused/.test(no) && same(map(), was));
 got[0] = was[0]; await getMap(link, SIZE); x.moved(); no = ""; try { await sendMap(link, got); } catch (e) { no = e.message; } ok("a chain has moved on: refused, and it says so", /another map/.test(no) && same(map(), was));
 await getMap(link, SIZE); await sendMap(link, got); ok("  read again: taken", same(map(), was));

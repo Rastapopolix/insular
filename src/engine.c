@@ -123,7 +123,7 @@ void eng_open(int k) { int i; for (i = 0; i < NCELL; i++) if (door_by(&M.c[i], k
 void map_clear(void)
 {
     int i;
-    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40; M.verb = M.tail = M.swing = 0;
+    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40; M.verb = M.tail = M.swing = M.tide = M.deep = 0;
     for (i = 0; i < NCELL; i++) { cell_init(&M.c[i], T_NONE); ev_cell[i] = ev_die[i] = 0; }
 }
 void eng_rewind(void)
@@ -132,6 +132,17 @@ void eng_rewind(void)
     nsig = nnext = gen = 0;
     for (i = 0; i < NCELL; i++) if (!is_door(&M.c[i])) M.c[i].at = M.c[i].dir = 0;      /* (a door opened while it is stopped goes on the first step) */
 }
+/* TIDE: low water at PLAY, high half way, low again at the end, over and over. Only the step says how high, so a map plays the same way each time. It rises
+ * and falls on the bar: DEEP squares in as many even strides as whole bars allow, down in the mirror of the way up */
+int eng_tide(uint32_t step)
+{
+    const uint32_t half = M.tide == TD_32 ? 16u : 8u, bar = step / 16u % (2u * half), u = bar < half ? bar : 2u * half - 1u - bar;
+    const int n = map_deep(&M); int k = 0;
+    if (M.tide == TD_OFF || M.tide >= TD_COUNT) return 0;
+    while (k < n && u >= ((uint32_t)(k + 1) * half + (uint32_t)(n + 1) / 2u) / (uint32_t)(n + 1)) k++;
+    return k;
+}
+int eng_sea(void) { const uint32_t g = gen; return eng_tide(g ? g - 1u : 0u); }
 static int step_xy(int *x, int *y, int h)
 {
     *x += (h == E_) - (h == W_); *y += (h == S_) - (h == N_);
@@ -187,7 +198,7 @@ static void court_next(cell_t *c)
     }
     if (c->at >= n) c->at = 0;
 }
-static void hit(int i, const sig_t *s, note_fn out)
+static void hit(int i, const sig_t *s, int sea_, note_fn out)
 {
     cell_t *c = &M.c[i];
     int from = back(s->h), k;
@@ -217,9 +228,9 @@ static void hit(int i, const sig_t *s, note_fn out)
             court_next(c);
         }
     }
-    if (c->type == T_TUNNEL) {                                 /* out of every other tunnel on the same net */
+    if (c->type == T_TUNNEL) {                                 /* out of every other tunnel on the same net that is not under water */
         for (k = 0; k < NCELL; k++)
-            if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net) { ev_cell[k] = 8; emit_open(k, 0); }
+            if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net && from_edge(k) >= sea_) { ev_cell[k] = 8; emit_open(k, 0); }
         return;
     }
     if (c->type == T_GATE) { emit_gate(i, from); return; }
@@ -233,6 +244,7 @@ void eng_step(note_fn out)
 {
     static uint8_t count[NCELL];
     uint32_t i, k = 0;
+    const int sea = eng_tide(gen);
     int h;
     /* yesterday's cells let go of their signals; the founts run */
     for (i = 0; i < NCELL; i++) count[i] = 0;
@@ -242,6 +254,7 @@ void eng_step(note_fn out)
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &M.c[i];
         int p;
+        if (from_edge((int)i) < sea) continue;                 /* (under water: nothing runs, a DOOR and a WELL keep what they hold) */
         if (c->type == T_WELL && c->dir >> 4) { emit_open((int)i, c->dir & 15); c->dir -= 16; }
         if (c->type == T_FOUNT && c->ports && (p = fount_run(c))) {
             ev_cell[i] = 8;
@@ -249,10 +262,11 @@ void eng_step(note_fn out)
         }
     }
     gen++;
-    /* everything else moves one square; off the map is gone */
+    /* everything else moves one square; off the map, or in the water, is gone */
     for (i = 0; i < nsig; i++) {
         int x = sig[i].x, y = sig[i].y;
         if (!sig[i].fresh && !step_xy(&x, &y, sig[i].h)) continue;
+        if (from_edge(y * GW + x) < sea) continue;
         sig[k] = sig[i]; sig[k].x = (uint8_t)x; sig[k].y = (uint8_t)y;
         if (count[y * GW + x] < 255) count[y * GW + x]++;
         k++;
@@ -261,7 +275,7 @@ void eng_step(note_fn out)
     /* cells take what lands on them (two at once both count); two on open ground end each other */
     for (i = k = 0; i < nsig; i++) {
         int at = sig[i].y * GW + sig[i].x;
-        if (M.c[at].type) hit(at, &sig[i], out);
+        if (M.c[at].type) hit(at, &sig[i], sea, out);
         else if (count[at] > 1) ev_die[at] = 8;
         else sig[k++] = sig[i];
     }

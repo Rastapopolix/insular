@@ -486,7 +486,14 @@ static void do_enc(int e, int d)
         return;
     }
     if (page == P_ABOUT) { if (e == K_1) words_ = about_to(words_, d); else if (e == K_2 && words_ == 3) host_turn(d > 0 ? 1 : -1); return; }
-    if (page == P_SHORE) return;
+    if (page == P_SHORE) {                                     /* the sea: it has no dials here, so the top line says it */
+        static const char *const TD[TD_COUNT] = {"TIDE: OFF", "TIDE: 16 BARS", "TIDE: 32 BARS"}, *const DP[DEEP_MAX] = {"DEEP: 1", "DEEP: 2", "DEEP: 3"};
+        if (e != K_1 && e != K_2) return;
+        change(0x8020u + (uint32_t)e);
+        if (e == K_1) { M.tide = (uint8_t)lim(M.tide + d, 0, TD_COUNT - 1); say(TD[M.tide]); }
+        else { M.deep = (uint8_t)lim(map_deep(&M) + d, 1, DEEP_MAX); say(DP[M.deep - 1]); }
+        return;
+    }
     if (page == P_AIR) {
         if (e == K_4) return;
         change(0x8010u + (uint32_t)e);
@@ -586,7 +593,7 @@ static void tidy(map_t *t)
     static const uint8_t HI[O_COUNT] = {SND_COUNT - 1, 16, CR_COUNT - 1, 6, 4};
     int i, k;
     t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale %= NSCALES; t->echo = (uint8_t)lim(t->echo, 0, 90);
-    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < INS_IN ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101); t->swing = (uint8_t)lim(t->swing, 0, 25);
+    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < INS_IN ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101); t->swing = (uint8_t)lim(t->swing, 0, 25); t->tide = t->tide < TD_COUNT ? t->tide : TD_OFF; t->deep = t->deep <= DEEP_MAX ? t->deep : 0;
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
@@ -706,6 +713,19 @@ static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
     if (p & S_) fill(x + 3 * k, y + 6 * k, k, k, ink);
     if (p & W_) fill(x, y + 3 * k, k, k, ink);
     if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
+}
+/* the sea on the map: two rows of waves a square, that run on as it plays; a cell under it, its glyph faint with the waves over it */
+static void sea_tile(int x, int y)
+{
+    int i; const int at = (int)(gen >> 1 & 3u);
+    fill(x, y, 7, 7, BG);
+    for (i = 0; i < 7; i++) { if (((x + i + at) & 3) < 2) px(x + i, y + 1, DIM); if (((x + i + at + 2) & 3) < 2) px(x + i, y + 5, DIM); }
+}
+static void sea_cell(int x, int y, int type)
+{
+    int r, b;
+    sea_tile(x, y);
+    for (r = 0; r < 5; r++) for (b = 0; b < 5; b++) if (GLYPH[type][r] & (16 >> b) && r != 0 && r != 4) px(x + 1 + b, y + 1 + r, FAINT);
 }
 #include "boot.c"                                             /* the power-on */
 #include "shore.c"                                            /* the cells as Tessera's landmarks; the SHORE page */
@@ -858,6 +878,7 @@ void ui_draw(void)
                         if (h & (E_ | W_)) px(MX + x * 7 + k, MY + y * 7 + 3, DIM); else px(MX + x * 7 + 3, MY + y * 7 + k, DIM);
                 }
             }
+    { const int sea = eng_sea(); if (sea) for (i = 0; i < NCELL; i++) if (from_edge((int)i) < sea) sea_tile(MX + (int)(i % GW) * 7, MY + (int)(i / GW) * 7); }
     if (playing || nsig) for (i = 0; i < nsig; i++) {          /* signals: 3 x 3, a clear cell round them */
         int f = phase256 * 7 / 256;
         x = MX + sig[i].x * 7 + 2 + ((sig[i].h == E_) - (sig[i].h == W_)) * f; y = MY + sig[i].y * 7 + 2 + ((sig[i].h == S_) - (sig[i].h == N_)) * f;
@@ -866,6 +887,7 @@ void ui_draw(void)
     }
     for (i = 0; i < NCELL; i++) {
         x = MX + (int)(i % GW) * 7; y = MY + (int)(i / GW) * 7;
+        if (M.c[i].type && from_edge((int)i) < eng_sea()) { sea_cell(x, y, M.c[i].type); if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; continue; }
         if (M.c[i].type) tile(x, y, &M.c[i], 1, KC(M.c[i].type), ev_cell[i] > 0 || (is_door(&M.c[i]) && M.c[i].at));      /* (a door that waits for its step stays lit) */
         if (ev_die[i]) { k = 1 + (8 - ev_die[i]) / 3; px(x + 3 - k, y + 3 - k, INK); px(x + 3 + k, y + 3 - k, INK); px(x + 3 - k, y + 3 + k, INK); px(x + 3 + k, y + 3 + k, INK); }
         if (ev_cell[i]) ev_cell[i]--;

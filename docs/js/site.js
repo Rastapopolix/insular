@@ -40,10 +40,14 @@ export function drawMap(c, st) {
     for (const [a, b] of run) for (let k = 0; k < 7; k += ok ? 1 : 2) dx(h) ? px(4 + a * 7 + k, 4 + b * 7 + 3) : px(4 + a * 7 + 3, 4 + b * 7 + k);
   }
   tone(1);
+  const wet = (i) => Math.min(i % 16, 15 - i % 16, i >> 4, 7 - (i >> 4)) < (st.sea || 0);   /* (TIDE: as src/ui.c's sea_tile) */
+  const waves = (i) => { const x = 4 + (i % 16) * 7, y = 4 + (i >> 4) * 7; tone(1); c.fillStyle = ground; px(x, y, 7, 7); c.fillStyle = ink; tone(0.75); for (let k = 0; k < 7; k++) { if (((x + k + st.run) & 3) < 2) px(x + k, y + 1); if (((x + k + st.run + 2) & 3) < 2) px(x + k, y + 5); } tone(1); };
+  if (st.sea) for (let i = 0; i < 128; i++) if (wet(i)) waves(i);
   const f = (st.phase * 7) >> 8;
   for (const [x, y, h] of st.sigs) { const a = 4 + x * 7 + 2 + dx(h) * f, b = 4 + y * 7 + 2 + dy(h) * f; c.fillStyle = ground; px(a - 1, b - 1, 5, 5); c.fillStyle = ink; px(a, b, 3, 3); }
   const cell = (i, t, p, on) => {
     const x = 4 + (i % 16) * 7, y = 4 + (i >> 4) * 7;
+    if (wet(i)) { tone(0.5); for (let r = 1; r < 4; r++) for (let b = 0; b < 5; b++) if (GLYPH[t][r] & (16 >> b)) px(x + 1 + b, y + 1 + r); tone(1); return; }
     c.fillStyle = on ? ink : ground; px(x, y, 7, 7); c.fillStyle = on ? ground : ink;
     for (let r = 0; r < 5; r++) for (let b = 0; b < 5; b++) if (GLYPH[t][r] & (16 >> b)) px(x + 1 + b, y + 1 + r);
     if (!on) { if (p & N) px(x + 3, y); if (p & S) px(x + 3, y + 6); if (p & W) px(x, y + 3); if (p & E) px(x + 6, y + 3); }

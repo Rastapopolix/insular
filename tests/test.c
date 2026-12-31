@@ -57,7 +57,7 @@ static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN
   yes("  a later format is never written over",sv_put(1,&M,1)==SV_NEWER);}
  memset(chip_,255,SV_LEN);sv_boot();wr=0;}
 /* a fountain's modes and the well: a lantern beside it hears them */
-static char beat_[200];static int nb_,bs2;static void tap(int c,int ty,int m,int v){(void)ty;(void)m;(void)v;(void)c;if(c==bs2)beat_[nb_]='x';}
+static char beat_[620];static int nb_,bs2;static void tap(int c,int ty,int m,int v){(void)ty;(void)m;(void)v;(void)c;if(c==bs2)beat_[nb_]='x';}
 static void tap2(int c,int ty,int m,int v){(void)c;(void)ty;(void)m;(void)v;}
 static const char*beats(int c,int n){bs2=c;memset(beat_,0,sizeof beat_);memset(beat_,'.',n);eng_rewind();for(nb_=0;nb_<n;nb_++)eng_step(tap);return beat_;}
 static void modes(void)
@@ -136,6 +136,49 @@ static void swing_test(void)
     { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 25; run_cmd(C_PLAY); ms(300); run_crow_reset(); sg_n_ = 0; sg_t = 0; sg_on_ = 1; sg_play(11025); for (i = a = 0; i < sg_n_; i++) a += sg_e[i].st == 0x90; yes("  back to the top: one note in the first 16th", a == 1); run_cmd(C_PLAY); run_block(32); sg_on_ = 0;
     /* what the picture is moved by: on through each step, never back but at a new one */
     { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } yes("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); M.swing = 0; M.mclk = 0;
+}
+/* a save made before there was a tide or cargo, by the firmware of then: read, played and kept as it was */
+#include "old_save.h"
+static uint32_t oh_;static void old_ev(int c,int t_,int m,int v){oh_=(oh_^(uint32_t)(c|t_<<8|m<<16|v<<24))*16777619u;}
+static void old_test(void)
+{
+  int i,k,ok=1,plays=1;map_t m;uint8_t was[SV_LEN];
+  memset(chip_,255,SV_LEN);memcpy(chip_,OLD_SAVE,sizeof OLD_SAVE);memcpy(was,chip_,SV_LEN);sv_boot();
+  for(k=1;k<=4;k++){ok&=sv_get(k,&m)&&m.tide==TD_OFF&&!m.deep;M=m;oh_=2166136261u;eng_rewind();for(i=0;i<600;i++)eng_step(old_ev);plays&=oh_==OLD_PLAYS[k-1];}
+  yes("a save from before: its four maps, with no tide",ok);yes("  each plays note for note what it did",plays);
+  for(k=1;k<=4;k++){sv_get(k,&m);sv_put(k,&m,0);}sv_get(4,&m);sv_put(4,&m,0);sv_write();yes("  saved again: the same bytes in every place",!memcmp(chip_+14,was+14,SV_LEN-14));
+  memset(chip_,255,SV_LEN);sv_boot();
+}
+/* TIDE: the sea over the edges of the map, by the bar */
+static void tide_test(void)
+{
+  int i,k,n,ok,t16[3],a,b;cell_t*f,*w;map_t g;static char dry[600],wet[600];
+  map_clear();for(i=0,ok=1;i<600;i++)ok&=!eng_tide(i);yes("TIDE off: no water",ok&&!M.tide&&map_deep(&M)==2);
+  for(M.tide=TD_16,ok=1;M.tide<=TD_32;M.tide++)for(M.deep=1;M.deep<=3;M.deep++){const int len=M.tide==TD_16?256:512;
+   for(i=n=0;i<len;i++){k=eng_tide(i);ok&=k==eng_tide(len-1-i)&&k==eng_tide(i+len)&&k<=M.deep;if(i)ok&=abs(k-eng_tide(i-1))<=1&&(k==eng_tide(i-1)||i%16==0);n|=1<<k;}
+   ok&=!eng_tide(0)&&eng_tide(len/2)==M.deep&&!eng_tide(len-1)&&n==(2<<M.deep)-1;}
+  yes("  low at PLAY, high half way, low at the end, a square at a time, on the bar; and again",ok);
+  M.tide=TD_16;M.deep=3;for(k=0;k<3;k++)for(t16[k]=0;eng_tide(t16[k])<=k;t16[k]+=16);yes("  16 bars, DEEP 3: a square every two bars",t16[0]==32&&t16[1]==64&&t16[2]==96);
+  for(i=n=0;i<128;i++)n+=from_edge(i)>=3;yes("  DEEP 3 leaves two rows dry",n==20&&from_edge(3*16+3)==3&&from_edge(4*16+12)==3&&from_edge(2*16+8)==2);
+  /* a fountain in the middle, a lantern in the row at the edge: the signal is lost in the water */
+  map_clear();f=put(4,3,T_FOUNT,N_);f->rate=1;put(4,0,T_BELL,S_);strcpy(dry,(beats(4,256),beat_));M.tide=TD_16;M.deep=1;strcpy(wet,(beats(4,256),beat_));
+  for(i=0,ok=1;i<256;i++)ok&=wet[i]==(i<64||i>=192?dry[i]:'.')||(i>=192&&i<195);yes("  a lantern under water: silent, and back as the sea goes out",ok&&dry[70]=='x'&&wet[70]=='.'&&wet[200]=='x');
+  strcpy(wet,(beats(4,256),beat_));beats(4,256);yes("  the same each time",!strcmp(wet,beat_));
+  /* what stands there as the water comes is gone, as at the edge */
+  eng_rewind();for(i=0;i<64;i++)eng_step(tap2);a=nsig;eng_step(tap2);for(i=k=0;i<(int)nsig;i++)k+=from_edge(sig[i].y*16+sig[i].x)<1;yes("  no signal is in the water",a>0&&!k&&eng_sea()==1);
+  /* a fountain under it: nothing leaves, TURING's loop stays, a DOOR waits */
+  map_clear();M.tide=TD_16;M.deep=1;f=put(0,3,T_FOUNT,E_);f->rate=1;put(2,3,T_BELL,W_);beats(3*16+2,256);for(i=n=0;i<256;i++)n+=beat_[i]=='x';for(i=66,ok=1;i<192;i++)ok&=beat_[i]=='.';yes("  a fountain under water sends nothing",ok&&n>100&&beat_[60]=='x'&&beat_[200]=='x');
+  fount_mode(f,F_DOOR);eng_rewind();for(i=0;i<70;i++)eng_step(tap2);eng_knock(3*16);bs2=3*16+2;for(nb_=0,memset(beat_,0,200);nb_<130;nb_++){beat_[nb_]='.';eng_step(tap);}yes("  a DOOR opened there goes when it is dry",f->at==0&&strchr(beat_,'x')==beat_+192-70+1);
+  /* bridges, wells */
+  map_clear();f=put(4,3,T_FOUNT,E_);f->rate=1;put(6,3,T_TUNNEL,W_);put(4,0,T_TUNNEL,E_);put(6,0,T_BELL,W_);put(8,4,T_TUNNEL,E_);put(10,4,T_BELL,W_);M.tide=TD_16;M.deep=1;beats(6,130);a=beat_[100]=='x';b=beat_[60]=='x';beats(4*16+10,130);yes("  a bridge there lets nothing out; another on its net does",!a&&b&&beat_[100]=='x');
+  map_clear();f=put(4,0,T_FOUNT,E_);f->rate=1;w=put(5,0,T_WELL,15);w->rate=2;w->late=1;M.tide=TD_16;M.deep=1;eng_rewind();for(i=0;i<65;i++)eng_step(tap2);a=w->at;b=w->dir;for(;i<190;i++)eng_step(tap2);yes("  a well keeps what it holds",w->at==a&&w->dir==b&&nsig==0);
+  /* the cells the map leaves out of a save: with a tide two bytes more, without one none */
+  map_clear();put(3,3,T_FOUNT,E_);memset(chip_,255,SV_LEN);sv_boot();sv_put(1,&M,1);n=chip_[16];(void)n;sv_write();n=chip_[16];M.tide=TD_32;M.deep=3;sv_put(1,&M,1);sv_write();yes("  saved with the map, in two bytes more",chip_[16]==n+2&&sv_get(1,&g)&&g.tide==TD_32&&g.deep==3);
+  M.tide=9;M.deep=77;g=M;ui_take(&g);yes("  a value there isn't: off, and the usual depth",M.tide==TD_OFF&&map_deep(&M)==DEEP_0);
+  yes("  the editor's message is no longer than before",(sizeof(map_t)+55)/56==49&&__builtin_offsetof(map_t,tide)==13+128*sizeof(cell_t));
+  /* on the screen: a square of water where there was a dot */
+  ui_map(1);for(k=0;k<1600;k++)ui_draw();gen=0;cur=3*16+7;ui_draw();a=0;for(i=0;i<120;i++)a+=fb[(52+1)*120+i]!=0;M.tide=TD_16;gen=130;ui_draw();for(i=b=0;i<120;i++)b+=fb[(52+1)*120+i]!=0;yes("  it is on the map",b>a+30);
+  map_clear();memset(chip_,255,SV_LEN);ui_boot();for(k=0;k<1600;k++)ui_draw();run_block(32);
 }
 /* DOOR: a fountain that waits. Opened by a key on SHORE, a MIDI note, crow, or HEAR; it goes on the next of its RATE steps */
 extern uint8_t led_key[];static void doors_(void)
@@ -306,7 +349,7 @@ int main(void){
     for(k=0;k<60;k++)ui_draw();for(k=0;k<2000;k++){memcpy(was,fb,14400);ui_draw();a=memcmp(was,fb,14400)!=0;if(a){fish++;if(!air)runs++;}air=a?48:air?air-1:0;}
     ok=runs==1&&fish>20&&fish<80;printf("%s  a long quiet: the fish, once (%d frames, %d jump)\n",ok?"ok  ":"FAIL",fish,runs);if(!ok)bad=1;
     ui_map(3);gen=208;for(k=0;k<60;k++)ui_draw();for(a=0,y=87;y<97;y++)for(x=0;x<120;x++)a+=fb[y*120+x]==2;ok=a>30;printf("%s  an empty city: the pine on its island\n",ok?"ok  ":"FAIL");if(!ok)bad=1;ui_map(0);gen=0;}
-   {map_t m=M;ui_enc(K_1,3);ui_enc(K_4,2);ok=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);ui_btn(B_GLO,1);printf("%s  its knobs change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
+   {map_t m=M;ui_enc(K_1,9);ok=M.tide==TD_32;ui_enc(K_2,-9);ok&=M.deep==1;ui_enc(K_2,9);ok&=M.deep==3;ui_draw();ui_enc(K_1,-9);ok&=M.tide==TD_OFF;ui_btn(B_FX,1);ui_btn(B_FX,0);ui_btn(B_FX,1);ui_btn(B_FX,0);M.deep=M.tide=0;ui_enc(K_3,3);ui_enc(K_4,2);ok&=!memcmp(&m,&M,sizeof m);}ui_btn(B_GLO,1);ui_btn(B_GLO,1);printf("%s  KNOB 1 is TIDE, KNOB 2 DEEP, the others change nothing\n",ok?"ok  ":"FAIL");if(!ok)bad=1;}
   {static const uint32_t T[]={0xFF9028,0xF0F0F0,0x60FF80,0x88C0FF,0xC096FF,0xFFB0D8,0xFFD020,0xFF58B0,0xFF7064,0x40E0D0,0x00E6FF,0xFF5AE6,0xB4FF00,0xFF8C00,0x643C08,0,0x105422,0x1E328C,0x642882,0x8C102E,0x005054,0x222222};uint16_t ui_pal(int);int k,q,j,ok=1,one=1,n=0;  /* Tessera's colours */
    for(ui_day=0;ui_day<2;ui_day++)for(k=0;k<13;k++){ui_look=k;ok&=ui_rgb(0)==(ui_day?0xECE8DCu:0u)&&ui_pal(1)!=ui_pal(0)&&ui_pal(2)!=ui_pal(1)&&ui_pal(3)!=ui_pal(2)&&ui_pal(3)!=ui_pal(0);for(q=1;q<10;q++){if(q==2||q==3)continue;for(j=0;j<22&&T[j]!=ui_rgb(q);j++);ok&=j<22;ok&=ui_rgb(q)!=ui_rgb(0);}
     if(k<9)for(q=4;q<16;q++)one&=ui_rgb(q)==ui_rgb(q<10?1:2);else{for(n=0,q=4;q<10;q++)for(j=4;j<q;j++)n+=ui_rgb(q)==ui_rgb(j);ok&=n<=(ui_day&&k==10);}}
@@ -335,7 +378,7 @@ int main(void){
    for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<5;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
+  saves();old_test();tide_test();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;

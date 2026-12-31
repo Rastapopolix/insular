@@ -64,6 +64,8 @@ X(mode) void mode(int i, int m) { ui_mode(i, m); }
 X(goto_) void goto_(int i) { ui_goto(i); }
 X(is_playing) int is_playing(void) { return playing; }
 X(phase) int phase(void) { return run_phase(); }
+X(sea) int sea(void) { return eng_sea(); }
+X(step_n) uint32_t step_n(void) { return gen; }
 X(sigs) sig_t *sigs(void) { return sig; }
 X(sig_n) uint32_t sig_n(void) { return nsig; }
 X(hits) uint8_t *hits(void) { return ev_cell; }

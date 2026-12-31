@@ -172,6 +172,20 @@
     ]
    },
    {
+    "title": "ON SHORE",
+    "text": "The sea over the map's edges. Under water, nothing plays.",
+    "rows": [
+     [
+      "TIDE",
+      "KNOB 1: 16 or 32 bars, low water to low water"
+     ],
+     [
+      "DEEP",
+      "KNOB 2: squares in from the edge, 1 to 3"
+     ]
+    ]
+   },
+   {
     "title": "ON CHAIN",
     "text": "Your saved maps in an order, each for its bars.",
     "rows": [
