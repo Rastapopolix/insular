@@ -224,3 +224,16 @@
 #define sv_tail ins_sv_tail
 #define sv_tail_in ins_sv_tail_in
 #define own_t ins_own_t
+#define load_ ins_load_
+#define poured ins_poured
+#define cargo_on ins_cargo_on
+#define sea_tile ins_sea_tile
+#define sea_cell ins_sea_cell
+#define sh_flood ins_sh_flood
+#define cell_cargo ins_cell_cargo
+#define cell_cargo_to ins_cell_cargo_to
+#define cell_dev_to ins_cell_dev_to
+#define eng_tide ins_eng_tide
+#define eng_sea ins_eng_sea
+#define map_deep ins_map_deep
+#define from_edge ins_from_edge

@@ -44,7 +44,7 @@ export function drawMap(c, st) {
   const waves = (i) => { const x = 4 + (i % 16) * 7, y = 4 + (i >> 4) * 7; tone(1); c.fillStyle = ground; px(x, y, 7, 7); c.fillStyle = ink; tone(0.75); for (let k = 0; k < 7; k++) { if (((x + k + st.run) & 3) < 2) px(x + k, y + 1); if (((x + k + st.run + 2) & 3) < 2) px(x + k, y + 5); } tone(1); };
   if (st.sea) for (let i = 0; i < 128; i++) if (wet(i)) waves(i);
   const f = (st.phase * 7) >> 8;
-  for (const [x, y, h] of st.sigs) { const a = 4 + x * 7 + 2 + dx(h) * f, b = 4 + y * 7 + 2 + dy(h) * f; c.fillStyle = ground; px(a - 1, b - 1, 5, 5); c.fillStyle = ink; px(a, b, 3, 3); }
+  for (const [x, y, h, load] of st.sigs) { const a = 4 + x * 7 + 2 + dx(h) * f, b = 4 + y * 7 + 2 + dy(h) * f; c.fillStyle = ground; px(a - 1, b - 1, 5, 5); c.fillStyle = ink; px(a, b, 3, 3); if (load) { c.fillStyle = ground; px(a + 1, b + 1); c.fillStyle = ink; } }
   const cell = (i, t, p, on) => {
     const x = 4 + (i % 16) * 7, y = 4 + (i >> 4) * 7;
     if (wet(i)) { tone(0.5); for (let r = 1; r < 4; r++) for (let b = 0; b < 5; b++) if (GLYPH[t][r] & (16 >> b)) px(x + 1 + b, y + 1 + r); tone(1); return; }

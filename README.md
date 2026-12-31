@@ -42,6 +42,9 @@ ENV on a LANTERN or COURT: where it plays.
 | JF | ANY, 1-6 | `ii.jf.play_voice`, synth mode; let go after LEN |
 | W/ | ANY, 1-4 | `ii.wsyn.play_voice`, AR mode |
 
+ENV again on a LANTERN is CARGO (off): it plays the note the signal carries, and empties it. A COURT loads each signal with the note it played (`sig_t.load`,
+a scale degree). Saved in the lantern's `net`, 8 over its device.
+
 OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
 
 HOME held, the settings (`src/menu.c`): COLOR and DAY OR NIGHT (`src/look.c`), USB HOST (the USB-C port as host, for crow; off at every

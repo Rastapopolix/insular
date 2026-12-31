@@ -73,7 +73,7 @@ function show() {
     if (t === 3 || t === 4) {
       const o = g("out"), voices = !o ? SND : o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
       h = `<div class="notes" id="notes" style="${t === 3 ? "grid-template-columns:1fr" : ""}">${Array.from({ length: t === 3 ? 1 : 8 }, (_, i) => `<div data-n="${i}" class="${t === 4 && i >= g("size") ? "off" : ""} ${i === step || t === 3 ? "on" : ""}" role="slider" tabindex="0" aria-label="Note ${i + 1}" aria-valuemin="0" aria-valuemax="35"><i></i><span></span></div>`).join("")}</div>`;
-      if (t === 3) h += `<div class="row">${num("range", "Range", g("late"), 0, 35)}${num("vary", "Vary %", g("walk"), 0, 100, 5)}</div>`;
+      if (t === 3) h += `<div class="row">${num("range", "Range", g("late"), 0, 35)}${num("vary", "Vary %", g("walk"), 0, 100, 5)}</div><div class="row">${sel("cargo", "Cargo", ["Off: its own note", "On: what a court loaded"], +(g("net") > 8))}</div>`;
       if (t === 4) h += `<div class="row">${num("size", "Size", g("size"), 1, 8)}${sel("walk", "Walk", WALK, g("walk"))}</div>`;
       h += `<div class="row">${sel("out", "Plays on", OUTS, o)}${sel("och", !o ? "Sound" : o === 1 ? "Channel" : o === 2 ? "Outputs" : "Voice", voices, g("och"))}</div><div class="row">${num("vel", "Velocity", g("vel"), 5, 125, 5)}${o || HELD.includes(g("och")) ? num("len", "Length", g("len"), 1, 64) : ""}</div>`;
     }
@@ -87,6 +87,7 @@ $("fields").addEventListener("input", (ev) => {
   const k = ev.target.dataset.f; if (!k || ev.target.value === "") return;
   if (k === "mode") return edit(() => e.x.mode(cur, +ev.target.value - 1), `mode${cur}`);
   if (k === "amount") { const [, lo, hi, up] = AMOUNT[e.c(cur, F.net)]; return edit(() => e.setC(cur, F.vel, clamp(ev.target.value, lo, hi === 64 ? e.c(cur, F.rate) : hi) + up), `amount${cur}`); }
+  if (k === "cargo") return edit(() => { const n = e.c(cur, F.net), dev = n > 8 ? n - 8 : n; e.setC(cur, F.net, dev + 8 * +ev.target.value); }, `cargo${cur}`);
   if (k === "pour") return edit(() => e.setC(cur, F.late, clamp(ev.target.value, 1, Math.min(8, e.c(cur, F.rate))) - 1), `pour${cur}`);
   if (k === "rate" && e.c(cur, F.type) === 6) return edit(() => { const n = clamp(ev.target.value, 2, 16); e.setC(cur, F.rate, n); e.setC(cur, F.late, Math.min(e.c(cur, F.late), n - 1)); }, `rate${cur}`);
   const v = clamp(ev.target.value, ...(k === "walk" && e.c(cur, F.type) === 2 ? [0, 2] : LIM[k]));

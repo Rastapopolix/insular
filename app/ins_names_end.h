@@ -227,3 +227,16 @@
 #undef sv_tail
 #undef sv_tail_in
 #undef own_t
+#undef load_
+#undef poured
+#undef cargo_on
+#undef sea_tile
+#undef sea_cell
+#undef sh_flood
+#undef cell_cargo
+#undef cell_cargo_to
+#undef cell_dev_to
+#undef eng_tide
+#undef eng_sea
+#undef map_deep
+#undef from_edge

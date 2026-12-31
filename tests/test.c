@@ -9,7 +9,7 @@ void syn_boot(float,int16_t*,uint32_t);static int16_t mem[65536+16384]; void syn
 void ui_map(int); void ui_boot(void); void ui_key(int,int); void ui_btn(int,int); void ui_enc(int,int); void ui_draw(void);
 extern int cur; extern uint8_t ev_cell[],ui_look,ui_day,host_wants,fb[]; uint32_t ui_rgb(int);
 static int inkd(int v){return ui_rgb(v)==ui_rgb(1);}   /* (a dot in the ink, whichever byte it is) */
-extern uint8_t row_at(void);static void row(int r){int i;for(i=0;i<20;i++)ui_enc(K_1,-1);if(r<SU_HOST){for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);return;}for(i=0;i<20&&row_at()!=SU_WIRES;i++)ui_enc(K_1,1);ui_enc(K_2,1);for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);}
+extern uint8_t ui_test_page(void);extern uint8_t row_at(void);static void row(int r){int i;for(i=0;i<20;i++)ui_enc(K_1,-1);if(r<SU_HOST){for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);return;}for(i=0;i<20&&row_at()!=SU_WIRES;i++)ui_enc(K_1,1);ui_enc(K_2,1);for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);}
 static void held(void){int k;ui_btn(B_HOME,1);for(k=0;k<15;k++)ui_draw();ui_btn(B_HOME,0);}
 static char log_[60000]; static int t, bad, fuzz;
 static int sg_on_; static void sg_put(uint32_t p);
@@ -179,6 +179,39 @@ static void tide_test(void)
   /* on the screen: a square of water where there was a dot */
   ui_map(1);for(k=0;k<1600;k++)ui_draw();gen=0;cur=3*16+7;ui_draw();a=0;for(i=0;i<120;i++)a+=fb[(52+1)*120+i]!=0;M.tide=TD_16;gen=130;ui_draw();for(i=b=0;i<120;i++)b+=fb[(52+1)*120+i]!=0;yes("  it is on the map",b>a+30);
   map_clear();memset(chip_,255,SV_LEN);ui_boot();for(k=0;k<1600;k++)ui_draw();run_block(32);
+}
+/* CARGO: a court loads a signal with the note it played, a lantern that takes cargo plays it and empties it */
+static int cg_[16],cn_;static void cg(int c,int t_,int m,int v){(void)t_;(void)v;if(c==bs2&&cn_<16)cg_[cn_++]=m;}
+static int cargo_is(int c,int n,const int*deg){int i,ok=1;bs2=c;cn_=0;eng_rewind();for(i=0;i<n;i++)eng_step(cg);for(n=0;deg[n]>=0;n++);for(i=0;i<cn_;i++)ok&=cg_[i]==note_midi(deg[i%n]);return ok&&cn_>=n;}   /* (every note heard, round and round) */
+static cell_t*cargo_row(void)                                  /* a fountain every 8, a court of three, a lantern that takes cargo */
+{cell_t*c;map_clear();put(0,3,T_FOUNT,E_);c=put(2,3,T_COURT,15);c->size=3;c->note[0]=20;c->note[1]=7;c->note[2]=12;c=put(5,3,T_BELL,W_|E_);c->note[0]=3;cell_cargo_to(c,1);return c;}
+static void cargo_test(void)
+{
+  int i,k,ok;cell_t*l,*c;map_t g;static const int THREE[]={20,7,12,-1},OWN[]={3,3,3,3,-1},LAST[]={9,9,9,9,-1};
+  l=cargo_row();yes("CARGO: the court's notes, one by one, at the lantern",cargo_is(3*16+5,38,THREE));cell_cargo_to(l,0);yes("  off: its own",cargo_is(3*16+5,38,OWN)&&l->net==1);
+  yes("  a signal is no bigger for it",sizeof(sig_t)==4);
+  cell_cargo_to(l,1);c=put(8,3,T_BELL,W_);c->note[0]=9;cell_cargo_to(c,1);yes("  the lantern after it: nothing left, its own",cargo_is(3*16+8,41,LAST));
+  cell_cargo_to(l,0);yes("  past a lantern that takes none, it is still there",cargo_is(3*16+8,41,THREE));cell_cargo_to(l,1);
+  l=cargo_row();M.c[3*16+2].ports=0;yes("  nothing carried: its own",(M.c[3*16+2].type=T_NONE,cargo_is(3*16+5,38,OWN)));
+  /* a later court's instead; a gate, a bridge and a gate hit on its shut side pass it on */
+  l=cargo_row();c=put(3,3,T_COURT,15);c->size=1;c->note[0]=9;yes("  a later court's note instead",cargo_is(3*16+5,38,LAST));
+  l=cargo_row();put(3,3,T_GATE,W_|E_);yes("  through a gate",cargo_is(3*16+5,38,THREE));M.c[3*16+3].ports=N_|S_;yes("  and one it turns over",cargo_is(3*16+5,38,THREE));
+  l=cargo_row();put(3,3,T_TUNNEL,W_);put(4,3,T_TUNNEL,E_);yes("  over a bridge",cargo_is(3*16+5,38,THREE));
+  /* a well: what the one that filled it carried, for all it pours */
+  l=cargo_row();c=put(3,3,T_WELL,W_|E_);c->rate=3;c->late=2;{static const int P[]={12,12,12,12,12,12,-1};yes("  a well pours what the last one in carried",cargo_is(3*16+5,50,P)&&cn_==6);}
+  /* a chord: its first note; the key may change on the way, the note stays in it */
+  l=cargo_row();M.c[3*16+2].walk=W_ALL;{static const int F[]={20,20,20,-1};yes("  a chord: its first",cargo_is(3*16+5,30,F));}
+  l=cargo_row();bs2=3*16+5;cn_=0;eng_rewind();for(i=0;i<4;i++)eng_step(cg);M.root=7;for(;i<8;i++)eng_step(cg);yes("  the key changed on its way: the note goes with it",cn_==1&&cg_[0]==note_midi(20));
+  /* its device and its output stay; saved; other kinds have none */
+  l=cargo_row();l->out=O_MIDI;l->och=5;cell_dev_to(l,3);yes("  its device beside it",cell_dev(l)==3&&cell_cargo(l));sv_boot();sv_put(1,&M,1);yes("  saved with the map",sv_get(1,&g)&&cell_cargo(&g.c[3*16+5])&&cell_dev(&g.c[3*16+5])==3&&g.c[3*16+5].och==5);
+  g=M;ui_take(&g);yes("  and from the editor",cell_cargo(&M.c[3*16+5])&&cell_dev(&M.c[3*16+5])==3);l=&M.c[3*16+5];l->net=200;g=M;ui_take(&g);yes("    whatever it sends",cell_dev(l)<=4);
+  for(k=1,ok=1;k<T_COUNT;k++){if(k==T_BELL)continue;l=cargo_row();cell_turn(l,k);ok&=l->net==1&&!cell_cargo(l);cell_turn(l,T_BELL);ok&=!cell_cargo(l);}yes("  made another kind and back: off",ok);
+  /* the panel: ENV, ENV on a lantern */
+  ui_boot();for(k=0;k<1600;k++)ui_draw();ui_map(0);l=&M.c[2*16+3];cur=2*16+3;ui_btn(B_ENV,1);ui_btn(B_ENV,1);ui_draw();ui_enc(K_2,3);ui_enc(K_4,-3);ok=!cell_cargo(l)&&l->vel==95;ui_enc(K_1,1);ui_draw();yes("ENV, ENV on a lantern: CARGO",ok&&cell_cargo(l)&&ui_test_page()==1);
+  ui_btn(B_FX,1);ui_btn(B_FX,0);yes("  FX takes it back",!cell_cargo(l));ui_enc(K_1,1);ui_enc(K_1,-1);yes("  and off again",!cell_cargo(l)&&l->net==1);ui_enc(K_1,1);ui_btn(B_ENV,1);yes("  ENV: back",ui_test_page()==0);
+  ui_btn(B_ENV,1);ui_enc(K_1,1);yes("  OUT turned: the cargo stays",cell_cargo(l)&&l->out==O_MIDI&&cell_dev(l)==0);ui_btn(B_ENV,1);ui_btn(B_ENV,1);
+  cur=2*16+6;ui_btn(B_ENV,1);ui_btn(B_ENV,1);yes("  a court has none: ENV, ENV is back",ui_test_page()==0);
+  map_clear();memset(chip_,255,SV_LEN);cur=0;ui_boot();for(k=0;k<1600;k++)ui_draw();run_block(32);
 }
 /* DOOR: a fountain that waits. Opened by a key on SHORE, a MIDI note, crow, or HEAR; it goes on the next of its RATE steps */
 extern uint8_t led_key[];static void doors_(void)
@@ -378,7 +411,7 @@ int main(void){
    for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<5;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();old_test();tide_test();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
+  saves();old_test();tide_test();cargo_test();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;

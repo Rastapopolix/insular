@@ -143,10 +143,10 @@ int main(void)
       for (p = 0; p < 10; p++) for (k = 0; k < 12; k++) for (id = 0; id < 35; id++) {
           if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
           ins_page = p >= 8 ? 0 : p; ins_carry = p == 8 ? 0 : -1; ins_menu_ = p == 9; ins_M.c[ins_cur].type = (uint8_t)KIND[k]; ins_M.c[ins_cur].net = (uint8_t)(k > 6 ? k - 5 : 1); ins_M.c[ins_cur].och = (uint8_t)(k > 2 && k < 5 ? id % SND_COUNT : 0);
-          hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
+          ins_load_ = id & 1 || id % 4 == 0; hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }
-      ins_page = 0; ins_carry = -1; ins_menu_ = 0; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
+      ins_page = 0; ins_carry = -1; ins_menu_ = ins_load_ = 0; printf("     %d help cards\n", n); ok("every help card fits", !wrong && seen == (1 << HP_PAGES) - 1);
       { int bad = 0; for (id = 0; id < SU_COUNT; id++) { hp_card_t c; ins_menu_ = id < SU_HOST ? 1 : 2; ins_row_ = (uint8_t)id; c = hp_card(0); if (hp_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, hp_card(1 + K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } ins_menu_ = 0; ok("every setting has its card", !bad); }
       ui_map(0); ui_goto(2 * 16 + 3); was = ins_M; hold(1); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); ok("OCT+ held: help", hp_show() && !hp_id);
       for (i = 0; i < 7; i++) enc(i, 2); for (i = 2; i < 14; i++) btn(i); btn(0); for (i = 0; i < 27; i++) key(i); let(1); audio(20);

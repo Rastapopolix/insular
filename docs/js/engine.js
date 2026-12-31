@@ -3,6 +3,7 @@
 export const HEAD = 13, CELL = 21, SEA = HEAD + 128 * CELL, SIZE = SEA + 2;
 /* a cell's bytes (insular.h cell_t) and the map's */
 export const F = { type: 0, ports: 1, rate: 2, late: 3, note: 4, vel: 12, size: 13, walk: 14, net: 17, out: 18, och: 19, len: 20 };
+const F_LANTERN = 3;                                       /* insular.h T_BELL */
 export const G = { bpm: 1, root: 2, scale: 3, echo: 4, home: 5, ink: 6, mclk: 7, cclk: 8, cin: 9, verb: 10, tail: 11, swing: 12, tide: SEA, deep: SEA + 1 };
 
 export async function engine(url) {
@@ -47,8 +48,8 @@ export async function engine(url) {
     /* each frame: the map's state for site.js's drawMap */
     frame: (cur = -1, ghost = null) => {
       e.run();
-      const m = u8(), h = m.slice(x.hits(), x.hits() + 128), d = m.slice(x.ends(), x.ends() + 128), b = m.slice(x.map() + HEAD, x.map() + SEA), sigs = [];
-      for (let k = 0, p = x.sigs(), n = x.sig_n(); k < n; k++) sigs.push([m[p + 4 * k], m[p + 4 * k + 1], m[p + 4 * k + 2]]);
+      const m = u8(), h = m.slice(x.hits(), x.hits() + 128), d = m.slice(x.ends(), x.ends() + 128), b = m.slice(x.map() + HEAD, x.map() + SEA), sigs = [], takes = b.some((v, i) => i % CELL === F.net && v > 8 && b[i - F.net] === F_LANTERN);
+      for (let k = 0, p = x.sigs(), n = x.sig_n(); k < n; k++) sigs.push([m[p + 4 * k], m[p + 4 * k + 1], m[p + 4 * k + 2], takes ? m[p + 4 * k + 3] >> 1 : 0]);
       x.draw();                                          /* (counts the flashes down, as on the FM-1) */
       return { type: (i) => b[i * CELL], ports: (i) => b[i * CELL + 1], hit: (i) => h[i] > 0, end: (i) => d[i], sigs, phase: x.phase(), sea: x.sea(), run: x.step_n() >> 1 & 3, cur, ghost };
     },

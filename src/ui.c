@@ -29,6 +29,8 @@ static uint32_t user_bits(void) { return (uint32_t)Own.user[0] | (uint32_t)Own.u
 static void own_(map_t *t) { t->mclk = M.mclk; t->cclk = M.cclk; t->cin = M.cin; }
 extern const char ui_build[];                                  /* the host's: BUILD 12 */
 static uint8_t words_;                                         /* ABOUT, KNOB 1: 0 who made it, 1 the manual's code, 2 the mark */
+static uint8_t load_;                                          /* ENV again on a lantern: its CARGO */
+#define ON_LOAD (page == P_OUT && load_ && M.c[cur].type == T_BELL)
 static uint8_t last_out, last_och, last_len = 2;               /* a new cell plays where the last one was sent */
 static const char *msg; static uint32_t msg_t, ticks;
 static int slot_;                                              /* the place the map is in, 1 .. SV_N; 0: a starter map */
@@ -388,7 +390,7 @@ static void do_btn(int b, int down)
         else say("NO CELL HERE");
         break;
     case B_FX: do_undo(); break;
-    case B_ENV: page = page == P_OUT ? P_CELL : P_OUT; break;
+    case B_ENV: if (page != P_OUT) { page = P_OUT; load_ = 0; } else if (c->type == T_BELL && !load_) load_ = 1; else { page = P_CELL; load_ = 0; } break;   /* (a lantern has CARGO after it) */
     case B_LFO:                                                /* on a cell: copy it; on open ground: paste */
         if (carry >= 0) break;
         if (c->type) { clip_ = *c; clip_ok = 1; say("COPIED"); }
@@ -520,12 +522,16 @@ static void do_enc(int e, int d)
     if (page == P_OUT) {
         static const uint8_t LO[O_COUNT] = {0, 1, 0, 0, 0}, HI[O_COUNT] = {SND_COUNT - 1, 16, CR_COUNT - 1, 6, 4};
         if (!notes(cur)) return;
+        if (ON_LOAD) {
+            if (e != K_1 || (d > 0) == cell_cargo(c)) return;
+            change(key + 0x2000u); cell_cargo_to(c, d > 0); say(d > 0 ? "TAKES CARGO" : "ITS OWN NOTE"); return;
+        }
         change(key + 0x1000u);
         if (e == K_1) for (int n = d < 0 ? -d : d; n-- > 0;) {   /* MIDI is all of the devices, then each one there by its name */
             const int s = d > 0 ? 1 : -1, to = c->out == O_MIDI ? host_step(cell_dev(c), s) : -1; int o;
-            if (to >= 0) { c->net = (uint8_t)(to + 1); say_to(c); continue; }
+            if (to >= 0) { cell_dev_to(c, to); say_to(c); continue; }
             o = lim(c->out + s, 0, O_COUNT - 1); if (o == c->out) continue;
-            c->net = (uint8_t)(o == O_MIDI && s < 0 ? host_end() + 1 : 1); c->out = (uint8_t)o; c->och = LO[o];
+            cell_dev_to(c, o == O_MIDI && s < 0 ? host_end() : 0); c->out = (uint8_t)o; c->och = LO[o];
             if (o >= O_CROW && !crow_here) say("NO CROW YET");
             if (o == O_MIDI) say_to(c);
         }
@@ -600,7 +606,7 @@ static void tidy(map_t *t)
         c->ports = c->type ? c->ports & 15 : 0;
         c->rate = (uint8_t)lim(c->rate, 1, 64); if (c->type != T_BELL) c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
         if (c->type != T_FOUNT || fount_(c) != F_TURING) for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
-        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); if (c->type != T_BELL && c->type != T_GATE) c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
+        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); if (c->type != T_BELL && c->type != T_GATE) c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, c->type == T_BELL ? 13 : 8);
         c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
         fount_fit(c); c->at = c->dir = 0;
     }
@@ -714,6 +720,7 @@ static void tile(int x, int y, const cell_t *c, int k, int ink, int on)
     if (p & W_) fill(x, y + 3 * k, k, k, ink);
     if (p & E_) fill(x + 6 * k, y + 3 * k, k, k, ink);
 }
+static int cargo_on(void) { int i; for (i = 0; i < NCELL && !cell_cargo(&M.c[i]); i++) {} return i < NCELL; }   /* does any lantern take cargo: only then the signals show it */
 /* the sea on the map: two rows of waves a square, that run on as it plays; a cell under it, its glyph faint with the waves over it */
 static void sea_tile(int x, int y)
 {
@@ -789,7 +796,7 @@ void ui_draw(void)
     if (page == P_SHORE) { shore(phase256); goto lights; }
     if (page == P_ABOUT) { about(); fade: for (i = 0; i < NCELL; i++) { if (ev_cell[i]) ev_cell[i]--; if (ev_die[i]) ev_die[i]--; } goto lights; }
     /* header: what is under the cursor, where it is, the tempo */
-    t = page == P_CITY ? "CITY" : page == P_SCALES ? "SCALE" : page == P_AIR ? "AIR" : page == P_CHAIN ? "CHAIN" : page == P_OUT && notes(cur) ? c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
+    t = page == P_CITY ? "CITY" : page == P_SCALES ? "SCALE" : page == P_AIR ? "AIR" : page == P_CHAIN ? "CHAIN" : page == P_OUT && notes(cur) ? ON_LOAD ? "CARGO" : c->type == T_BELL ? "LANTERN OUT" : "COURT OUT" : c->type ? NAME[c->type] : "OPEN";
     if (msg_t) inv(msg, 1, 1);
     else {
         text(t, 1, 1, INK);
@@ -804,7 +811,8 @@ void ui_draw(void)
     if (page == P_OUT && carry < 0 && c->type) {
         static const char *const ON[O_COUNT] = {"FM-1", "MIDI", "CROW", "JF", "W/"};
         static const char *const CR[CR_COUNT] = {"1/2", "3/4", "1/2E", "3/4E", "TR1", "TR2", "TR3", "TR4"};
-        if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
+        if (ON_LOAD) { list(0, "CRGO", cell_cargo(c) ? "ON" : "OFF"); large(c, KC(T_BELL), sh_lit[cur]); }
+        else if (!notes(cur)) { text("NOTHING TO SEND", 15, 20, INK); text("LANTERN, COURT DO", 9, 32, DIM); }
         else {
             list(0, "OUT", c->out == O_MIDI && cell_dev(c) ? host_to4(cell_dev(c)) : ON[c->out % O_COUNT]);
             if (c->out == O_FM1) list(1, "SND", SND[c->och % SND_COUNT]);
@@ -878,12 +886,13 @@ void ui_draw(void)
                         if (h & (E_ | W_)) px(MX + x * 7 + k, MY + y * 7 + 3, DIM); else px(MX + x * 7 + 3, MY + y * 7 + k, DIM);
                 }
             }
+    const int hollow = cargo_on();
     { const int sea = eng_sea(); if (sea) for (i = 0; i < NCELL; i++) if (from_edge((int)i) < sea) sea_tile(MX + (int)(i % GW) * 7, MY + (int)(i / GW) * 7); }
     if (playing || nsig) for (i = 0; i < nsig; i++) {          /* signals: 3 x 3, a clear cell round them */
         int f = phase256 * 7 / 256;
         x = MX + sig[i].x * 7 + 2 + ((sig[i].h == E_) - (sig[i].h == W_)) * f; y = MY + sig[i].y * 7 + 2 + ((sig[i].h == S_) - (sig[i].h == N_)) * f;
         if (y < MY - 1 || y > MY + 55) continue;
-        fill(x - 1, y - 1, 5, 5, BG); fill(x, y, 3, 3, INK);
+        fill(x - 1, y - 1, 5, 5, BG); fill(x, y, 3, 3, INK); if (sig[i].load && hollow) px(x + 1, y + 1, BG);   /* (hollow: it carries a note) */
     }
     for (i = 0; i < NCELL; i++) {
         x = MX + (int)(i % GW) * 7; y = MY + (int)(i / GW) * 7;

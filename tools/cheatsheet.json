@@ -48,7 +48,7 @@
      ],
      [
       "LANTERN",
-      "Plays one note, and passes it on"
+      "Plays one note, and passes it on. CARGO: the note a court loaded the signal with"
      ],
      [
       "COURT",
@@ -130,7 +130,7 @@
      ],
      [
       "ENV",
-      "Where this lantern or court plays; again, back"
+      "Where this lantern or court plays. Again, on a lantern: CARGO"
      ],
      [
       "FX",
@@ -228,7 +228,8 @@
   [
    "ENV",
    [
-    "OUT"
+    "OUT",
+    "CARGO"
    ]
   ],
   [

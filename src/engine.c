@@ -7,6 +7,7 @@ sig_t sig[NSIG];
 uint32_t nsig, gen;
 static sig_t next_[NSIG];
 static uint32_t nnext;
+static uint8_t poured[NCELL];                                  /* a WELL that pours: the load of the signal that filled it */
 static uint32_t rng = 0x1D5A11u;
 uint8_t ev_cell[NCELL], ev_die[NCELL];                         /* the screen's: hit now / a signal died here (frames left) */
 
@@ -79,6 +80,7 @@ void fount_mode(cell_t *c, int mode)
 void cell_turn(cell_t *c, int type)                            /* what a fountain or a well keeps in a field of another's goes with it */
 {
     if (c->type == type) return;
+    if (c->type == T_BELL) cell_cargo_to(c, 0);
     if (c->type == T_FOUNT && fount_(c) != F_EVERY) { fount_mode(c, F_EVERY); }
     if (type == T_FOUNT || c->type == T_FOUNT || type == T_TUNNEL || c->type == T_TUNNEL) c->net = 1;
     if (type == T_WELL || c->type == T_WELL) { c->rate = type == T_WELL ? 4 : 8; c->late = 0; }
@@ -130,7 +132,7 @@ void eng_rewind(void)
 {
     int i;
     nsig = nnext = gen = 0;
-    for (i = 0; i < NCELL; i++) if (!is_door(&M.c[i])) M.c[i].at = M.c[i].dir = 0;      /* (a door opened while it is stopped goes on the first step) */
+    for (i = 0; i < NCELL; i++) if (!is_door(&M.c[i])) M.c[i].at = M.c[i].dir = poured[i] = 0;      /* (a door opened while it is stopped goes on the first step) */
 }
 /* TIDE: low water at PLAY, high half way, low again at the end, over and over. Only the step says how high, so a map plays the same way each time. It rises
  * and falls on the bar: DEEP squares in as many even strides as whole bars allow, down in the mirror of the way up */
@@ -148,27 +150,27 @@ static int step_xy(int *x, int *y, int h)
     *x += (h == E_) - (h == W_); *y += (h == S_) - (h == N_);
     return *x >= 0 && *x < GW && *y >= 0 && *y < GH;
 }
-static void emit(int x, int y, int h, int now)                 /* out of the port h of (x, y): the square beside it */
+static void emit(int x, int y, int h, int load, int now)               /* out of the port h of (x, y): the square beside it */
 {
     sig_t s;
     if (!step_xy(&x, &y, h)) return;
-    s.x = (uint8_t)x; s.y = (uint8_t)y; s.h = (uint8_t)h; s.fresh = 1;
+    s.x = (uint8_t)x; s.y = (uint8_t)y; s.h = (uint8_t)h; s.fresh = 1; s.load = (uint8_t)load & 127u;
     if (now) { if (nsig < NSIG) sig[nsig++] = s; }
     else if (nnext < NSIG) next_[nnext++] = s;
 }
-static void emit_open(int i, int except)
+static void emit_open(int i, int except, int load)
 {
     int h;
     for (h = 1; h < 16; h <<= 1)
-        if ((M.c[i].ports & h) && h != except) emit(i % GW, i / GW, h, 0);
+        if ((M.c[i].ports & h) && h != except) emit(i % GW, i / GW, h, load, 0);
 }
 /* a GATE's way on, never back where the signal came from. TURNS: the next open port clockwise from the one it used last, from the top at PLAY */
-static void emit_gate(int i, int except)
+static void emit_gate(int i, int except, int load)
 {
     cell_t *c = &M.c[i];
     const int open = c->ports & 15 & ~except;
     int h = c->at & 15, n = 0, k;
-    if (c->walk == GT_ALL || !open) { emit_open(i, except); return; }
+    if (c->walk == GT_ALL || !open) { emit_open(i, except, load); return; }
     if (c->walk == GT_CHANCE) {
         for (k = 1; k < 16; k <<= 1) n += !!(open & k);
         n = (int)rnd((uint32_t)n);
@@ -177,7 +179,7 @@ static void emit_gate(int i, int except)
         do h = h && h < W_ ? h << 1 : N_; while (!(open & h));
         c->at = (uint8_t)h;
     }
-    emit(i % GW, i / GW, h, 0);
+    emit(i % GW, i / GW, h, load, 0);
 }
 static void court_next(cell_t *c)
 {
@@ -201,19 +203,20 @@ static void court_next(cell_t *c)
 static void hit(int i, const sig_t *s, int sea_, note_fn out)
 {
     cell_t *c = &M.c[i];
-    int from = back(s->h), k;
+    int from = back(s->h), k, load = s->load;                  /* CARGO: it goes on with it, unless a COURT gives it another or a BELL takes it */
     if (!(c->ports & from)) {                                  /* a closed port: a wall, but it turns a gate over */
         if (c->type != T_GATE) return;
         c->ports ^= 15;
         ev_cell[i] = 8;
-        emit_gate(i, from);
+        emit_gate(i, from, load);
         return;
     }
     if (c->type == T_FOUNT) return;                            /* nothing goes into a fount */
     ev_cell[i] = 8;
-    if (c->type == T_BELL) { int m, v; bell_note(c, &m, &v); out(i, T_BELL, m, v); }
+    if (c->type == T_BELL) { int m, v; bell_note(c, &m, &v); if (load && cell_cargo(c)) { m = note_midi(load - 1); load = 0; } out(i, T_BELL, m, v); }
     if (c->type == T_COURT) {
         if (c->at >= c->size) c->at = 0;
+        load = c->note[c->walk == W_ALL ? 0 : c->at] + 1;      /* (a chord: its first) */
         if (c->walk == W_ALL) {                                /* a chord: each pitch once; crow's outputs have one voice, so the first */
             const int n = c->out == O_CROW || c->size < 1 ? 1 : c->size;
             int j;
@@ -230,15 +233,15 @@ static void hit(int i, const sig_t *s, int sea_, note_fn out)
     }
     if (c->type == T_TUNNEL) {                                 /* out of every other tunnel on the same net that is not under water */
         for (k = 0; k < NCELL; k++)
-            if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net && from_edge(k) >= sea_) { ev_cell[k] = 8; emit_open(k, 0); }
+            if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net && from_edge(k) >= sea_) { ev_cell[k] = 8; emit_open(k, 0, load); }
         return;
     }
-    if (c->type == T_GATE) { emit_gate(i, from); return; }
+    if (c->type == T_GATE) { emit_gate(i, from, load); return; }
     if (c->type == T_WELL) {                                   /* it fills; the last one in lets one go, out of its other open ports, and the rest it pours after it */
         if (++c->at < c->rate) return;
-        c->at = 0; c->dir = (uint8_t)(from | c->late << 4);
+        c->at = 0; c->dir = (uint8_t)(from | c->late << 4); poured[i] = (uint8_t)load;
     }
-    emit_open(i, from);
+    emit_open(i, from, load);
 }
 void eng_step(note_fn out)
 {
@@ -255,10 +258,10 @@ void eng_step(note_fn out)
         cell_t *c = &M.c[i];
         int p;
         if (from_edge((int)i) < sea) continue;                 /* (under water: nothing runs, a DOOR and a WELL keep what they hold) */
-        if (c->type == T_WELL && c->dir >> 4) { emit_open((int)i, c->dir & 15); c->dir -= 16; }
+        if (c->type == T_WELL && c->dir >> 4) { emit_open((int)i, c->dir & 15, poured[i]); c->dir -= 16; }
         if (c->type == T_FOUNT && c->ports && (p = fount_run(c))) {
             ev_cell[i] = 8;
-            for (h = 1; h < 16; h <<= 1) if (p & h) emit((int)(i % GW), (int)(i / GW), h, 1);
+            for (h = 1; h < 16; h <<= 1) if (p & h) emit((int)(i % GW), (int)(i / GW), h, 0, 1);
         }
     }
     gen++;

@@ -183,7 +183,7 @@ static void sh_flood(int sea, const int *lo, const int *hi)
 }
 static void shore(int phase256)
 {
-    const int sea = eng_sea();
+    const int sea = eng_sea(), hollow = cargo_on();
     static const char *const BOAT[4] = {"...#..", ".###..", "######", ".####."};
     uint32_t s = 0x2545F491u + (uint32_t)map_no * 40503u;
     int i, j, k, x, y, lo[2] = {16, 16}, hi[2] = {-1, -1}, half, base, pine, stars = 14 - (int)(nsig > 9 ? 9 : nsig);
@@ -237,7 +237,7 @@ static void shore(int phase256)
             fill(x - 4, y - 3, 8, 6, BG);
             for (j = 0; j < 4; j++) for (k = 0; k < 6; k++) if (BOAT[j][k] == '#') px(x - 3 + k, y - 2 + j, INK);
             px(x - 1, y + 3, DIM); px(x + 1, y + 4, DIM);
-        } else { y = v >= 4 * 256 ? SH_NEAR : SH_FAR; fill(x - 2, y - 5, 5, 5, BG); fill(x - 1, y - 4, 3, 3, INK); }
+        } else { y = v >= 4 * 256 ? SH_NEAR : SH_FAR; fill(x - 2, y - 5, 5, 5, BG); fill(x - 1, y - 4, 3, 3, INK); if (sig[i].load && hollow) px(x, y - 3, BG); }
     }
     if (sh_quiet < SH_FISH + SH_LEAP + SH_SPLASH) sh_quiet++;
     sh_fish();
