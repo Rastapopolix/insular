@@ -194,7 +194,7 @@ void ui_boot(void)                                             /* power-on: the 
 {
     slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = rd_n = fx_on = 0; boot_n = 1; menu_ = home_on = 0;
     sv_boot(); { const uint32_t v = sv_own(); ui_look = (uint8_t)((v & 127u) % NLOOK); ui_day = v >> 7 & 1u; M.mclk = v >> 8 & 1u; M.cin = v >> 9 & 1u; M.cclk = (uint8_t)((v >> 10 & 7u) % 5u); }
-    own_boot(); alone_ = 0; rest_ = 0; { uint8_t b[OWN_N + 1]; if (sv_tail_in(b, OWN_N + 1)) { own_in(b, OWN_N); if (b[OWN_N] < IN_COUNT) M.cin = b[OWN_N]; } } scale_user(user_bits());
+    own_boot(); alone_ = 0; rest_ = 0; { uint8_t b[OWN_N + 1]; if (sv_tail_in(b, OWN_N + 1)) { own_in(b, OWN_N); if (b[8] == IN_DOOR) Own.in2 = IN_DOOR; if (b[OWN_N] < INS_IN) M.cin = b[OWN_N]; } } scale_user(user_bits());
     fd_boot(); last_dev = 0; { uint8_t b[HOST_PORTS + FD_KEPT]; int i, there = sv_links_in(b, sizeof b); for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = there ? b[i] : 0; if (there) fd_in(b + HOST_PORTS, FD_KEPT); }
     ui_map(0);
     if (sv_last() && load(sv_last())) { slot_ = sv_last(); say_map(slot_, ""); }
@@ -212,14 +212,20 @@ static int sees(int i, int h)
     }
 }
 static int notes(int i) { return M.c[i].type == T_BELL || M.c[i].type == T_COURT; }
-static const char *const MODES[F_COUNT] = {"EVERY RATE", "EUCLID", "TURING", "RANDOM PORTS", "SPIN"};
+static const char *const MODES[F_COUNT] = {"EVERY RATE", "EUCLID", "TURING", "RANDOM PORTS", "SPIN", "DOOR"};
 static const char *const SND[SND_COUNT] = {"FM", "PAD", "BASS", "PLCK", "FLUT", "BELL", "DRUM"};
 static void say_drum(const cell_t *c, int n)                   /* a DRUM's note is a drum: which */
 {
     static const char *const DR[4] = {"KICK", "SNARE", "WOOD", "HAT"};
     if (c->out == O_FM1 && c->och == SND_DRUM) say(DR[drum_of(note_midi(c->note[n]))]);
 }
-static void hear_as(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 1) << 8); }   /* a lantern by its chance */
+static int doors(int k)                                        /* is there a door that k, a DK_, opens; 0: any door at all */
+{
+    int i;
+    for (i = 0; i < NCELL; i++) if (k ? door_by(&M.c[i], k) : is_door(&M.c[i])) return 1;
+    return 0;
+}
+static void hear_as(int i) { if (is_door(&M.c[i])) { run_cmd((uint32_t)i); if (!playing) say("OPENS ON PLAY"); return; }  if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 1) << 8); }   /* a lantern by its chance */
 static void hear(int i) { if (notes(i)) run_cmd((uint32_t)i | (uint32_t)(M.c[i].type == T_COURT ? cstep : 0) << 8); }
 /* a new cell opens towards whatever already points at it, and lets the signal on to the right (or down) */
 static void place(void)
@@ -289,6 +295,11 @@ void ui_key(int k, int down)
         const int b = (k + 5 + 12 - M.root) % 12;
         if (!b) { say("THE ROOT STAYS"); return; }
         Own.user[b >> 3] ^= (uint8_t)(1 << (b & 7)); scale_user(user_bits()); say(user_bits() >> b & 1u ? "IN" : "OUT"); return;
+    }
+    if (page == P_SHORE && !menu_ && doors(0)) {               /* the city is played from the water: a key opens its doors */
+        const int q = DK_C + (k + 5) % 12;
+        if (doors(q)) { run_cmd(C_START); run_cmd((uint32_t)(C_DOOR + q)); }
+        return;
     }
     if (WH[k] >= 0) cur = cur / GW * GW + WH[k];
     else if (BL[k] < 8) cur = BL[k] * GW + cur % GW;
@@ -539,7 +550,7 @@ static void tidy(map_t *t)
     static const uint8_t HI[O_COUNT] = {SND_COUNT - 1, 16, CR_COUNT - 1, 6, 4};
     int i, k;
     t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale %= NSCALES; t->echo = (uint8_t)lim(t->echo, 0, 90);
-    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < IN_COUNT ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101); t->swing = (uint8_t)lim(t->swing, 0, 25);
+    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < INS_IN ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101); t->swing = (uint8_t)lim(t->swing, 0, 25);
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
@@ -770,13 +781,14 @@ void ui_draw(void)
         if (c->type == T_BELL) { knob(0, "NOTE", notename(note_midi(c->note[0])), c->note[0] * 1000 / 35); knob(1, "VEL", num(c->vel), c->vel * 8); if (c->late || c->walk) { knob(2, "RNGE", num(c->late), c->late * 1000 / 35); knob(3, "VARY", num(c->walk), c->walk * 10); } }
         if (c->type == T_TUNNEL) { static const char *const NET[8] = {"1", "2", "3", "4", "5", "6", "7", "8"}; list(0, "NET", NET[(c->net - 1) & 7]); }
         if (c->type == T_FOUNT) {
-            static const char *const MD[F_COUNT] = {"EVRY", "EUCL", "TRNG", "RAND", "SPIN"};
+            static const char *const MD[F_COUNT] = {"EVRY", "EUCL", "TRNG", "RAND", "SPIN", "DOOR"};
             const int m = fount_(c);
             list(2, "MODE", MD[m]);
             if (m == F_EVERY) { sh_draw(c, 94, 15, 2, KC(T_FOUNT), sh_lit[cur]); fill(94, 35, 22, 1, KC(T_FOUNT)); open_sides(c->ports, 105, 28, 11, 38, 15, KC(T_FOUNT)); }   /* (its picture, where there is nothing to turn) */
             else if (m == F_EUCLID) knob(3, "HITS", num(c->vel), c->vel * 1000 / (c->rate ? c->rate : 1));
             else if (m == F_TURING) knob(3, "CHNG", num(c->vel - 1), (c->vel - 1) * 10);
             else if (m == F_RANDOM) knob(3, "ODDS", num(c->vel), c->vel * 10);
+            else if (m == F_DOOR) list(3, "KEY", c->vel < DK_C ? "ANY" : c->vel < DK_IN1 ? RT[c->vel - DK_C] : c->vel == DK_IN1 ? "IN1" : "IN2");
             else list(3, "WAY", c->vel == 2 ? "BACK" : "ON");
         } else {
             if (c->type == T_WELL) { knob(0, "FILL", num(c->rate), (c->rate - 2) * 1000 / 14); knob(1, "POUR", num(c->late + 1), c->late * 1000 / 7); }
@@ -810,7 +822,7 @@ void ui_draw(void)
     }
     for (i = 0; i < NCELL; i++) {
         x = MX + (int)(i % GW) * 7; y = MY + (int)(i / GW) * 7;
-        if (M.c[i].type) tile(x, y, &M.c[i], 1, KC(M.c[i].type), ev_cell[i] > 0);
+        if (M.c[i].type) tile(x, y, &M.c[i], 1, KC(M.c[i].type), ev_cell[i] > 0 || (is_door(&M.c[i]) && M.c[i].at));      /* (a door that waits for its step stays lit) */
         if (ev_die[i]) { k = 1 + (8 - ev_die[i]) / 3; px(x + 3 - k, y + 3 - k, INK); px(x + 3 + k, y + 3 - k, INK); px(x + 3 - k, y + 3 + k, INK); px(x + 3 + k, y + 3 + k, INK); }
         if (ev_cell[i]) ev_cell[i]--;
         if (ev_die[i]) ev_die[i]--;
@@ -842,6 +854,7 @@ lights:
         for (i = 0; i < NCELL; i++) if (M.c[i].type) { led_key[WK[i % GW]] = 1; led_key[BK[i / GW]] = 1; }
         led_key[WK[cx]] = led_key[BK[cy]] = 2;
         if (ON_KEYS) for (i = 0; i < 27; i++) { const int q = (int)(i + 5 + 12 - M.root) % 12; led_key[i] = !q ? 2 : user_bits() >> q & 1u; }
+        if (page == P_SHORE && !menu_ && !hp_on && doors(0)) for (i = 0; i < 27; i++) { const int q = DK_C + (int)(i + 5) % 12; int j, w = 0; for (j = 0; j < NCELL; j++) if (door_by(&M.c[j], q)) w |= M.c[j].vel == q ? 2 : 1; led_key[i] = w & 2 ? 2 : w ? 1 : 0; }      /* the keys that open one; bright, one of its own */
         for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
         led_btn[B_PLAY] = playing ? 2 : 1; led_btn[B_REC] = c->type ? 2 : 1; led_btn[B_GLO] = page >= P_CITY && page != P_ABOUT ? 2 : 1; led_btn[B_ENV] = page == P_OUT ? 2 : 1; led_btn[B_EDIT] = carry >= 0 ? 2 : 1;
         led_btn[B_SEL] = c->ports & N_ ? 2 : 1; led_btn[B_HOME] = c->ports & W_ || menu_ || page == P_ABOUT ? 2 : 1; led_btn[B_SAVE] = ON_CITY ? (wait_ ? 2 : 1) : c->ports & S_ ? 2 : 1; led_btn[B_ARP] = c->ports & E_ ? 2 : 1;

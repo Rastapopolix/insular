@@ -57,18 +57,22 @@ void fount_fit(cell_t *c)
     case F_TURING: c->vel = (uint8_t)lim_(c->vel, 1, 101); break;
     case F_RANDOM: c->vel = (uint8_t)lim_(c->vel, 5, 100); break;
     case F_SPIN: c->vel = (uint8_t)lim_(c->vel, 1, 2); break;
+    case F_DOOR: c->vel = (uint8_t)lim_(c->vel, DK_ANY, DK_IN2); break;
     }
 }
 void fount_mode(cell_t *c, int mode)
 {
     int i; cell_t d;
     cell_init(&d, T_FOUNT);
-    c->net = (uint8_t)(mode + 1); c->vel = d.vel;
+    if (mode == F_DOOR) { if (fount_(c) != F_DOOR) { c->rate = 1; c->late = 0; } }      /* (at once, till you say otherwise) */
+    else if (fount_(c) == F_DOOR && c->rate == 1) c->rate = d.rate;
+    c->at = 0; c->net = (uint8_t)(mode + 1); c->vel = d.vel;
     for (i = 0; i < NNOTE; i++) c->note[i] = d.note[i];
     if (mode == F_EUCLID) c->vel = (uint8_t)((3 * c->rate + 4) / 8);
     if (mode == F_TURING) { c->vel = 11; for (i = 0; i < 64; i++) { c->note[i >> 3] &= (uint8_t)~(1u << (i & 7)); if (rnd(8) < 3) c->note[i >> 3] |= (uint8_t)(1u << (i & 7)); } c->note[0] |= 1; }
     if (mode == F_RANDOM) c->vel = 50;
     if (mode == F_SPIN) c->vel = 1;
+    if (mode == F_DOOR) c->vel = DK_ANY;
     fount_fit(c);
 }
 void cell_turn(cell_t *c, int type)                            /* what a fountain or a well keeps in a field of another's goes with it */
@@ -106,9 +110,14 @@ static int fount_run(cell_t *c)
         k = (t / r - 1u) % n; if (c->vel == 2) k = (n - k) % n;
         for (h = 1; h < 16; h <<= 1) if ((c->ports & h) && !k--) return h;
         return 0;
+    case F_DOOR:
+        if (at || !c->at) return 0;
+        c->at = 0; return c->ports;
     default: return at ? 0 : c->ports;
     }
 }
+void eng_knock(int i) { if (is_door(&M.c[i])) M.c[i].at = 1; }
+void eng_open(int k) { int i; for (i = 0; i < NCELL; i++) if (door_by(&M.c[i], k)) M.c[i].at = 1; }
 void map_clear(void)
 {
     int i;
@@ -119,7 +128,7 @@ void eng_rewind(void)
 {
     int i;
     nsig = nnext = gen = 0;
-    for (i = 0; i < NCELL; i++) M.c[i].at = M.c[i].dir = 0;
+    for (i = 0; i < NCELL; i++) if (!is_door(&M.c[i])) M.c[i].at = M.c[i].dir = 0;      /* (a door opened while it is stopped goes on the first step) */
 }
 static int step_xy(int *x, int *y, int h)
 {

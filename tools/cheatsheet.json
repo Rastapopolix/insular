@@ -87,6 +87,10 @@
      [
       "SPIN",
       "One port, then the next one round: WAY"
+     ],
+     [
+      "DOOR",
+      "Waits for a key on SHORE, MIDI or crow: KEY, what opens it"
      ]
     ]
    },
@@ -100,6 +104,10 @@
      [
       "Black keys",
       "The first eight: to a row. Then the cell before, the next cell, hear this one"
+     ],
+     [
+      "On SHORE",
+      "They open the doors, if there are any"
      ]
     ]
    }

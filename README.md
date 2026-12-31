@@ -25,6 +25,10 @@ are saved on the FM-1, in one flash sector.
 
 Or push it to GitHub: `.github/workflows/build.yml` builds the package and keeps it as an artifact.
 
+## Doors
+A FOUNTAIN on DOOR (its sixth MODE) waits until it is opened, then sends once, on the next of its RATE steps. KEY is what opens it: ANY, a note C to B, or
+crow's IN 1 or IN 2 (that input on DOOR in the settings). On SHORE the keys open doors; MIDI notes and crow do on every page, while it plays.
+
 ## Outputs
 ENV on a LANTERN or COURT: where it plays.
 
