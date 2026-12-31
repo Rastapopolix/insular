@@ -244,6 +244,7 @@ static void ins_midi_in(void)                           /* clock, Start, Continu
         uint32_t at = mi_r % MQ, st = midi_in_q[at] >> 8 & 0xFFu, t = midi_in_time[at];
         if (midi_render_timed && (int32_t)(t - midi_render_time) > 0) break;   /* (a later block's) */
         mi_r++;
+        if (st >= 0xF0u && st != 0xFEu && !dev_clock(st, midi_in_source[at] == 2u ? 9u : uh.on ? 2u + (midi_in_q[at] >> 4 & 7u) : 1u, fm1_ms)) { RING_PUBLISH(); continue; }   /* (another clock is followed) */
         if (st == 0xF8u) run_pulse_in(midi_in_ms[at]);
         else if (st == 0xFAu || st == 0xFBu) run_start_in(st == 0xFAu);
         else if (st == 0xFCu) run_stop_in();

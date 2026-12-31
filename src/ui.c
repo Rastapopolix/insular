@@ -688,7 +688,7 @@ void ui_draw(void)
         if (page < P_CITY) { pair(cx + 1, ':', cy + 1); text(nb, 92 - tw(nb), 1, DIM); }
         else text(page == P_CITY ? "1/3" : "2/3", 5 + tw(t), 1, DIM);
     }
-    t = num(M.bpm); text(t, 120 - tw(t), 1, DIM);
+    t = num(M.bpm); text(t, 119 - tw(t), 1, DIM);
     if (playing) { for (k = 0; k < 4; k++) fill(95 + k, 1 + k, 1, 7 - 2 * k, INK); } else { fill(95, 2, 2, 5, DIM); fill(98, 2, 2, 5, DIM); }
     fill(0, 9, 120, 1, INK);
     /* the dials */

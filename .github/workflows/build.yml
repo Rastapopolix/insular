@@ -23,7 +23,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y libharfbuzz-dev libfribidi-dev libraqm-dev clang
-          python -m pip install Pillow
+          python -m pip install Pillow opencv-python-headless
       - run: ./test.sh
       - uses: actions/cache@v4
         with:
