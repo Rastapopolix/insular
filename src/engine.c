@@ -50,6 +50,7 @@ void fount_fit(cell_t *c)
 {
     if (c->type == T_WELL) { c->rate = (uint8_t)lim_(c->rate, 2, 16); c->late = (uint8_t)lim_(c->late, 0, 7); if (c->late >= c->rate) c->late = (uint8_t)(c->rate - 1); }
     if (c->type == T_BELL) { c->late = (uint8_t)lim_(c->late, 0, 35); c->walk = (uint8_t)lim_(c->walk, 0, 100); }
+    if (c->type == T_GATE && c->walk >= GT_COUNT) c->walk = GT_ALL;
     if (c->type != T_FOUNT) return;
     c->net = (uint8_t)(fount_(c) + 1);
     switch (fount_(c)) {
@@ -82,6 +83,7 @@ void cell_turn(cell_t *c, int type)                            /* what a fountai
     if (type == T_FOUNT || c->type == T_FOUNT || type == T_TUNNEL || c->type == T_TUNNEL) c->net = 1;
     if (type == T_WELL || c->type == T_WELL) { c->rate = type == T_WELL ? 4 : 8; c->late = 0; }
     if (type == T_BELL || c->type == T_BELL) c->late = c->walk = 0;
+    if (type == T_GATE || c->type == T_GATE) c->walk = 0;
     c->type = (uint8_t)type; c->at = c->dir = 0;
 }
 void bell_note(const cell_t *c, int *midi, int *vel)
@@ -149,6 +151,23 @@ static void emit_open(int i, int except)
     for (h = 1; h < 16; h <<= 1)
         if ((M.c[i].ports & h) && h != except) emit(i % GW, i / GW, h, 0);
 }
+/* a GATE's way on, never back where the signal came from. TURNS: the next open port clockwise from the one it used last, from the top at PLAY */
+static void emit_gate(int i, int except)
+{
+    cell_t *c = &M.c[i];
+    const int open = c->ports & 15 & ~except;
+    int h = c->at & 15, n = 0, k;
+    if (c->walk == GT_ALL || !open) { emit_open(i, except); return; }
+    if (c->walk == GT_CHANCE) {
+        for (k = 1; k < 16; k <<= 1) n += !!(open & k);
+        n = (int)rnd((uint32_t)n);
+        for (h = 1; !(open & h) || n--; h <<= 1) {}
+    } else {
+        do h = h && h < W_ ? h << 1 : N_; while (!(open & h));
+        c->at = (uint8_t)h;
+    }
+    emit(i % GW, i / GW, h, 0);
+}
 static void court_next(cell_t *c)
 {
     int n = c->size < 1 ? 1 : c->size, k;
@@ -176,7 +195,7 @@ static void hit(int i, const sig_t *s, note_fn out)
         if (c->type != T_GATE) return;
         c->ports ^= 15;
         ev_cell[i] = 8;
-        emit_open(i, from);
+        emit_gate(i, from);
         return;
     }
     if (c->type == T_FOUNT) return;                            /* nothing goes into a fount */
@@ -203,6 +222,7 @@ static void hit(int i, const sig_t *s, note_fn out)
             if (k != i && M.c[k].type == T_TUNNEL && M.c[k].net == c->net) { ev_cell[k] = 8; emit_open(k, 0); }
         return;
     }
+    if (c->type == T_GATE) { emit_gate(i, from); return; }
     if (c->type == T_WELL) {                                   /* it fills; the last one in lets one go, out of its other open ports, and the rest it pours after it */
         if (++c->at < c->rate) return;
         c->at = 0; c->dir = (uint8_t)(from | c->late << 4);

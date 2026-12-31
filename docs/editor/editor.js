@@ -66,7 +66,7 @@ function show() {
     drawn = sig; let h = "";
     if (t === 1) h = `<div class="row">${num("rate", "Rate", g("rate"), 1, 64)}${num("late", "Late", g("late"), 0, 63)}</div><div class="row">${sel("mode", "Mode", MODE, g("net"))}${AMOUNT[g("net")] ? num("amount", AMOUNT[g("net")][0], g("vel") - AMOUNT[g("net")][3], AMOUNT[g("net")][1], Math.min(AMOUNT[g("net")][2], g("net") === 2 ? g("rate") : 100)) : ""}</div>`;
     if (t === 6) h = `<div class="row">${num("rate", "Fill", g("rate"), 2, 16)}${num("pour", "Pour", g("late") + 1, 1, 8)}</div>`;
-    if (t === 2) h = "<p>Hit on a shut side, every port swaps.</p>";
+    if (t === 2) h = `<div class="row">${sel("walk", "Mode", ["All open ports", "One, by turns", "One, by chance"], g("walk"))}</div><p>Hit on a shut side, every port swaps.</p>`;
     if (t === 5) h = `<div class="row">${num("net", "Net", g("net"), 1, 8)}</div>`;
     if (t === 3 || t === 4) {
       const o = g("out"), voices = !o ? SND : o === 1 ? Array.from({ length: 17 }, (_, i) => (i ? `Channel ${i}` : "")) : o === 2 ? CROW : ["Any voice", ...Array.from({ length: o === 3 ? 6 : 4 }, (_, i) => `Voice ${i + 1}`)];
@@ -87,7 +87,7 @@ $("fields").addEventListener("input", (ev) => {
   if (k === "amount") { const [, lo, hi, up] = AMOUNT[e.c(cur, F.net)]; return edit(() => e.setC(cur, F.vel, clamp(ev.target.value, lo, hi === 64 ? e.c(cur, F.rate) : hi) + up), `amount${cur}`); }
   if (k === "pour") return edit(() => e.setC(cur, F.late, clamp(ev.target.value, 1, Math.min(8, e.c(cur, F.rate))) - 1), `pour${cur}`);
   if (k === "rate" && e.c(cur, F.type) === 6) return edit(() => { const n = clamp(ev.target.value, 2, 16); e.setC(cur, F.rate, n); e.setC(cur, F.late, Math.min(e.c(cur, F.late), n - 1)); }, `rate${cur}`);
-  const v = clamp(ev.target.value, ...LIM[k]);
+  const v = clamp(ev.target.value, ...(k === "walk" && e.c(cur, F.type) === 2 ? [0, 2] : LIM[k]));
   edit(() => { e.setC(cur, k === "range" ? F.late : k === "vary" ? F.walk : F[k], v); if (k === "out") e.setC(cur, F.och, v === 1 ? 1 : 0); if (k === "och" && v === 1 && !e.c(cur, F.out)) e.setC(cur, F.len, Math.max(8, e.c(cur, F.len))); if (k === "rate" || k === "late") e.setC(cur, F.late, Math.min(e.c(cur, F.late), e.c(cur, F.rate) - 1)); if (k === "rate" && e.c(cur, F.net) === 2) e.setC(cur, F.vel, Math.min(e.c(cur, F.vel), v)); }, `${k}${cur}`);
 });
 $("fields").addEventListener("change", () => { document.activeElement?.blur?.(); drawn = ""; show(); });

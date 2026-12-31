@@ -31,6 +31,12 @@ static void any(cell_t*c,int ty){int k;cell_init(c,ty);c->ports=rand()&15;c->rat
 static int same(const map_t*a,const map_t*b){int i;if(memcmp((char*)a+1,(char*)b+1,9))return 0;for(i=0;i<128;i++){const cell_t*x=a->c+i,*y=b->c+i;if(x->type!=y->type||x->ports!=y->ports)return 0;
  if(x->type==T_FOUNT&&(x->rate!=y->rate||x->late!=y->late||fount_(x)!=fount_(y)||(fount_(x)&&x->vel!=y->vel)||(fount_(x)==F_TURING&&memcmp(x->note,y->note,8))))return 0;if(x->type==T_WELL&&(x->rate!=y->rate||x->late!=y->late))return 0;if(x->type==T_TUNNEL&&x->net!=y->net)return 0;
  if(x->type==T_BELL||x->type==T_COURT){if(memcmp(x->note,y->note,x->type==T_BELL?1:8)||x->vel!=y->vel||x->out!=y->out||x->och!=y->och||x->len!=y->len)return 0;if(x->type==T_BELL&&(x->late!=y->late||x->walk!=y->walk))return 0;if(x->type==T_COURT&&(x->size!=y->size||x->walk!=y->walk))return 0;}}return 1;}
+static void gates(void){static map_t g;int k,ok;uint32_t n;
+ memset(chip_,255,SV_LEN);ui_boot();for(k=0;k<1600;k++)ui_draw();map_clear();cell_init(&M.c[17],T_GATE);M.c[17].ports=11;sv_put(1,&M,1);sv_write();n=chip_[16];yes("a plain gate is saved as ever: no bytes of its own",chip_[32+1+chip_[32]+2]==0);
+ for(k=1;k<GT_COUNT;k++){M.c[17].walk=k;sv_put(1,&M,1);sv_write();ok=sv_get(1,&g)&&g.c[17].walk==k&&g.c[17].ports==11&&chip_[16]==n+1;yes("  its mode is saved with the map",ok);}
+ M.c[17].walk=99;g=M;ui_take(&g);yes("  a mode there isn't: ALL",M.c[17].walk==GT_ALL);
+ cur=17;ui_enc(K_1,1);yes("KNOB 1 is MODE",M.c[17].walk==GT_TURNS&&M.c[17].ports==11);ui_enc(K_1,5);ui_enc(K_2,1);ui_enc(K_4,-1);yes("  to the end, and the others do nothing",M.c[17].walk==GT_CHANCE&&M.c[17].ports==11);ui_btn(B_SAVE,1);ui_btn(B_SAVE,0);yes("SAVE is its bottom port",M.c[17].ports==15);ui_btn(B_FX,1);ui_btn(B_FX,0);yes("  FX: undone",M.c[17].ports==11&&M.c[17].walk==GT_CHANCE);ui_btn(B_FX,1);ui_btn(B_FX,0);yes("  and MODE",M.c[17].walk==GT_ALL);
+ M.c[17].walk=2;cell_turn(&M.c[17],T_COURT);ok=M.c[17].walk==0;M.c[17].walk=W_DRUNK;cell_turn(&M.c[17],T_GATE);yes("made a court and back: its mode is not a WALK",ok&&M.c[17].walk==0);map_clear();memset(chip_,255,SV_LEN);cur=0;ui_boot();run_block(32);for(k=0;k<1600;k++)ui_draw();run_block(32);}
 static void saves(void){static map_t a[9],g;int i,k,n,fine=1;uint8_t keep[SV_LEN];
  memset(chip_,255,SV_LEN);sv_boot();yes("saving: an erased sector is empty",!sv_free()==0&&sv_free()==1&&!sv_last());
  for(n=1;n<=8;n++){map_clear();for(i=0;i<128;i++)if(rand()%6==0)any(&M.c[i],1+rand()%(T_COUNT-1));M.bpm=40+n;M.root=n;a[n]=M;fine&=sv_put(n,&M,0)==SV_OK;}
@@ -242,6 +248,14 @@ int main(void){
   map_clear();put(0,0,1,E_)->rate=99;put(4,0,1,W_)->rate=99;put(6,0,3,W_);run(9);is("head-on signals end","");
   map_clear();put(0,0,1,E_)->rate=99;put(3,0,3,N_);run(9);is("a closed port is a wall","");
   map_clear();put(0,1,1,E_)->rate=4;put(2,1,2,N_|S_);put(4,1,3,W_);put(2,3,3,N_);put(2,0,1,S_)->rate=99;run(9);is("gate: a shut side turns it","2:2,3 3:4,1 7:4,1 ");
+  /* a gate's MODE. A fountain at W; lanterns at N, E, S, each a square away */
+#define GATE(p,m) map_clear();put(0,3,1,E_)->rate=2;c=put(2,3,2,p);c->walk=m;put(2,2,3,S_);put(3,3,3,W_);put(2,4,3,N_)
+  GATE(15,GT_ALL);run(4);is("gate, ALL: out of the three others","2:2,2 2:3,3 2:2,4 ");
+  GATE(15,GT_TURNS);run(12);is("gate, TURN: one, clockwise from the top, never back","2:2,2 4:3,3 6:2,4 8:2,2 10:3,3 ");
+  GATE(W_|E_|S_,GT_TURNS);run(10);is("  only the open ones","2:3,3 4:2,4 6:3,3 8:2,4 ");
+  GATE(W_|N_,GT_TURNS);run(8);is("  one way on: always that","2:2,2 4:2,2 6:2,2 ");GATE(W_,GT_TURNS);run(8);is("  none: it ends there","");
+  GATE(N_,GT_TURNS);run(10);is("  a shut side: over first, then by turns","2:3,3 4:2,4 6:3,3 8:2,4 ");
+  GATE(15,GT_CHANCE);{int a=0,b=0,d=0,at=0,last=0,x,y,n,two=0;char*q=log_;run(606);while(sscanf(q,"%d:%d,%d %n",&at,&x,&y,&n)==3){a+=x==2&&y==2;b+=x==3;d+=x==2&&y==4;two+=at==last;last=at;q+=n;}printf("     %d %d %d\n",a,b,d);yes("gate, CHNC: one at a time, each about a third",!two&&a+b+d==302&&a>70&&b>70&&d>70);}
   map_clear();put(0,0,1,E_)->rate=99;put(2,0,5,W_);put(5,5,5,E_);put(7,5,3,W_);put(9,3,5,E_)->net=2;put(11,3,3,W_);run(9);is("bridge, same net only","3:7,5 ");
   syn_boot(44100,mem,sizeof mem);run_boot(44100);out_boot();own_boot();
   /* one cell, 60 BPM: a 16th = 250 ms */
@@ -321,7 +335,7 @@ int main(void){
    for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<5;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
+  saves();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;
