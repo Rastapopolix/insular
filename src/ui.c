@@ -536,9 +536,10 @@ static void do_enc(int e, int d)
         if (!playing) hear(cur);
         return;
     }
-    if (c->type == T_GATE) {                                   /* N E S W: right opens, left shuts */
-        int p = d > 0 ? c->ports | 1 << (e - K_1) : c->ports & ~(1 << (e - K_1));
-        if (p != c->ports) { change(0); c->ports = (uint8_t)p; }
+    if (c->type == T_GATE) {                                   /* (its ports are SEL, HOME, SAVE and ARP, as every cell's) */
+        static const char *const G[GT_COUNT] = {"ALL OPEN PORTS", "ONE BY TURNS", "ONE BY CHANCE"};
+        const int m = lim(c->walk + d, 0, GT_COUNT - 1);
+        if (e == K_1 && m != c->walk) { change(key); c->walk = (uint8_t)m; c->at = 0; say(G[m]); }
         return;
     }
     if (!c->type) return;
@@ -592,7 +593,7 @@ static void tidy(map_t *t)
         c->ports = c->type ? c->ports & 15 : 0;
         c->rate = (uint8_t)lim(c->rate, 1, 64); if (c->type != T_BELL) c->late = (uint8_t)lim(c->late, 0, c->rate - 1);
         if (c->type != T_FOUNT || fount_(c) != F_TURING) for (k = 0; k < NNOTE; k++) c->note[k] = (uint8_t)lim(c->note[k], 0, 35);
-        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); if (c->type != T_BELL) c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
+        c->vel = (uint8_t)lim(c->vel, 1, 127); c->size = (uint8_t)lim(c->size, 1, NNOTE); if (c->type != T_BELL && c->type != T_GATE) c->walk = c->walk < W_COUNT ? c->walk : 0; c->net = (uint8_t)lim(c->net, 1, 8);
         c->out = c->out < O_COUNT ? c->out : 0; c->och = (uint8_t)lim(c->och, c->out == O_MIDI, HI[c->out]); c->len = (uint8_t)lim(c->len, 1, 64);
         fount_fit(c); c->at = c->dir = 0;
     }
@@ -807,8 +808,8 @@ void ui_draw(void)
         cell_t g; cell_init(&g, brush); g.ports = brush == T_FOUNT ? E_ : W_ | E_;
         text("REC PLACES", 3, 16, INK); text("SELECT", 3, 27, DIM); text("PICKS", 3, 38, DIM); large(&g, KD(g.type), 0);
     } else if (c->type == T_GATE) {
-        static const char *const NE[4] = {"N", "E", "S", "W"};
-        for (k = 0; k < 4; k++) list(k, NE[k], c->ports >> k & 1 ? "OPEN" : "SHUT");
+        static const char *const GM[GT_COUNT] = {"ALL", "TURN", "CHNC"};
+        list(0, "MODE", GM[c->walk % GT_COUNT]); large(c, KC(T_GATE), sh_lit[cur]);
     } else if (c->type == T_COURT) {
         knob(0, "SIZE", num(c->size), (c->size - 1) * 1000 / 7);
         label(1, "STEP"); val(1, pair(cstep + 1, '/', c->size), 39);

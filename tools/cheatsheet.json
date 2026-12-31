@@ -44,7 +44,7 @@
      ],
      [
       "GATE",
-      "Passes a signal to its other open ports. Hit on a shut side, every port swaps"
+      "Passes a signal to its other open ports: all, or one by turns or by chance (MODE). Hit on a shut side, every port swaps"
      ],
      [
       "LANTERN",
