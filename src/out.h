@@ -32,6 +32,7 @@ void run_boot(float sr);
 float run_rate(void);                                          /* the rate run_boot was given */
 void run_block(uint32_t frames);                               /* from the audio: the steps and notes due */
 void run_pulse_in(uint32_t ms);                                /* a MIDI clock pulse in */
+int run_ext(void);                                             /* a clock from outside sets the tempo now */
 void run_start_in(int rewind), run_stop_in(void);
 void run_crow_edge(void), run_crow_reset(void), run_crow_key(int cents);   /* crow's inputs: a step; from the top; the key */
 void run_heard(uint32_t st, uint32_t a, uint32_t b);           /* a MIDI message in, but a clock's */

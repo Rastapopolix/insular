@@ -136,7 +136,7 @@ int main(void){
    printf("%s the map read over USB: %d chunks\n",n==7+nc*71&&nc==49?"ok  ":"FAIL",nc);if(n!=7+nc*71)bad=1;
    ui_map(3);sxn=0;for(k=0;k<nc;k++){uint8_t*q=f+7+71*k;q[4]=2;tell(q,71);}tell(take,6);
    int ok=sx[sxn-2]==0&&sx[sxn-3]==0x13&&!memcmp(&was,&M,sizeof M);printf("%s  sent back: the same map\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
-   ui_btn(B_FX,1);ok=M.home==3;printf("%s  UNDO takes it back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
+   ui_btn(B_FX,1);ui_btn(B_FX,0);ok=M.home==3;printf("%s  UNDO takes it back\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    for(k=1;k<nc;k++)tell(f+7+71*k,71);tell(take,6);ok=sx[sxn-2]==1&&M.home==3;printf("%s  one with a part missing is refused\n",ok?"ok  ":"FAIL");if(!ok)bad=1;
    map_t junk;for(k=0;k<20000;k++){for(i=0;i<(int)sizeof junk;i++)((uint8_t*)&junk)[i]=rand();junk.ver=2;if(k%100==0){ui_take(&junk);run_cmd(k%200?C_PLAY:C_STEP);ui_draw();}run_block(32);}
    puts("ok     damaged maps are made safe");if(playing){run_cmd(C_PLAY);run_block(32);}}
@@ -170,7 +170,7 @@ int main(void){
    Own.accel=0;Own.lights=3;Own.dark=2;Own.idle=1;Own.kin=1;Own.kch=5;Own.glide=40;Own.zero=60;Own.in2=IN_RESET;M.cin=IN_KEY;Own.user[0]=0x91;Own.user[1]=4;
    ui_look=9;wr=0;ui_btn(B_SAVE,1);yes("  SAVE keeps them, and no map",wr==1&&!sv_last()&&M.c[cur].ports==p);
    ui_btn(B_OCTD,1);ui_draw();yes("  OCT-: back to the map, which is as it was",fb[13*120]!=1&&!memcmp(m.c,M.c,sizeof m.c));
-   ui_map(1);ui_btn(B_FX,1);yes("  another map leaves them",M.mclk&&M.cclk==2&&M.cin==IN_KEY);
+   ui_map(1);ui_btn(B_FX,1);ui_btn(B_FX,0);yes("  another map leaves them",M.mclk&&M.cclk==2&&M.cin==IN_KEY);
    ui_look=ui_day=0;M.mclk=M.cclk=M.cin=0;ui_boot();yes("  power-on: they are back",ui_look==9&&ui_day==1&&M.mclk==1&&M.cclk==2&&M.cin==IN_KEY);yes("    and the FM-1's own, and USER",!Own.accel&&Own.lights==3&&Own.dark==2&&Own.idle&&Own.kin&&Own.kch==5&&Own.glide==40&&Own.zero==60&&Own.in2==IN_RESET);{uint8_t w=M.scale;M.scale=SC_USER;yes("    USER's notes",scale_()[0]==4&&scale_()[4]==10);M.scale=w;}
    {int q;for(q=0;q<8;q++){map_clear();for(k=0;k<30;k++)any(&M.c[k],T_BELL);sv_put(1+q,&M,0);}held();ui_btn(B_SAVE,1);Own.glide=0;ui_boot();yes("    and with eight maps beside them",Own.glide==40&&sv_used(8));memset(chip_,255,SV_LEN);ui_boot();ui_look=9;ui_day=1;}
 

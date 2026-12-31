@@ -23,7 +23,7 @@ enum { P_CELL, P_OUT, P_CITY, P_AIR, P_SHORE, P_ABOUT };      /* the cell; where
 /* the settings are the FM-1's, not a map's: a map loaded, sent or undone leaves them. The clocks are in M, where out.c and run.c read them (own_) */
 #define NLOOK 13
 uint8_t ui_look, ui_day;                                       /* look.c: the ink, or the colours; on paper */
-static uint8_t menu_, row_, home_on, back_, rest_; static uint32_t home_t, alone_;   /* the settings (menu.c), their row; HOME down, since when; the page under them */
+static uint8_t menu_, row_, fx_on, home_on, back_, rest_; static uint32_t home_t, fx_t, alone_;   /* the settings (menu.c), their row; HOME down, since when; the page under them */
 static uint32_t user_bits(void) { return (uint32_t)Own.user[0] | (uint32_t)Own.user[1] << 8; }
 static void own_(map_t *t) { t->mclk = M.mclk; t->cclk = M.cclk; t->cin = M.cin; }
 extern const char ui_build[];                                  /* the host's: BUILD 12 */
@@ -39,19 +39,40 @@ static uint8_t boot_n;                                         /* the power-on (
 #define NUNDO 8
 static map_t undo[NUNDO] INS_POOL;
 static uint8_t un_from[NUNDO];
-static uint32_t un_n, un_at, un_key, un_t;
+static uint32_t un_n, un_at, un_key, un_t, rd_n;
 static void say(const char *s) { msg = s; msg_t = 45; }
 static void change(uint32_t key)                               /* call before a change; key 0 never joins the last one */
 {
     if (key && key == un_key && ticks - un_t < 45u) { un_t = ticks; return; }
-    undo[un_at] = M; un_from[un_at] = from_; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    rd_n = 0; undo[un_at] = M; un_from[un_at] = from_; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
     un_key = key; un_t = ticks;
 }
+/* a step taken back changes places with what there was, so the ring holds both: un_n steps to undo behind un_at, rd_n to redo from it on, till something else changes */
+static void swap_(void *a, void *b, unsigned long n) { unsigned char *x = a, *y = b; while (n--) { const unsigned char t = *x; *x++ = *y; *y++ = t; } }
+static void un_swap(const char *s) { own_(&undo[un_at]); swap_(&M, &undo[un_at], sizeof M); swap_(&from_, &un_from[un_at], 1); un_key = 0; carry = -1; say(s); }
 static void do_undo(void)
 {
     if (!un_n) { say("NO UNDO LEFT"); return; }
-    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; un_key = 0;
-    own_(&undo[un_at]); M = undo[un_at]; from_ = un_from[un_at]; carry = -1; say("UNDONE");
+    un_at = (un_at + NUNDO - 1u) % NUNDO; un_n--; rd_n++; un_swap("UNDONE");
+}
+static void do_redo(void)
+{
+    if (!rd_n) { say("NOTHING TO REDO"); return; }
+    un_swap("REDONE"); un_at = (un_at + 1u) % NUNDO; un_n++; rd_n--;
+}
+#include "tap.c"
+#ifndef UI_MS
+#define UI_MS() (ticks * 33u)                                  /* (the browser's: by the frames) */
+#endif
+static void tap_tempo(void)                                    /* REC on CITY. A run of taps is one step of undo */
+{
+    static char b[8]; int v, i = 3;
+    if (run_ext()) { say("FOLLOWS A CLOCK"); return; }
+    v = tap_(UI_MS());
+    if (v) { change(0x8000u + (uint32_t)K_1); M.bpm = (uint8_t)(v < 40 ? 40 : v > 220 ? 220 : v); }
+    b[0] = 'T'; b[1] = 'A'; b[2] = 'P';
+    if (v) { b[i++] = ' '; if (M.bpm > 99) b[i++] = (char)('0' + M.bpm / 100); b[i++] = (char)('0' + M.bpm / 10 % 10); b[i++] = (char)('0' + M.bpm % 10); }
+    b[i] = 0; say(b);
 }
 
 /* ---- the starter maps: x, y, type, ports, then what the type needs ---- */
@@ -170,7 +191,7 @@ static void save_frame(void)                                   /* a save made wh
 }
 void ui_boot(void)                                             /* power-on: the map saved last, or STREET */
 {
-    slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = 0; boot_n = 1; menu_ = home_on = 0;
+    slot_ = from_ = wait_ = quiet_ = sure_ = 0; un_n = un_at = un_key = rd_n = fx_on = 0; boot_n = 1; menu_ = home_on = 0;
     sv_boot(); { const uint32_t v = sv_own(); ui_look = (uint8_t)((v & 127u) % NLOOK); ui_day = v >> 7 & 1u; M.mclk = v >> 8 & 1u; M.cin = v >> 9 & 1u; M.cclk = (uint8_t)((v >> 10 & 7u) % 5u); }
     own_boot(); alone_ = 0; rest_ = 0; { uint8_t b[OWN_N + 1]; if (sv_tail_in(b, OWN_N + 1)) { own_in(b, OWN_N); if (b[OWN_N] < IN_COUNT) M.cin = b[OWN_N]; } } scale_user(user_bits());
     fd_boot(); last_dev = 0; { uint8_t b[HOST_PORTS + FD_KEPT]; int i, there = sv_links_in(b, sizeof b); for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = there ? b[i] : 0; if (there) fd_in(b + HOST_PORTS, FD_KEPT); }
@@ -293,6 +314,11 @@ void ui_btn(int b, int down)
         if (!home_on) return;
         home_on = 0; down = 1;
     }
+    if (b == B_FX && !hp_on) {                                 /* let go: undo; held: redo (ui_draw) */
+        if (down) { fx_on = 1; fx_t = ticks; return; }
+        if (!fx_on) return;
+        fx_on = 0; down = 1;
+    }
     if (!down) { if (b == B_SAVE && fd_save) { const int tap = fd_save == 1; fd_save = 0; if (tap) save_own(); } return; }
     if (hp_on) { hp_id = (uint8_t)(10 + b); return; }
     if (menu_) {
@@ -314,6 +340,7 @@ void ui_btn(int b, int down)
     switch (b) {
     case B_PLAY: run_cmd(C_PLAY); break;
     case B_REC:
+        if (page == P_CITY && carry < 0) { tap_tempo(); break; }
         page = P_CELL;
         if (carry >= 0) { drop(); break; }
         if (c->type) { change(0); brush = c->type; cell_init(c, T_NONE); say("REMOVED"); }
@@ -673,6 +700,7 @@ void ui_draw(void)
     save_frame();
     for (k = 0; k < 4; k++) if (hot_t[k]) hot_t[k]--;
     for (i = 0; i < 120u * 120u; i++) fb[i] = BG;
+    if (fx_on && ticks - fx_t >= 12u) { fx_on = 0; if (menu_ || page == P_ABOUT) { menu_ = 0; page = P_CELL; } else do_redo(); }   /* (0.4 s) */
     if (home_on && ticks - home_t >= 12u) { home_on = 0; if (page == P_ABOUT) page = back_; su_hold(); }   /* (0.4 s) */
     sh_step();
     if (hp_show()) { hp_view(); goto lights; }
