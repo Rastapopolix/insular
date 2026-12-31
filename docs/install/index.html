@@ -117,14 +117,14 @@ $("local").addEventListener("change", async () => {
 
 const WORDS = {
   start: "Asking the FM-1 to update...", verify: "The FM-1 checks the package...", loader: "Starting the update loader...",
-  write: "Writing. Don't unplug the FM-1.", reboot: "Restarting...", done: "Done. The FM-1 runs Insular.",
+  write: "Writing. Don't unplug the FM-1.", reboot: "Written. Waiting for the FM-1 to restart...", done: "Done. The FM-1 runs Insular.",
 };
 const ERR = {
   notfound: "No FM-1 found. Connect it by USB, switch it on and press Install again.",
   busy: "Another app holds the FM-1's MIDI port. Close it (a DAW, the editor, another tab) and press Install again.",
   model: "The device is not an FM-1.", noloader: "The update loader did not appear. Replug the USB cable and press Install again.",
   lost: "The FM-1 was disconnected. Reconnect it and press Install again.", stopped: "The FM-1 stopped the update. Press Install again.",
-  noreturn: "The FM-1 did not come back. Switch it off and on.", mismatch: "Installed, but the FM-1 reports another firmware: ",
+  noreturn: "Installed, but this page couldn't reconnect to the FM-1. If it hasn't started, switch it off and on.", mismatch: "Installed, but the FM-1 reports another firmware: ",
 };
 const refuse = (id) => say(id === STOCK_LOADER
   ? "The FM-1 waits in the official firmware's update mode, which only takes M-VAVE's FM-1.fwsc. Nothing was sent. Use Tessera's installer to finish that first."
@@ -143,7 +143,7 @@ async function flash(image) {
     if (WORDS[k]) say(WORDS[k]);
     if (k === "verify") bar(Math.min(5, (n / total) * 100));
     if (k === "write") bar(Math.min(97, ((74 + n) / total) * 100));
-    if (k === "reboot") bar(98);
+    if (k === "reboot") bar(100);        // (written: what is left is only finding the FM-1 again)
     if (k === "done") { bar(100); done = true; }
   };
   try {
@@ -155,6 +155,7 @@ async function flash(image) {
       else if (!(await up.resume(image, step, INSULAR, TESSERA_LOADER))) say(ERR.stopped);
     } else await up.install(image, INSULAR, step, TESSERA_LOADER);
   } catch (e) {
+    if (e && e.code === "noreturn") done = true;      // (the loader had written and checked all of it)
     if (e && e.code === "wrongloader") refuse(e.detail);
     else say((e && ERR[e.code] ? ERR[e.code] + (e.code === "mismatch" ? e.detail : "") : `Error: ${e && e.message}`));
     log(String(e && e.stack || e));
