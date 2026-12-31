@@ -13,10 +13,10 @@ const SCALES = [["Major", [0, 2, 4, 5, 7, 9, 11]], ["Minor", [0, 2, 3, 5, 7, 8, 
 const OUTS = ["FM-1", "MIDI", "crow", "JF", "W/"], CROW = ["1/2 trigger", "3/4 trigger", "1/2 envelope", "3/4 envelope", "Trigger 1", "Trigger 2", "Trigger 3", "Trigger 4"], WALK = ["Forward", "Back", "Pendulum", "Random", "All at once", "Drunk"], SND = ["FM", "Pad", "Bass", "Pluck", "Flute", "Bell", "Drum"], HELD = [1, 2, 4],
   MODE = ["", "Every rate", "Euclid", "Turing", "Random ports", "Spin"], AMOUNT = [null, null, ["Hits", 1, 64, 0], ["Change %", 0, 100, 1], ["Odds %", 5, 100, 0], ["Way (1 on, 2 back)", 1, 2, 0]]   /* a fountain's: net is its mode, vel the amount, a TURING's one more than it says */;
 
-/* a map as text: the header's ten bytes (twelve when it has a reverb), then a place and its cell for each cell; base64url. Links, files and the library use it */
-const pack = (b) => { const o = [...b.slice(0, b[G.verb] || b[G.tail] ? 12 : 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+/* a map as text: the header's ten bytes (twelve when it has a reverb, thirteen when it swings), then a place and its cell for each cell; base64url. Links, files and the library use it */
+const pack = (b) => { const o = [...b.slice(0, b[G.swing] ? 13 : b[G.verb] || b[G.tail] ? 12 : 10)]; for (let i = 0; i < 128; i++) { const at = HEAD + i * CELL; if (b[at]) { const c = b.slice(at, at + CELL); c[15] = c[16] = 0; o.push(i, ...c); } }   /* (not where a court had got to) */ return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unpack = (s) => {
-  const d = Uint8Array.from(atob(s.trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), b = new Uint8Array(SIZE), h = (d.length - 12) % (CELL + 1) ? 10 : 12;
+  const d = Uint8Array.from(atob(s.trim().replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), b = new Uint8Array(SIZE), h = [13, 12].find((n) => !((d.length - n) % (CELL + 1))) || 10;
   if (d.length < h || (d.length - h) % (CELL + 1) || d[0] !== 2) throw new Error("not an Insular map");
   b.set(d.slice(0, h)); for (let p = h; p < d.length; p += CELL + 1) if (d[p] < 128) b.set(d.slice(p + 1, p + 1 + CELL), HEAD + d[p] * CELL);
   return b;
@@ -55,6 +55,7 @@ function show() {
   $("none").classList.toggle("hide", !!t); $("has").classList.toggle("hide", !t);
   $("play").textContent = e.playing() ? "STOP" : "PLAY";
   for (const [id, k] of [["bpm", G.bpm], ["root", G.root], ["scale", G.scale], ["echo", G.echo], ["verb", G.verb]]) if (document.activeElement !== $(id)) $(id).value = e.g(k);
+  if (document.activeElement !== $("swing")) $("swing").value = 50 + e.g(G.swing);
   if (document.activeElement !== $("tail")) $("tail").value = e.g(G.tail) ? e.g(G.tail) - 1 : 50;
   document.querySelectorAll("#pal button").forEach((b, i) => b.setAttribute("aria-pressed", i + 1 === (t || brush)));
   if (!t) { drawn = ""; return; }
@@ -128,6 +129,7 @@ $("root").innerHTML = opts(ROOTS, 0); $("scale").innerHTML = opts(SCALES.map((s)
 for (const [id, k, lo, hi] of [["bpm", G.bpm, 40, 220], ["root", G.root, 0, 11], ["scale", G.scale, 0, SCALES.length - 1], ["echo", G.echo, 0, 90], ["verb", G.verb, 0, 100]])
   $(id).addEventListener("change", () => { edit(() => e.setG(k, clamp($(id).value, lo, hi)), id); $(id).value = e.g(k); });
 $("tail").addEventListener("change", () => { edit(() => e.setG(G.tail, clamp($("tail").value, 0, 100) + 1), "tail"); $("tail").value = e.g(G.tail) - 1; });
+$("swing").addEventListener("change", () => { edit(() => e.setG(G.swing, clamp($("swing").value, 50, 75) - 50), "swing"); $("swing").value = 50 + e.g(G.swing); });
 const play = () => { e.play(); setTimeout(show, 80); };
 $("play").onclick = play; $("step").onclick = () => { e.wake(); e.x.btn(9, 1); }; $("undo").onclick = undo; $("redo").onclick = redo;
 $("hear").onclick = () => e.hear(cur, e.c(cur, F.type) === 4 ? step : 0); $("del").onclick = () => remove(cur);

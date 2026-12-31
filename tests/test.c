@@ -12,7 +12,8 @@ static int inkd(int v){return ui_rgb(v)==ui_rgb(1);}   /* (a dot in the ink, whi
 extern uint8_t row_at(void);static void row(int r){int i;for(i=0;i<20;i++)ui_enc(K_1,-1);if(r<SU_HOST){for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);return;}for(i=0;i<20&&row_at()!=SU_WIRES;i++)ui_enc(K_1,1);ui_enc(K_2,1);for(i=0;i<20&&row_at()!=r;i++)ui_enc(K_1,1);}
 static void held(void){int k;ui_btn(B_HOME,1);for(k=0;k<15;k++)ui_draw();ui_btn(B_HOME,0);}
 static char log_[60000]; static int t, bad, fuzz;
-void host_midi(uint32_t p){if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
+static int sg_on_; static void sg_put(uint32_t p);
+void host_midi(uint32_t p){if(sg_on_){sg_put(p);return;}if(fuzz)return;char b[32];sprintf(b,"%02X.%d.%d ",p>>8&255,p>>16&127,p>>24);strcat(log_,b);}
 void link_byte(uint8_t);void link_run(void);static uint8_t sx[9000];static int sxn;
 int host_sysex(const uint8_t*m,uint32_t n){memcpy(sx+sxn,m,n);sxn+=n;return 1;}int host_sysex_room(void){return 1;}
 static void tell(const uint8_t*m,int n){for(int i=0;i<n;i++)link_byte(m[i]);link_run();}
@@ -96,6 +97,39 @@ static void sounds(void)
   c->och=0;c->len=2;ui_btn(B_ENV,1);ui_enc(K_2,1);yes("ENV: PAD, held for 8",c->och==SND_PAD&&c->len==8);ui_draw();ui_enc(K_1,1);yes("  OUT to MIDI: channel 1",c->out==O_MIDI&&c->och==1);ui_enc(K_1,-1);yes("  and back: FM",c->och==SND_FM);ui_enc(K_2,1);ui_enc(K_2,1);yes("  past PAD, its short LEN again",c->och==SND_BASS&&c->len==8);ui_enc(K_2,-1);ui_btn(B_ENV,1);
   ui_btn(B_GLO,1);ui_btn(B_GLO,1);ui_enc(K_1,8);ui_enc(K_2,-4);ui_draw();yes("AIR: the reverb and its tail",M.verb==40&&map_tail(&M)==30);ui_btn(B_GLO,1);ui_btn(B_GLO,1);
   m=M;sv_put(8,&M,1);ui_map(1);yes("  another map has none",!M.verb&&!M.tail);yes("  saved and back",sv_get(8,&m)&&m.verb==40&&map_tail(&m)==30&&m.c[2*16+6].och==SND_PAD&&m.c[2*16+6].walk==W_ALL);ui_map(0);out_off_all();
+}
+/* SWING: where the notes, their ends and the clock's pulses fall, in frames (a block is 32, and each may be up to one early) */
+static long sg_t; static struct { long t; uint32_t st; } sg_e[4000]; static int sg_n_;
+static void sg_play(long frames) { long to = sg_t + frames; while (sg_t < to) { run_block(32); sg_t += 32; } }
+static int sg_near(long a, float b) { return a > b - 70 && a < b + 40; }
+static void sg_put(uint32_t p) { const uint32_t s = p >> 8 & 255u; if (sg_n_ < 4000) { sg_e[sg_n_].t = sg_t; sg_e[sg_n_++].st = s >= 0xF0u ? s : p >> 24 && (s & 0xF0u) == 0x90u ? 0x90u : 0x80u; } }
+/* the k-th note on, off or pulse is where the swing has it */
+static int sg_fine(int sw, float s, int len)
+{
+    int i, on = 0, off = 0, pl = 0, good = 1; const float h = (float)sw * .02f;
+    for (i = 0; i < sg_n_; i++) {
+        if (sg_e[i].st == 0x90) { good &= sg_near(sg_e[i].t, s * ((float)on + (on & 1 ? h : 0))); on++; }
+        else if (sg_e[i].st == 0x80) { const int e = off + len; const float d = (float)sg_e[i].t - s * ((float)e + (e & 1 ? h : 0)); good &= d < 40 && d > s * -.12f; off++; }
+        else if (sg_e[i].st == 0xF8) { good &= sg_near(sg_e[i].t, s * (float)pl / 6.f); pl++; }
+    }
+    return good && on > 60 && off > 58 && pl > 380;
+}
+static void swing_test(void)
+{
+    static const uint8_t SW[5] = {0, 1, 8, 16, 25}; int i, k, good, a, b; float per;
+    ms(1200);
+    for (k = 0, good = 1; k < 5; k++) { { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.mclk = 1; M.bpm = (uint8_t)(60 + 30 * k); M.swing = SW[k]; run_block(32); sg_n_ = 0; sg_t = 0; sg_on_ = 1; run_cmd(C_PLAY); per = 44100.f * 15.f / (float)M.bpm; sg_play((long)(per * 65.f)); sg_on_ = 0;
+        good &= sg_fine(SW[k], per, 1); run_cmd(C_PLAY); run_block(32); }
+    yes("SWING: every other 16th late by as much as it says, the clock out even", good);
+    /* a clock in: the same, by its pulses; Stop between a pulse and its late note, Continue: none lost */
+    { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 25; sg_n_ = 0; sg_t = 0; sg_on_ = 1; run_start_in(1); for (i = 0; i < 6 * 32; i++) { run_pulse_in((uint32_t)(5000 + i * 21)); sg_play(926); if (i == 6 * 9) { run_stop_in(); sg_play(4000); run_start_in(0); } }
+    for (i = a = b = 0; i < sg_n_; i++) if (sg_e[i].st == 0x90) a++; yes("  a MIDI clock in: 32 notes in 32 16ths, one Stop and Continue among them", a >= 32 && a <= 33);
+    { long w0 = 0, w1 = 0, was = -1; int c = 0; for (i = 0; i < sg_n_; i++) if (sg_e[i].st == 0x90) { if (c > 13) { if (c & 1) w0 += sg_e[i].t - was; else w1 += sg_e[i].t - was; } was = sg_e[i].t; c++; } yes("  long, short, long, short", (float)w0 > (float)w1 * 2.5f && (float)w0 < (float)w1 * 3.6f); }
+    run_stop_in(); sg_on_ = 0; run_block(32); ms(700);
+    /* from the top again while one waits: it does not sound late over the start */
+    { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 25; run_cmd(C_PLAY); ms(300); run_crow_reset(); sg_n_ = 0; sg_t = 0; sg_on_ = 1; sg_play(11025); for (i = a = 0; i < sg_n_; i++) a += sg_e[i].st == 0x90; yes("  back to the top: one note in the first 16th", a == 1); run_cmd(C_PLAY); run_block(32); sg_on_ = 0;
+    /* what the picture is moved by: on through each step, never back but at a new one */
+    { cell_t *c; map_clear(); crow_here = 0; M.cin = 0; M.bpm = 60; put(0, 0, 1, E_)->rate = 1; c = put(1, 0, 3, W_); c->note[0] = c->note[1] = 5; c->out = O_MIDI; c->och = 1; c->len = 1; c->vel = 127; run_block(32); } M.swing = 20; run_cmd(C_PLAY); run_block(32); { int was = run_phase(), n = 0; for (i = 0, good = 1; i < 11025 * 8 / 32; i++) { run_block(32); k = run_phase(); if (k < was - 2) { n++; good &= was > 240 && k < 12; } was = k; } yes("  the step's place runs evenly from one note to the next", good && n >= 7 && n <= 8); } run_cmd(C_PLAY); run_block(32); M.swing = 0; M.mclk = 0;
 }
 int main(void){
   static float L[512],R[512]; int i,j; float pk=0; cell_t*c;
@@ -194,6 +228,7 @@ int main(void){
     if(i%200==0){syn_run(L,R,512,20000,.9f,1.f,1.f);for(j=0;j<512;j++){float a=L[j]<0?-L[j]:L[j];if(a>pk)pk=a;if(!(a<=1.01f)){puts("FAIL audio");return 1;}}}
     if(cur<0||cur>127){puts("FAIL cursor");return 1;}}
   /* another host's rate (Andamento: 48 kHz): a step's length in ms the same */
+  swing_test();
   run_boot(48000);M.bpm=60;run_block(32);if(out_step_ms()!=250){printf("FAIL 48 kHz: a 16th at 60 BPM is %u ms\n",(unsigned)out_step_ms());bad++;}else puts("ok   48 kHz: a 16th at 60 BPM is still 250 ms");
   run_boot(44100);M.bpm=60;run_block(32);if(out_step_ms()!=250){puts("FAIL 44.1 kHz step");bad++;}
   printf("ok   300000 random moves, peak %.2f, map_t %zu B\n",pk,sizeof(map_t));

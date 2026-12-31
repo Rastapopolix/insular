@@ -163,7 +163,7 @@ void out_clock_step(void)
 void out_note(int cell, int type, int midi, int vel)
 {
     const cell_t *c = &M.c[cell];
-    uint32_t ms = (uint32_t)(c->len ? c->len : 1) * out_step_ms(), lv = (uint32_t)vel * 50u / 127u;
+    uint32_t ms = run_len_ms(c->len ? c->len : 1u), lv = (uint32_t)vel * 50u / 127u;
     char b[128], *d = b;
     int i, v;
     if (ms > 20000u) ms = 20000u;
