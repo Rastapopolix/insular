@@ -91,6 +91,19 @@ static void saving(void)
 }
 static void run_(unsigned n) { unsigned k; for (k = 0; k < n; k += 40) { audio(40); app_frame(fm1_ms); } }
 static void pic_(const char *n) { char b[60]; FILE *f; sprintf(b, "build/%s.raw", n); f = fopen(b, "wb"); fwrite(ins_fb, 1, 14400, f); fclose(f); }
+#define HC_T map_t
+#define HC_GET(p) memcpy(p, &ins_M, sizeof(map_t))
+#define HC_EDIT(r) do { ins_change(0); ins_M.bpm = (uint8_t)(40 + (r) % 180); ins_M.root = (uint8_t)((r) / 7 % 12); } while (0)
+#define HC_CLEAR() (un_n = rd_n = un_at = 0)
+#define HC_LET(id) do { fm1_in.buttons &= ~(1u << (id)); app_frame(fm1_ms += 40); } while (0)
+#define HC_HOLD(id) do { fm1_in.pressed |= 1u << (id); fm1_in.buttons |= 1u << (id); app_frame(fm1_ms += 40); } while (0)
+#define HC_UNDO() do { HC_HOLD(2); HC_LET(2); } while (0)
+#define HC_REDO() do { unsigned z_; HC_HOLD(2); for (z_ = 0; z_ < 16; z_++) app_frame(fm1_ms += 40); HC_LET(2); } while (0)
+#define HC_DEPTH 8
+#define HC_TAP() do { ins_page = P_CITY; HC_HOLD(13); HC_LET(13); } while (0)
+#define HC_BPM ins_M.bpm
+#define HC_EXT(x) (ext_n = (x) ? 100000u : 0u)
+#include "hist_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -190,5 +203,6 @@ int main(void)
     }
     ok("nothing written to flash without SAVE", C->writes == 0);
     { int was = bad; saving(); bad |= was; }
+    hist_check();
     printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

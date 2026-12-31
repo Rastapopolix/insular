@@ -96,6 +96,7 @@ static int uh_diag_line(uint32_t i, char *b);            /* usb_host.c */
 #include "../src/out.c"
 #include "../src/run.c"
 #include "../src/save.c"
+#define UI_MS() fm1_ms
 #include "../src/ui.c"
 #include "../src/link.c"
 #include "ins_names_end.h"

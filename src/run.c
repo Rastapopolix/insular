@@ -40,6 +40,7 @@ void run_pulse_in(uint32_t ms)
     ext_n = (uint32_t)(rate * 0.5f);
     if (playing && !by_crow()) pulse();
 }
+int run_ext(void) { return ext_n != 0; }                       /* a clock from outside sets the tempo now */
 void run_start_in(int rewind) { ext_n = (uint32_t)(rate * 0.5f); start(rewind); }
 void run_stop_in(void) { stop(); }
 void run_crow_edge(void) { edges++; }
