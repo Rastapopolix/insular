@@ -23,6 +23,7 @@ p{margin:0 0 12px;max-width:66ch}a{color:var(--ink)}
 header{padding-block:20px 14px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
 header p{margin:0;flex:1 1 320px}
 .stage{padding-block:0 26px}
+.recs { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin: 24px 0 8px; } .recs label { font: 16px/1 "Tessera Mono",monospace; text-transform: uppercase; color: var(--ink); cursor: pointer; padding: 12px 0; } .recs input { accent-color: var(--ink); width: 18px; height: 18px; vertical-align: -3px; margin: 0 8px 0 0; } .recs button { font: 16px/1 "Tessera Mono",monospace; text-transform: uppercase; min-height: 44px; padding: 8px 14px; background: none; border: 2px solid var(--ink); color: var(--ink); cursor: pointer; }
 button{font:inherit;cursor:pointer;border-radius:0;background:var(--bg);border:2px solid var(--lo);color:var(--dim);touch-action:none;padding:0}
 :focus-visible{outline:2px solid var(--text);outline-offset:3px}
 .under{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}.under p{margin:0}
@@ -30,6 +31,8 @@ button{font:inherit;cursor:pointer;border-radius:0;background:var(--bg);border:2
 <nav class="band top" aria-label="Pages"><a href="../">Insular</a><a href="../install/">Install</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><button type="button" id="theme">DAY</button></nav>
 <header class="band"><h1>Insular</h1><p>Build a small city on the FM-1 and let signals walk its streets. Distance is the rhythm. Press PLAY, then change something.</p></header>
 <main><section class="band stage" aria-label="The FM-1"><div id="fm"></div>
+<div class="recs"><button type="button" id="rec" aria-pressed="false">RECORD</button><label><input type="radio" name="what" value="screen" checked>THE SCREEN</label><label><input type="radio" name="what" value="fm1" id="whole">THE WHOLE FM-1</label></div>
+<p class="note" id="recsay" role="status">A video of it, with the sound, for your downloads.</p>
 <div class="under"><p>ALGORITHM moves down the map as it turns right, so drag it the way you want to go. Shift-click holds a button or a key down.</p><p>No sound on an iPhone? Turn silent mode off.</p></div></section>
 <style>
 .do{border-block:2px solid var(--ink)}.spy{border:2px solid var(--dim);padding:12px;margin:14px 0 0;min-height:11.5em;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}ol{margin:0;padding-left:1.3em;max-width:68ch}ol li{margin-bottom:7px;padding-left:4px}
@@ -59,6 +62,7 @@ dl{display:grid;grid-template-columns:minmax(118px,auto) minmax(0,1fr);gap:7px 2
 <script id="w" type="text/plain">@@WASM@@</script>
 <script type="module">
 @@SHELL@@
+@@RECORD@@
 {
 const $=i=>document.getElementById(i);
 const key={},PORT=' PORT';WHITE.forEach((k,i)=>{key[k]='COLUMN '+(i+1)});BLACK.forEach((k,i)=>{key[k]=i<8?'ROW '+(i+1):['PREVIOUS CELL','NEXT CELL','HEAR THE CELL'][i-8]});
@@ -67,6 +71,7 @@ const fm=fm1($('fm'),{screen:"The FM-1's screen: the map above, the chosen cell 
  names:{btn:['UNDO','NORTH'+PORT,'WHERE IT PLAYS','COPY, PASTE','PICK UP, PUT DOWN','CITY, SHORE','WEST'+PORT+', HELD: SETTINGS','SOUTH'+PORT,'EAST'+PORT,'ONE STEP','','PLACE A CELL','THE CELL AN OCTAVE DOWN','THE CELL AN OCTAVE UP'],key,knob:['KIND OF CELL','UP AND DOWN THE MAP','ACROSS THE MAP']},
  start:()=>wake(),button:(b,d)=>{wake();x.btn(b,d)},key:(k,d)=>{wake();x.key(k,d)},turn:(i,d)=>{wake();x.enc(i,d)},master:v=>{vol=v*v*1.5;if(gain)gain.gain.value=vol}});
 const G=[[10,21,21,4,31],[31,10,31,10,10],[14,31,10,14,31],[21,0,21,0,21],[0,14,31,27,17],[14,31,4,31,31]];
+recorder({ root: $("fm"), canvas: fm.canvas, button: $("rec"), say: (s) => { $("recsay").textContent = s; }, name: "insular", whole: () => $("whole").checked, audio: () => (ac && fm.isOn() ? { ac: ac, node: gain } : null) });
 $('five').innerHTML=[['FOUNTAIN','Sends a signal from every open port, each RATE steps. LATE shifts it, and MODE makes it Euclidean, a Turing machine, random or spinning.','HIVE, DOME, MAZE, RAVE, WINDFARM'],['GATE','Splits a signal to its other open ports. Hit on a shut side, every port swaps.','GATE'],['LANTERN','Lights up, plays one note and passes the signal on.','SHRINE'],['COURT','Holds up to 8 notes and plays the next one on each visit.','TOPIARY'],['BRIDGE','What goes in comes out of every other bridge on its NET.','TUNNEL'],['WELL','Saves up signals, and pours when it is full.','SOLARIUM']].map((f,i)=>`<div><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="var(--ink)" d="${G[i].map((r,y)=>[0,1,2,3,4].map(x=>r&16>>x?`M${1+x} ${1+y}h1v1h-1z`:'').join('')).join('')}"/></svg><b>${f[0]}</b><p>${f[1]} In arcologies: ${f[2]}.</p></div>`).join('');
 const dl=a=>a.map(([t,d])=>`<dt>${t}</dt><dd>${d}</dd>`).join('');
 $('ctl').innerHTML=dl([['PRESETS','Move across the map'],['ALGORITHM','Move down the map (clockwise) or up'],['White keys','Jump to a column, 1 to 16'],['Black keys','Jump to a row, 1 to 8. The last three: previous cell, next cell, hear it'],['REC','Place a cell, or take it away'],['SEL, HOME, SAVE, ARP','The north, west, south and east ports: they sit like arrow keys'],['Knobs 1 to 4','The chosen cell; on a gate, its four ports. After GLO: BPM, root, scale, echo'],['SELECT','Which kind of cell. After GLO: the four starter maps, then your saved ones, 1 to 8. FX brings yours back'],['GLO, then SAVE','Save the map. This page keeps them in your browser, not on an FM-1'],['GLO twice','AIR: the reverb'],['GLO three times','SHORE: the city from the water'],['HOME held','The settings: color, day or night, the knobs, lights and screen, MIDI and crow, a monitor, about. KNOB 1 a line, KNOB 2 its value, SAVE keeps them'],['EDIT','Pick a cell up, then put it down'],['ENV','Where a lantern or court plays: FM-1, MIDI, CROW, JF, W/'],['LFO','Copy a cell; on an open square, paste it'],['OCT-, OCT+','The cell an octave down or up'],['FX','Undo, eight deep'],['SEQ','One step, while stopped']]);
