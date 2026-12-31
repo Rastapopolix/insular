@@ -72,6 +72,12 @@ static void saving(void)
         btn(9); ok("  SAVE again: written over", says("MAP 1 SAVED") && C->erases == 3));
     BOOT(ok("power-on: map 1, the new one", ins_slot_ == 1 && ins_M.bpm == 107));
     BOOT(btn(7); enc(0, -6); ok("back past place 1: the starter maps", ins_slot_ == 0 || ins_slot_ > 2));
+    /* CHAIN, through the panel and the sound's own blocks: kept at a stop, back at power-on, the maps by turns */
+    BOOT(btn(7); while (ins_slot_ != 2) enc(0, 1); ins_M.bpm = 200; btn(9); enc(0, -1); ins_M.bpm = 180; btn(9); while (ins_page != P_CHAIN) btn(7); C->erases = 0; key(0); key(2); enc(2, -2); enc(4, -9); enc(2, 1); enc(4, -9); enc(5, 1);
+        hold(9); btn(13); let(9); ok("CHAIN: SAVE + REC takes a row out, and saves nothing", ch_len() == 1 && !C->erases); btn(2); let(2); enc(2, -2); enc(4, -9); enc(2, 1); enc(4, -9);
+        hold(9); let(9); ok("  SAVE keeps it, when it is let go", says("CHAIN SAVED") && C->erases == 1 && ch_len() == 2));
+    BOOT(ok("power-on: the chain is back", ch_len() == 2 && ch_rows[0] == 1 && ch_rows[1] == 2 && ch_mode == CH_LOOP); btn(12); { int n_ = 0, was_ = 0, k_; for (k_ = 0; k_ < 400; k_++) { audio(20); app_frame(fm1_ms); if (ins_M.bpm != was_) { was_ = ins_M.bpm; n_++; } } ok("  the maps by turns, for 8 seconds", playing && n_ >= 5 && n_ <= 8); } ok("  nothing written while it plays", C->erases == 1));
+    BOOT(btn(7); while (ins_slot_ != 2) enc(0, 1); ins_M.bpm = 107; btn(9); enc(0, -1); ins_M.bpm = 107; btn(9); while (ins_page != P_CHAIN) btn(7); enc(5, -2); hold(9); let(9));
     C->stuck = 1; BOOT(btn(7); btn(9); ok("a chip that doesn't take it: SAVE FAILED, after two tries", says("SAVE FAILED"))); C->stuck = 0;
     /* the power cut at every step of a save: all of it or none, never a wrong map */
     for (k = 1; k < 40; k++) {
@@ -134,9 +140,9 @@ int main(void)
     /* help: OCT+ held. Every card fits; what is touched does nothing; a tap is still the octave */
     { static char w[9][20]; static map_t was; const int KIND[] = {T_NONE, T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, T_FOUNT, T_FOUNT, T_FOUNT, T_FOUNT, T_FOUNT}; int p, k, id, n = 0, wrong = 0, seen = 0;
       static const uint8_t ins_SCALE_[8] = {7, 7, 7, 7, 5, 5, 5, 6}; ui_map(3);
-      for (p = 0; p < 9; p++) for (k = 0; k < 12; k++) for (id = 0; id < 35; id++) {
+      for (p = 0; p < 10; p++) for (k = 0; k < 12; k++) for (id = 0; id < 35; id++) {
           if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue;
-          ins_page = p >= 7 ? 0 : p; ins_carry = p == 7 ? 0 : -1; ins_menu_ = p == 8; ins_M.c[ins_cur].type = (uint8_t)KIND[k]; ins_M.c[ins_cur].net = (uint8_t)(k > 6 ? k - 5 : 1); ins_M.c[ins_cur].och = (uint8_t)(k > 2 && k < 5 ? id % SND_COUNT : 0);
+          ins_page = p >= 8 ? 0 : p; ins_carry = p == 8 ? 0 : -1; ins_menu_ = p == 9; ins_M.c[ins_cur].type = (uint8_t)KIND[k]; ins_M.c[ins_cur].net = (uint8_t)(k > 6 ? k - 5 : 1); ins_M.c[ins_cur].och = (uint8_t)(k > 2 && k < 5 ? id % SND_COUNT : 0);
           hp_card_t c = hp_card(id); n++; seen |= 1 << hp_page();
           if (!c.name || !*c.name || !*c.says || strlen(c.name) > 15 || hp_wrap(c.says, w) < 1) { wrong++; printf("     card %d, page %d, kind %d: %s\n", id, p, k, c.name ? c.name : "none"); }
       }

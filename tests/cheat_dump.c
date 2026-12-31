@@ -13,7 +13,7 @@ int main(void)
 {
     int i, n = 0;
     printf("{\"pages\": [");
-    static const uint8_t P_[] = {T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, HP_OUT, HP_CITY, HP_SCALE, HP_AIR, HP_SHORE};
+    static const uint8_t P_[] = {T_FOUNT, T_GATE, T_BELL, T_COURT, T_TUNNEL, T_WELL, HP_OUT, HP_CITY, HP_SCALE, HP_AIR, HP_SHORE, HP_CHAIN};
     for (i = 0; i < (int)sizeof P_; i++) {
         hp_card_t c[4]; int k; for (k = 0; k < 4; k++) c[k] = HP_KNOB[P_[i]][k];
         if (P_[i] == T_FOUNT) c[3] = (hp_card_t){"THE MODE'S OWN", "HITS, CHANGE, ODDS OR WAY. SEE FOUNTAIN'S MODE."};

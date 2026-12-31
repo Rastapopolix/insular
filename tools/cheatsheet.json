@@ -146,7 +146,7 @@
      ],
      [
       "GLO",
-      "CITY, SCALE, AIR, SHORE, then the map"
+      "CITY, SCALE, AIR, SHORE, CHAIN, then the map"
      ],
      [
       "OCT+ held",
@@ -168,6 +168,28 @@
      [
       "SELECT",
       "Another map. FX brings yours back"
+     ]
+    ]
+   },
+   {
+    "title": "ON CHAIN",
+    "text": "Your saved maps in an order, each for its bars.",
+    "rows": [
+     [
+      "White keys 1-8",
+      "That map on this row, then the next row"
+     ],
+     [
+      "REC",
+      "One row more. SAVE held: this row out"
+     ],
+     [
+      "PRESETS",
+      "While it plays: another row, on the bar"
+     ],
+     [
+      "SAVE",
+      "Keeps the chain"
      ]
     ]
    },
@@ -201,7 +223,8 @@
     "CITY",
     "SCALE",
     "AIR",
-    "SHORE"
+    "SHORE",
+    "CHAIN"
    ]
   ]
  ]

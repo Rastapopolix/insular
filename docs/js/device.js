@@ -38,5 +38,6 @@ export async function sendMap(link, bytes) {
   link.send([...HDR, 3, 0xF7]);
   const r = await answer(link, 0x13, 1500);
   if (!r) throw new Error("The FM-1 didn't confirm.");
+  if (r[5] === 2) throw new Error("The FM-1's chain is on another map now, so nothing was changed. Read the map again.");
   if (r[5]) throw new Error("The FM-1 refused the map. Install the newest build.");
 }

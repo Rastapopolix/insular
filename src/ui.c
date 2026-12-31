@@ -300,7 +300,7 @@ static int rested(void) { const int r = rest_; alone_ = 0; if (!r) return 0; res
 void ui_power(int l) { if (!l && ui_batt > 0) say("BATTERY LOW"); ui_batt = (int8_t)l; }   /* the host's: bars 0-3, 4 on USB, -1 not known */
 #include "menu.c"
 
-static void key_(int k, int down)
+static void do_key(int k, int down)
 {
     boot_n = 0;                                                /* (any touch ends the power-on, and does what it does) */
     static const int8_t WH[27] = {0, -1, 1, -1, 2, -1, 3, 4, -1, 5, -1, 6, 7, -1, 8, -1, 9, -1, 10, 11, -1, 12, -1, 13, 14, -1, 15};
@@ -326,7 +326,7 @@ static void key_(int k, int down)
     else { hear_as(cur); return; }
     cstep = 0; menu_ = 0; if (page > P_OUT) page = P_CELL;
 }
-static void btn_(int b, int down)
+static void do_btn(int b, int down)
 {
     boot_n = 0;
     static const uint8_t PORT[B_COUNT] = {[B_SEL] = N_, [B_HOME] = W_, [B_SAVE] = S_, [B_ARP] = E_};
@@ -443,7 +443,7 @@ static void fd_set(int to, int v)
     default: break;
     }
 }
-static void enc_(int e, int d)
+static void do_enc(int e, int d)
 {
     cell_t *c = &M.c[cur];
     uint32_t key = 0x100u + (uint32_t)e * 256u + (uint32_t)cur;
@@ -574,9 +574,9 @@ static void enc_(int e, int d)
 
 /* the panel. A chain may have changed the map since the last look, and what is done now may change what comes next */
 #define HANDS(x) do { ch_hands++; ch_sync(); x; ch_sync(); ch_hands--; } while (0)
-void ui_key(int k, int down) { HANDS(key_(k, down)); }
-void ui_btn(int b, int down) { HANDS(btn_(b, down)); }
-void ui_enc(int e, int d) { HANDS(enc_(e, d)); }
+void ui_key(int k, int down) { HANDS(do_key(k, down)); }
+void ui_btn(int b, int down) { HANDS(do_btn(b, down)); }
+void ui_enc(int e, int d) { HANDS(do_enc(e, d)); }
 void ui_sync(void) { ch_sync(); }
 
 /* a map from outside (the flash, link.c, the web): every value into range */
@@ -798,7 +798,7 @@ void ui_draw(void)
         const int p = (int)ch_place_(ch_at);
         knob(0, "ROW", num(ch_at + 1), ch_at * 1000 / (CH_N - 1)); list(1, "MAP", p ? num(p) : "END");
         if (p) knob(2, "BARS", num((int)ch_bars(ch_at)), (ch_rows[ch_at] >> 4) * 1000 / 6); else { label(2, "BARS"); val(2, "-", 39); }
-        list(3, "CHAIN", CHM[ch_mode % 3]);
+        list(3, "MODE", CHM[ch_mode % 3]);
     } else if (page == P_CITY) {
         knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
         list(2, "SCL", SCN[M.scale % NSCALES]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
