@@ -20,6 +20,7 @@ void out_off_all(void);
 void out_clock_step(void);                                     /* a step begins: crow's CLK output */
 void out_midi_rt(uint32_t b);                                  /* F8, FA, FC (MCLK on) */
 uint32_t out_step_ms(void);
+uint32_t run_len_ms(uint32_t len);                             /* so many 16ths from this one, with the swing */
 int crow_wants_(void);                                         /* the text for crow: whole lines */
 uint32_t crow_take_(uint8_t *b, uint32_t max);
 void crow_in_(const uint8_t *b, uint32_t n);

@@ -112,7 +112,7 @@ static int fount_run(cell_t *c)
 void map_clear(void)
 {
     int i;
-    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40; M.verb = M.tail = 0;
+    M.ver = 2; M.bpm = 100; M.root = 0; M.scale = 5; M.echo = 40; M.verb = M.tail = M.swing = 0;
     for (i = 0; i < NCELL; i++) { cell_init(&M.c[i], T_NONE); ev_cell[i] = ev_die[i] = 0; }
 }
 void eng_rewind(void)

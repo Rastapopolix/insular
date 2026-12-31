@@ -33,6 +33,7 @@ typedef struct {                                               /* what a project
     uint8_t ver, bpm, root, scale, echo, home, ink, mclk;              /* home: the starter map it began as; mclk: MIDI clock out */
     uint8_t cclk, cin;                                         /* crow: the output that clocks (0 none); input 1 is the clock */
     uint8_t verb, tail;                                        /* the reverb's level, 0 .. 100; its length + 1 (0: TAIL_0) */
+    uint8_t swing;                                             /* 0 .. 25: every other 16th so much of the two later */
     cell_t c[NCELL];
 } map_t;
 typedef void (*note_fn)(int cell, int type, int midi, int vel);

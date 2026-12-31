@@ -123,7 +123,7 @@ void ui_map(int n)
 }
 
 /* what a fader sets (faders.c). FIXED: only add to the end. A voice is a lantern or a court, counted along the rows from the top; HERE is the cell under the cursor */
-enum { TO_OFF, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_RVRB, TO_TAIL, TO_BPM, TO_ROOT, TO_VEL, TO_LEN, TO_NOTE, TO_RATE, FD_TOP };
+enum { TO_OFF, TO_VOICE, TO_ECHO = TO_VOICE + 8, TO_RVRB, TO_TAIL, TO_BPM, TO_ROOT, TO_VEL, TO_LEN, TO_NOTE, TO_RATE, TO_SWING, FD_TOP };
 static const uint8_t FD_0[16] = {TO_VOICE, TO_VOICE + 1, TO_VOICE + 2, TO_VOICE + 3, TO_VOICE + 4, TO_VOICE + 5, TO_VOICE + 6, TO_VOICE + 7, TO_ECHO, TO_RVRB, TO_TAIL, TO_VEL, TO_LEN, TO_NOTE};
 static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
 #include "host.c"
@@ -383,13 +383,13 @@ static void say_to(const cell_t *c) { static char b[16]; if (!host_on) return; b
 /* the faders (faders.c): what each number sets */
 static const char *fd_name(int to)
 {
-    static const char *const N[FD_TOP] = {"OFF", "VOICE 1 VEL", "VOICE 2 VEL", "VOICE 3 VEL", "VOICE 4 VEL", "VOICE 5 VEL", "VOICE 6 VEL", "VOICE 7 VEL", "VOICE 8 VEL", "ECHO", "REVERB", "TAIL", "BPM", "ROOT", "HERE VEL", "HERE LENGTH", "HERE NOTE", "HERE RATE"};
+    static const char *const N[FD_TOP] = {"OFF", "VOICE 1 VEL", "VOICE 2 VEL", "VOICE 3 VEL", "VOICE 4 VEL", "VOICE 5 VEL", "VOICE 6 VEL", "VOICE 7 VEL", "VOICE 8 VEL", "ECHO", "REVERB", "TAIL", "BPM", "ROOT", "HERE VEL", "HERE LENGTH", "HERE NOTE", "HERE RATE", "SWING"};
     return N[to >= 0 && to < FD_TOP ? to : 0];
 }
 static void fd_set(int to, int v)
 {
     cell_t *c = &M.c[cur]; int i, n = to - TO_VOICE;
-    if (carry >= 0 && to >= TO_VEL) return;
+    if (carry >= 0 && to >= TO_VEL && to < TO_SWING) return;
     change(0xE000u);                                           /* (all the faders are one step of undo) */
     if (n >= 0 && n < 8) { for (i = 0; i < NCELL; i++) if (notes_(&M.c[i]) && !n--) { M.c[i].vel = (uint8_t)lim(v, 1, 127); return; } return; }
     switch (to) {
@@ -397,6 +397,7 @@ static void fd_set(int to, int v)
     case TO_RVRB: M.verb = (uint8_t)((v * 100 + 63) / 127); break;
     case TO_TAIL: M.tail = (uint8_t)((v * 100 + 63) / 127 + 1); break;
     case TO_BPM: M.bpm = (uint8_t)(40 + (v * 180 + 63) / 127); break;
+    case TO_SWING: M.swing = (uint8_t)(v * 26 / 128); break;
     case TO_ROOT: M.root = (uint8_t)(v * 12 / 128); break;
     case TO_VEL: if (notes_(c)) c->vel = (uint8_t)lim(v, 1, 127); break;
     case TO_LEN: if (notes_(c)) c->len = (uint8_t)(1 + v / 2); break;
@@ -445,10 +446,11 @@ void ui_enc(int e, int d)
     if (page == P_ABOUT) { if (e == K_1) words_ = about_to(words_, d); else if (e == K_2 && words_ == 3) host_turn(d > 0 ? 1 : -1); return; }
     if (page == P_SHORE) return;
     if (page == P_AIR) {
-        if (e == K_3 || e == K_4) return;
+        if (e == K_4) return;
         change(0x8010u + (uint32_t)e);
         if (e == K_1) M.verb = (uint8_t)lim(M.verb + 5 * FAR, 0, 100);
         if (e == K_2) M.tail = (uint8_t)(lim(map_tail(&M) + 5 * FAR, 0, 100) + 1);
+        if (e == K_3) M.swing = (uint8_t)lim(M.swing + d, 0, 25);
         return;
     }
     if (page == P_CITY) {
@@ -528,7 +530,7 @@ static void tidy(map_t *t)
     static const uint8_t HI[O_COUNT] = {SND_COUNT - 1, 16, CR_COUNT - 1, 6, 4};
     int i, k;
     t->bpm = (uint8_t)lim(t->bpm, 40, 220); t->root %= 12; t->scale %= NSCALES; t->echo = (uint8_t)lim(t->echo, 0, 90);
-    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < IN_COUNT ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101);
+    t->home %= NMAP; t->ink %= 12; t->mclk = !!t->mclk; t->cclk = (uint8_t)lim(t->cclk, 0, 4); t->cin = t->cin < IN_COUNT ? t->cin : 0; t->verb = (uint8_t)lim(t->verb, 0, 100); t->tail = (uint8_t)lim(t->tail, 0, 101); t->swing = (uint8_t)lim(t->swing, 0, 25);
     for (i = 0; i < NCELL; i++) {
         cell_t *c = &t->c[i];
         if (c->type >= T_COUNT) c->type = T_NONE;
@@ -733,7 +735,7 @@ void ui_draw(void)
             knob(3, "VEL", num(c->vel), c->vel * 8);
         }
     } else if (page == P_AIR) {
-        knob(0, "RVRB", num(M.verb), M.verb * 10); knob(1, "TAIL", num(map_tail(&M)), map_tail(&M) * 10);
+        knob(0, "RVRB", num(M.verb), M.verb * 10); knob(1, "TAIL", num(map_tail(&M)), map_tail(&M) * 10); knob(2, "SWNG", num(50 + M.swing), M.swing * 40);
     } else if (page == P_CITY) {
         knob(0, "BPM", num(M.bpm), (M.bpm - 40) * 1000 / 180); list(1, "ROOT", RT[M.root % 12]);
         list(2, "SCL", SCN[M.scale % NSCALES]); knob(3, "ECHO", num(M.echo), M.echo * 1000 / 90);
