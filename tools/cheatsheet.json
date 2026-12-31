@@ -1,0 +1,200 @@
+{
+ "name": "INSULAR",
+ "url": "rastapopolix.github.io/insular/",
+ "ink": "#643c08",
+ "icon": "icon.svg",
+ "tag": "A CITY OF SIGNALS · CHEAT SHEET",
+ "columns": [
+  [
+   {
+    "title": "BUILD",
+    "rows": [
+     [
+      "PLAY",
+      "From the start, or stop"
+     ],
+     [
+      "GLO, SELECT",
+      "CITY: four starter maps, then your eight. EMPT is an empty one"
+     ],
+     [
+      "PRESETS",
+      "Across the map"
+     ],
+     [
+      "ALGORITHM",
+      "Down the map"
+     ],
+     [
+      "SELECT",
+      "The kind of cell"
+     ],
+     [
+      "REC",
+      "Places it, or takes it away"
+     ]
+    ]
+   },
+   {
+    "title": "THE CELLS",
+    "rows": [
+     [
+      "FOUNTAIN",
+      "Sends signals from its open ports. A signal goes a square a step"
+     ],
+     [
+      "GATE",
+      "Passes a signal to its other open ports. Hit on a shut side, every port swaps"
+     ],
+     [
+      "LANTERN",
+      "Plays one note, and passes it on"
+     ],
+     [
+      "COURT",
+      "Up to eight notes, the next one each visit"
+     ],
+     [
+      "BRIDGE",
+      "Out of every other bridge on its NET"
+     ],
+     [
+      "WELL",
+      "Saves signals up, and pours when full"
+     ]
+    ]
+   },
+   {
+    "title": "FOUNTAIN'S MODE",
+    "text": "KNOB 3 picks it, KNOB 4 is its own.",
+    "rows": [
+     [
+      "EVRY",
+      "One each RATE steps"
+     ],
+     [
+      "EUCL",
+      "HITS, spread over RATE steps"
+     ],
+     [
+      "TRNG",
+      "A loop that changes: CHNG, how often"
+     ],
+     [
+      "RAND",
+      "Some of its ports: ODDS, each one's chance"
+     ],
+     [
+      "SPIN",
+      "One port, then the next one round: WAY"
+     ]
+    ]
+   },
+   {
+    "title": "THE KEYS",
+    "rows": [
+     [
+      "White keys",
+      "To a column, 1 to 16"
+     ],
+     [
+      "Black keys",
+      "The first eight: to a row. Then the cell before, the next cell, hear this one"
+     ]
+    ]
+   }
+  ],
+  [
+   {
+    "title": "BUTTONS",
+    "rows": [
+     [
+      "SEL HOME SAVE ARP",
+      "Open or shut the top, left, bottom and right port, like arrow keys"
+     ],
+     [
+      "EDIT",
+      "Picks the cell up; again, puts it down"
+     ],
+     [
+      "LFO",
+      "On a cell: copies it. On open ground: pastes"
+     ],
+     [
+      "ENV",
+      "Where this lantern or court plays; again, back"
+     ],
+     [
+      "FX",
+      "Undo, eight changes. Held: redo"
+     ],
+     [
+      "SEQ",
+      "One step, while stopped"
+     ],
+     [
+      "OCT-, OCT+",
+      "The cell's notes an octave down or up"
+     ],
+     [
+      "GLO",
+      "CITY, SCALE, AIR, SHORE, then the map"
+     ],
+     [
+      "OCT+ held",
+      "Help: what the page is. Then turn a knob, or press a button or key, for what that does. Nothing changes until you let go"
+     ]
+    ]
+   },
+   {
+    "title": "ON CITY, SCALE AND AIR",
+    "rows": [
+     [
+      "SAVE",
+      "Keeps the map: in its place, or the first empty one"
+     ],
+     [
+      "REC",
+      "On CITY: tap the tempo"
+     ],
+     [
+      "SELECT",
+      "Another map. FX brings yours back"
+     ]
+    ]
+   },
+   {
+    "title": "SETTINGS",
+    "text": "Hold HOME. KNOB 1 picks a row, KNOB 2 changes it, OCT+ is the next value or goes in, OCT- goes back: @SETTINGS@. Tap SAVE to keep them."
+   }
+  ]
+ ],
+ "groups": [
+  [
+   "CELL",
+   [
+    "FOUNTAIN",
+    "GATE",
+    "LANTERN",
+    "COURT",
+    "BRIDGE",
+    "WELL"
+   ]
+  ],
+  [
+   "ENV",
+   [
+    "OUT"
+   ]
+  ],
+  [
+   "GLO",
+   [
+    "CITY",
+    "SCALE",
+    "AIR",
+    "SHORE"
+   ]
+  ]
+ ]
+}

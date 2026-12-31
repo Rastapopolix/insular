@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INSULAR cheat sheet</title>
+<meta name="description" content="INSULAR on two printed pages: the buttons, the keys, what SAVE and the held buttons do, and every page's four knobs.">
+<link rel="icon" href="../img/icon.svg">
+<!-- Made by tools/cheatsheet.py from the firmware's tables and tools/cheatsheet.json: change those, then run it. -->
+<style>
+@font-face { font-family: "Tessera Mono"; font-display: block; src: url("../tessera-mono.woff") format("woff"); }
+:root { --bg: #ece4d0; --ink: #643c08; --text: #1c1a14; --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: light; }
+* { box-sizing: border-box; }
+html { background: #b9b2a0; }
+body { margin: 0; color: var(--text); font: 10px/1.35 var(--body); -webkit-font-smoothing: antialiased; }
+a, h1, h2, h3, th, .bar button { color: var(--ink); }
+.bar { max-width: 210mm; margin: 16px auto; display: flex; justify-content: space-between; gap: 16px; font: 14px/1 var(--px); }
+.bar a, .bar button { font: inherit; border: 0; background: none; text-decoration: none; padding: 2px 3px; cursor: pointer; }
+.bar a:hover, .bar button:hover { background: var(--ink); color: var(--bg); }
+.sheet { width: 210mm; min-height: 287mm; margin: 0 auto 16px; padding: 11mm 12mm; background: var(--bg); display: flex; flex-direction: column; gap: 4mm; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; border-bottom: 2px solid var(--ink); padding-bottom: 2mm; }
+h1 { font: 26px/1 var(--px); margin: 0; letter-spacing: 1px; }
+header span { font: 11px/1.2 var(--px); text-align: right; }
+h2 { font: 13px/1 var(--px); margin: 0 0 1.5mm; letter-spacing: 1px; }
+h3 { font: 11px/1 var(--px); margin: 0 0 1mm; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+.col { display: flex; flex-direction: column; gap: 4mm; min-width: 0; }
+.box { border-top: 2px dotted var(--ink); padding-top: 2mm; }
+table { border-collapse: collapse; width: 100%; }
+th { font: 10px/1.35 var(--px); font-weight: 400; text-align: left; vertical-align: top; width: 27mm; padding: 0.6mm 3mm 0.6mm 0; }
+td { padding: 0.6mm 0; vertical-align: top; }
+tr + tr th, tr + tr td { border-top: 1px dotted rgba(28, 26, 20, 0.35); }
+p { margin: 0 0 1.5mm; }
+.btn { border-top: 2px dotted var(--ink); padding-top: 1.8mm; display: grid; grid-template-columns: 14mm 1fr; gap: 2mm; }
+.pgs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3mm 2.5mm; }
+.pg ol { margin: 0; padding: 0 0 0 3.6mm; font-size: 9px; }
+.pg p { font-size: 9px; margin: 0; }
+.says { columns: 2; column-gap: 7mm; }
+.says .pg { break-inside: avoid; border-top: 2px dotted var(--ink); padding: 1.8mm 0 3mm; }
+.says h3 { font-size: 13px; margin-bottom: 1.2mm; }
+.says h3 i { font-style: normal; color: var(--text); margin-right: 2mm; }
+.says b { font: 10px/1.2 var(--px); color: var(--ink); }
+.says .pg li { font-size: 9px; line-height: 1.3; margin-bottom: 0.4mm; }
+.btn > h2 { font-size: 11px; }
+.pg li::marker { font: 9px var(--px); }
+.foot { margin-top: auto; font-size: 9px; display: flex; justify-content: space-between; }
+@page { size: A4; margin: 0; }
+@media print {
+  html, .sheet { background: #fff; }
+  .bar { display: none; }
+  .sheet { margin: 0; break-after: page; height: 279mm; min-height: 0; padding: 9mm 12mm; }
+  .sheet:last-child { break-after: auto; }
+}
+@media screen and (max-width: 840px) {
+  .sheet { width: auto; min-height: 0; margin: 0 8px 16px; padding: 16px; }
+  body { font-size: 13px; }
+  th, .pg ol, .pg p { font-size: 12px; }
+  .cols { grid-template-columns: 1fr; }
+  .pgs { grid-template-columns: repeat(2, 1fr); }
+  .says { columns: 1; }
+  .says .pg li { font-size: 11px; }
+  .bar { margin: 16px 8px; }
+}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Pages"><a href="../">INSULAR</a><span><button type="button" onclick="print()">PRINT</button> <a href="../manual/">MANUAL</a></span></nav>
+<div class="sheet">
+<header><h1>INSULAR</h1><span>A CITY OF SIGNALS · CHEAT SHEET</span></header>
+<div class="cols">
+<div class="col"><div class="box"><h2>BUILD</h2>
+<table>
+<tr><th>PLAY</th><td>From the start, or stop</td></tr>
+<tr><th>GLO, SELECT</th><td>CITY: four starter maps, then your eight. EMPT is an empty one</td></tr>
+<tr><th>PRESETS</th><td>Across the map</td></tr>
+<tr><th>ALGORITHM</th><td>Down the map</td></tr>
+<tr><th>SELECT</th><td>The kind of cell</td></tr>
+<tr><th>REC</th><td>Places it, or takes it away</td></tr>
+</table></div>
+<div class="box"><h2>THE CELLS</h2>
+<table>
+<tr><th>FOUNTAIN</th><td>Sends signals from its open ports. A signal goes a square a step</td></tr>
+<tr><th>GATE</th><td>Passes a signal to its other open ports. Hit on a shut side, every port swaps</td></tr>
+<tr><th>LANTERN</th><td>Plays one note, and passes it on</td></tr>
+<tr><th>COURT</th><td>Up to eight notes, the next one each visit</td></tr>
+<tr><th>BRIDGE</th><td>Out of every other bridge on its NET</td></tr>
+<tr><th>WELL</th><td>Saves signals up, and pours when full</td></tr>
+</table></div>
+<div class="box"><h2>FOUNTAIN&#x27;S MODE</h2>
+<p>KNOB 3 picks it, KNOB 4 is its own.</p>
+<table>
+<tr><th>EVRY</th><td>One each RATE steps</td></tr>
+<tr><th>EUCL</th><td>HITS, spread over RATE steps</td></tr>
+<tr><th>TRNG</th><td>A loop that changes: CHNG, how often</td></tr>
+<tr><th>RAND</th><td>Some of its ports: ODDS, each one&#x27;s chance</td></tr>
+<tr><th>SPIN</th><td>One port, then the next one round: WAY</td></tr>
+</table></div>
+<div class="box"><h2>THE KEYS</h2>
+<table>
+<tr><th>White keys</th><td>To a column, 1 to 16</td></tr>
+<tr><th>Black keys</th><td>The first eight: to a row. Then the cell before, the next cell, hear this one</td></tr>
+</table></div></div>
+<div class="col"><div class="box"><h2>BUTTONS</h2>
+<table>
+<tr><th>SEL HOME SAVE ARP</th><td>Open or shut the top, left, bottom and right port, like arrow keys</td></tr>
+<tr><th>EDIT</th><td>Picks the cell up; again, puts it down</td></tr>
+<tr><th>LFO</th><td>On a cell: copies it. On open ground: pastes</td></tr>
+<tr><th>ENV</th><td>Where this lantern or court plays; again, back</td></tr>
+<tr><th>FX</th><td>Undo, eight changes. Held: redo</td></tr>
+<tr><th>SEQ</th><td>One step, while stopped</td></tr>
+<tr><th>OCT-, OCT+</th><td>The cell&#x27;s notes an octave down or up</td></tr>
+<tr><th>GLO</th><td>CITY, SCALE, AIR, SHORE, then the map</td></tr>
+<tr><th>OCT+ held</th><td>Help: what the page is. Then turn a knob, or press a button or key, for what that does. Nothing changes until you let go</td></tr>
+</table></div>
+<div class="box"><h2>ON CITY, SCALE AND AIR</h2>
+<table>
+<tr><th>SAVE</th><td>Keeps the map: in its place, or the first empty one</td></tr>
+<tr><th>REC</th><td>On CITY: tap the tempo</td></tr>
+<tr><th>SELECT</th><td>Another map. FX brings yours back</td></tr>
+</table></div>
+<div class="box"><h2>SETTINGS</h2>
+<p>Hold HOME. KNOB 1 picks a row, KNOB 2 changes it, OCT+ is the next value or goes in, OCT- goes back: COLOR · DAY OR NIGHT · KNOB ACCEL · LIGHTS · SCREEN OFF · IDLE · BATTERY · MIDI + CROW · FADERS · MONITOR · ABOUT · USB HOST · MIDI CLOCK OUT · MIDI SETS KEY · KEY CHANNEL · CROW CLOCK · CROW GLIDE · CROW 0 VOLTS · CROW IN 1 · CROW IN 2. Tap SAVE to keep them.</p>
+</div></div>
+</div>
+<div class="foot"><span>rastapopolix.github.io/insular/</span><span>GPL-3.0 · built on Tessera · 1/2</span></div>
+</div>
+<div class="sheet">
+<header><h1>THE PAGES</h1><span>KNOB 1 · 2 · 3 · 4</span></header>
+<div class="says"><div class="pg"><h3><i>CELL</i> FOUNTAIN</h3><ol><li value=1><b>RATE</b> STEPS BETWEEN SIGNALS. 16 IS A BAR.</li><li value=2><b>LATE</b> HOW MANY STEPS IN THE FIRST ONE GOES.</li><li value=3><b>MODE</b> EVERY RATE, EUCLID, TURING, RANDOM PORTS OR SPIN.</li><li value=4><b>THE MODE&#x27;S OWN</b> HITS, CHANGE, ODDS OR WAY. SEE FOUNTAIN&#x27;S MODE.</li></ol></div><div class="pg"><h3><i>CELL</i> GATE</h3><ol><li value=1><b>NORTH</b> OPENS OR SHUTS THE GATE&#x27;S TOP PORT. RIGHT OPENS IT.</li><li value=2><b>EAST</b> OPENS OR SHUTS THE GATE&#x27;S RIGHT PORT. RIGHT OPENS IT.</li><li value=3><b>SOUTH</b> OPENS OR SHUTS THE GATE&#x27;S BOTTOM PORT. RIGHT OPENS IT.</li><li value=4><b>WEST</b> OPENS OR SHUTS THE GATE&#x27;S LEFT PORT. RIGHT OPENS IT.</li></ol></div><div class="pg"><h3><i>CELL</i> LANTERN</h3><ol><li value=1><b>NOTE</b> ITS NOTE, FROM THE CITY&#x27;S SCALE.</li><li value=2><b>VELOCITY</b> HOW LOUD.</li><li value=3><b>RANGE</b> A NOTE AT RANDOM, UP TO THIS MANY SCALE STEPS OVER ITS OWN. 0: ALWAYS ITS OWN.</li><li value=4><b>VARY</b> UP TO HOW MUCH SOFTER, AT RANDOM, IN A HUNDRED. 0: ALWAYS AS VEL SAYS.</li></ol></div><div class="pg"><h3><i>CELL</i> COURT</h3><ol><li value=1><b>SIZE</b> HOW MANY NOTES, 1 TO 8.</li><li value=2><b>STEP</b> WHICH NOTE YOU ARE EDITING.</li><li value=3><b>NOTE</b> THAT ONE&#x27;S NOTE.</li><li value=4><b>WALK</b> THE ORDER: FORWARD, BACK, THERE AND BACK, RANDOM, ALL AT ONCE, OR DRUNK: TO A NEIGHBOUR OR NOT AT ALL.</li></ol></div><div class="pg"><h3><i>CELL</i> BRIDGE</h3><ol><li value=1><b>NET</b> WHICH BRIDGES IT JOINS: THOSE WITH THE SAME NUMBER.</li></ol></div><div class="pg"><h3><i>CELL</i> WELL</h3><ol><li value=1><b>FILL</b> HOW MANY SIGNALS FILL IT, 2 TO 16.</li><li value=2><b>POUR</b> HOW MANY IT LETS GO, ONE A STEP. NEVER MORE THAN IT TOOK.</li></ol></div>
+<div class="pg"><h3><i>ENV</i> OUT</h3><ol><li value=1><b>OUT</b> FM-1 IS INSULAR&#x27;S OWN SOUND. THE OTHERS PLAY ELSEWHERE INSTEAD. MIDI: ALL THE DEVICES, OR THE COMPUTER. THEN EACH ONE.</li><li value=2><b>WHERE THERE</b> THE MIDI CHANNEL, CROW&#x27;S OUTPUTS, OR THE VOICE. E: AN ENVELOPE, NOT A TRIGGER.</li><li value=3><b>LENGTH</b> HOW LONG A NOTE IS HELD, IN STEPS. FM, PLUCK, BELL AND DRUM FADE BY THEMSELVES.</li><li value=4><b>VELOCITY</b> HOW LOUD, OR HOW HIGH CROW&#x27;S ENVELOPE GOES.</li></ol></div>
+<div class="pg"><h3><i>GLO</i> CITY</h3><ol><li value=1><b>BPM</b> THE TEMPO. REC HERE TAPS IT. MIDI CLOCK COMING IN IS FOLLOWED INSTEAD.</li><li value=2><b>ROOT</b> THE KEY.</li><li value=3><b>SCALE</b> THE NOTES EVERY CELL PLAYS FROM. USER, THE LAST, IS YOUR OWN: THE KEYS PUT NOTES IN AND TAKE THEM OUT.</li><li value=4><b>ECHO</b> HOW MUCH ECHO, FOR THE FM-1&#x27;S OWN SOUND.</li></ol></div><div class="pg"><h3><i>GLO</i> SCALE</h3><ol><li value=1><b>GROUP</b> THE NEXT GROUP, FROM ITS FIRST SCALE.</li><li value=2><b>SCALE</b> ONE BY ONE. PAST THE END OF A GROUP, THE NEXT GROUP.</li></ol></div><div class="pg"><h3><i>GLO</i> AIR</h3><ol><li value=1><b>REVERB</b> HOW MUCH.</li><li value=2><b>TAIL</b> HOW LONG IT RINGS.</li><li value=3><b>SWING</b> 50 IS EVEN. UP, EVERY OTHER 16TH COMES LATER, TO 75. CLOCKS OUT STAY EVEN. NOT WHILE CROW IS THE CLOCK.</li></ol></div><div class="pg"><h3><i>GLO</i> SHORE</h3><p>no knobs</p></div></div>
+<div class="foot"><span>OCT+ held, then turn a knob: its card on the FM-1. </span><span>2/2</span></div>
+</div>
+</body>
+</html>
