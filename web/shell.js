@@ -106,12 +106,15 @@ export function fm1(root, o) {
   }
   const level = (k) => { k.hit.setAttribute("aria-valuemin", 0); k.hit.setAttribute("aria-valuemax", 100); k.hit.setAttribute("aria-valuenow", Math.round(master * 100)); };
   function bindKnob(k) {
-    let at = null, acc = 0, wheel = 0; const flip = o.down?.includes(k.role) ? -1 : 1;
-    k.hit.addEventListener("pointerdown", (e) => { e.preventDefault(); k.hit.setPointerCapture(e.pointerId); at = [e.clientX, e.clientY]; acc = 0; k.drag = true; k.g.classList.add("held"); });
+    let at = null, acc = 0, wheel = 0, was = 0, v = 0; const flip = o.down?.includes(k.role) ? -1 : 1;
+    k.hit.addEventListener("pointerdown", (e) => { e.preventDefault(); k.hit.setPointerCapture(e.pointerId); at = [e.clientX, e.clientY]; acc = v = 0; was = e.timeStamp; k.drag = true; k.g.classList.add("held"); });
     k.hit.addEventListener("pointermove", (e) => {
       if (!at) return;
-      const dx = e.clientX - at[0], dy = (at[1] - e.clientY) * flip; acc += Math.abs(dx) > Math.abs(dy) ? dx : dy; at = [e.clientX, e.clientY];
-      const step = k.role < 0 ? 3 : 8, n = Math.trunc(acc / step); if (n) { acc -= n * step; turn(k.role, n); }
+      const dx = e.clientX - at[0], dy = (at[1] - e.clientY) * flip, d = Math.abs(dx) > Math.abs(dy) ? dx : dy; at = [e.clientX, e.clientY];
+      /* the mouse: a detent every 3 px, and up to 2.5 times as many in a quick drag, so a long range is a hand's width (Theo, 2026-12-31); Shift: every 8, fine. A finger: every 8 */
+      const fine = e.shiftKey || e.pointerType === "touch"; v += (Math.abs(d) / Math.max(4, e.timeStamp - was) - v) * .3; was = e.timeStamp;
+      acc += k.role < 0 ? d / (fine ? 3 : 2) : fine ? d / 8 : d / 3 * (1 + 1.5 * Math.max(0, Math.min(1, (v - .25) / .75)));   /* v: px a ms */
+      const n = Math.trunc(acc); if (n) { acc -= n; turn(k.role, n); }
     });
     for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) k.hit.addEventListener(t, () => { at = null; k.drag = false; k.g.classList.remove("held"); });
     k.hit.addEventListener("wheel", (e) => {
