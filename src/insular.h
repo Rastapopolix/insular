@@ -27,17 +27,23 @@ typedef struct {
     uint8_t rate, late;                                        /* FOUNT: every RATE steps, LATE steps in */
     uint8_t note[NNOTE], vel;                                  /* BELL: note[0]; COURT: all. Scale degrees */
     uint8_t size, walk, at, dir;                               /* COURT: notes used, order, next one, PEND's way */
-    uint8_t net;                                               /* TUNNEL. A BELL or a COURT with out on MIDI: 1 all of the devices, 2-5 the one at port 1-4 (cell_dev) */
+    uint8_t net;                                               /* TUNNEL. A BELL or a COURT with out on MIDI: 1 all of the devices, 2-5 the one at port 1-4 (cell_dev). A BELL: 8 more with CARGO on (cell_cargo); an Insular from before it plays that one as ever */
     uint8_t out, och, len;                                     /* BELL, COURT: where they play (out.h), how long in steps */
 } cell_t;
-typedef struct { uint8_t x, y, h, fresh; } sig_t;              /* h: N_ E_ S_ W_; fresh: born for this step, stands still */
+typedef struct { uint8_t x, y, h, fresh : 1, load : 7; } sig_t;   /* h: N_ E_ S_ W_; fresh: born for this step, stands still; load: what it carries, 0 nothing, else a scale degree + 1 */
 typedef struct {                                               /* what a project saves */
     uint8_t ver, bpm, root, scale, echo, home, ink, mclk;              /* home: the starter map it began as; mclk: MIDI clock out */
     uint8_t cclk, cin;                                         /* crow: the output that clocks (0 none); input 1 is the clock */
     uint8_t verb, tail;                                        /* the reverb's level, 0 .. 100; its length + 1 (0: TAIL_0) */
     uint8_t swing;                                             /* 0 .. 25: every other 16th so much of the two later */
     cell_t c[NCELL];
+    uint8_t tide, deep;                                        /* the sea: TD_; how many squares in from every edge it comes at high water, 1 .. 3 (0: DEEP_0). After the cells, so the image the web editor sends (link.c) only grows into its last chunk's empty bytes, and an older one's zeros are no tide */
 } map_t;
+enum { TD_OFF, TD_16, TD_32, TD_COUNT };                       /* bars from low water to low water. FIXED: only add to the end (saved) */
+#define DEEP_0 2
+#define DEEP_MAX 3
+static inline int map_deep(const map_t *m) { return m->deep >= 1 && m->deep <= DEEP_MAX ? m->deep : DEEP_0; }
+static inline int from_edge(int i) { const int x = i % GW, y = i / GW, a = x < GW - 1 - x ? x : GW - 1 - x, b = y < GH - 1 - y ? y : GH - 1 - y; return a < b ? a : b; }   /* squares between this one and the nearest edge */
 typedef void (*note_fn)(int cell, int type, int midi, int vel);
 #define TAIL_0 50
 static inline int map_tail(const map_t *m) { return m->tail ? m->tail - 1 : TAIL_0; }
@@ -45,7 +51,10 @@ extern map_t M;
 extern sig_t sig[NSIG];
 extern uint32_t nsig, gen;
 static inline int back(int h) { return h == N_ ? S_ : h == S_ ? N_ : h == E_ ? W_ : E_; }
-static inline int cell_dev(const cell_t *c) { return c->net >= 1 && c->net <= 5 ? c->net - 1 : 0; }
+static inline int cell_cargo(const cell_t *c) { return c->type == T_BELL && c->net > 8; }
+static inline int cell_dev(const cell_t *c) { const int n = cell_cargo(c) ? c->net - 8 : c->net; return n >= 1 && n <= 5 ? n - 1 : 0; }
+static inline void cell_dev_to(cell_t *c, int dev) { c->net = (uint8_t)(dev + 1 + (cell_cargo(c) ? 8 : 0)); }
+static inline void cell_cargo_to(cell_t *c, int on) { c->net = (uint8_t)(cell_dev(c) + 1 + (on ? 8 : 0)); }
 static inline int fount_(const cell_t *c) { return c->net >= 1 && c->net <= F_COUNT ? c->net - 1 : F_EVERY; }
 /* what opens a DOOR: anything; a note, C to B, on SHORE's keys or by MIDI; a pulse at crow's input 1 or 2 (while that input is on DOOR) */
 enum { DK_ANY = 1, DK_C, DK_IN1 = DK_C + 12, DK_IN2 };
@@ -59,6 +68,8 @@ void fount_fit(cell_t *c);                                     /* a FOUNT's or a
 void map_clear(void);
 void cell_init(cell_t *c, int type);
 void eng_rewind(void);
+int eng_tide(uint32_t step);                                   /* how many squares in from the edges are under water at that step since PLAY */
+int eng_sea(void);                                             /* the same at the step that sounded last, for the screen */
 void eng_step(note_fn out);                                    /* one beat of the map */
 int note_midi(int degree);
 void bell_note(const cell_t *c, int *midi, int *vel);          /* a BELL's, by its chance */

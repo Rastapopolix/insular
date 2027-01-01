@@ -161,8 +161,29 @@ static void sh_land(int a, int b, int y)                       /* an island from
         for (j = 0; j < h; j++) px(x, y - 1 - j, j == h - 1 || (x + j & 1) ? DIM : BG);
     }
 }
+/* TIDE, seen from here: what is under water stands sunk in it to its roof, faint; the sea has come up over the land's edge, a dot for each square
+ * it is in on the map, and its waves reach further out, and run on as the city plays */
+static void sh_flood(int sea, const int *lo, const int *hi)
+{
+    int i, x, y, half; const int run = (int)(gen >> 1);
+    for (i = 0; i < NCELL; i++) if (M.c[i].type && from_edge(i) < sea) {
+        const int base = i / GW >= GH / 2 ? SH_NEAR : SH_FAR; x = 4 + i % GW * 7 - 2; x = x < 0 ? 0 : x > 108 ? 108 : x;
+        if (M.c[i].type == T_TUNNEL) sh_arch(x - 7, base - 8, 1, FAINT); else if (M.c[i].type != T_COURT) sh_bits(sh_pic(M.c[i].type), 10, x, base - 7, 1, 0, FAINT);
+        fill(x - 7, base - sea, 25, 14, BG);
+    }
+    for (half = 0; half < 2; half++) {
+        const int base = half ? SH_NEAR : SH_FAR;
+        if (half && hi[1] < 0) continue;                       /* (no near shore) */
+        for (x = half ? lo[1] - 2 : 0; x < (half ? hi[1] + 2 : 120); x++) {
+            for (y = base - sea; y <= base; y++) px(x, y, BG);
+            px(x, base - sea, INK);
+            for (y = 0; y <= sea * 2; y++) if (((x + (y & 1 ? run : -run) + y * 3) & 7) < 4 - y / 3) px(x, base - sea + 2 + y * 2, y < 3 ? DIM : FAINT);
+        }
+    }
+}
 static void shore(int phase256)
 {
+    const int sea = eng_sea(), hollow = cargo_on();
     static const char *const BOAT[4] = {"...#..", ".###..", "######", ".####."};
     uint32_t s = 0x2545F491u + (uint32_t)map_no * 40503u;
     int i, j, k, x, y, lo[2] = {16, 16}, hi[2] = {-1, -1}, half, base, pine, stars = 14 - (int)(nsig > 9 ? 9 : nsig);
@@ -195,10 +216,12 @@ static void shore(int phase256)
         base = half ? SH_NEAR : SH_FAR; sh_bits(PIC_PINE, 10, pine, base - 13, 1, 1, BG); sh_bits(PIC_PINE, 10, pine, base - 13, 1, 0, DIM);
         sh_mirror(PIC_PINE, pine, base);
     }
+    if (sea) sh_flood(sea, lo, hi);
     for (i = 0; i < NCELL; i++) {                              /* (the rows from the back, so a nearer cell stands in front) */
         const cell_t *c = &M.c[i];
         if (!c->type) continue;
         half = i / GW >= GH / 2; base = half ? SH_NEAR : SH_FAR; x = 4 + i % GW * 7 - 2; x = x < 0 ? 0 : x > 108 ? 108 : x;
+        if (from_edge(i) < sea) continue;                      /* (sh_sunk has drawn it) */
         if (c->type == T_FOUNT) sh_bits(WATER[sh_lit[i] > 0], 8, x, base - 13, 1, 1, BG);
         if (c->type != T_COURT && c->type != T_TUNNEL) sh_bits(sh_pic(c->type), 10, x, base - 13, 1, 1, BG);   /* (clear of what is behind) */
         if (c->type == T_COURT) fill(x - 1, base - 15, 13, 12, BG);
@@ -214,7 +237,7 @@ static void shore(int phase256)
             fill(x - 4, y - 3, 8, 6, BG);
             for (j = 0; j < 4; j++) for (k = 0; k < 6; k++) if (BOAT[j][k] == '#') px(x - 3 + k, y - 2 + j, INK);
             px(x - 1, y + 3, DIM); px(x + 1, y + 4, DIM);
-        } else { y = v >= 4 * 256 ? SH_NEAR : SH_FAR; fill(x - 2, y - 5, 5, 5, BG); fill(x - 1, y - 4, 3, 3, INK); }
+        } else { y = v >= 4 * 256 ? SH_NEAR : SH_FAR; fill(x - 2, y - 5, 5, 5, BG); fill(x - 1, y - 4, 3, 3, INK); if (sig[i].load && hollow) px(x, y - 3, BG); }
     }
     if (sh_quiet < SH_FISH + SH_LEAP + SH_SPLASH) sh_quiet++;
     sh_fish();

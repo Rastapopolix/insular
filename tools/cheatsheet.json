@@ -48,7 +48,7 @@
      ],
      [
       "LANTERN",
-      "Plays one note, and passes it on"
+      "Plays one note, and passes it on. CARGO: the note a court loaded the signal with"
      ],
      [
       "COURT",
@@ -130,7 +130,7 @@
      ],
      [
       "ENV",
-      "Where this lantern or court plays; again, back"
+      "Where this lantern or court plays. Again, on a lantern: CARGO"
      ],
      [
       "FX",
@@ -168,6 +168,20 @@
      [
       "SELECT",
       "Another map. FX brings yours back"
+     ]
+    ]
+   },
+   {
+    "title": "ON SHORE",
+    "text": "The sea over the map's edges. Under water, nothing plays.",
+    "rows": [
+     [
+      "TIDE",
+      "KNOB 1: 16 or 32 bars, low water to low water"
+     ],
+     [
+      "DEEP",
+      "KNOB 2: squares in from the edge, 1 to 3"
      ]
     ]
    },
@@ -214,7 +228,8 @@
   [
    "ENV",
    [
-    "OUT"
+    "OUT",
+    "CARGO"
    ]
   ],
   [

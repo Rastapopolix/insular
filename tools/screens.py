@@ -33,6 +33,8 @@ int main(int argc,char**argv){(void)argv;day=argc>1;   /* a second run, "day": t
  ui_map(0);for(int k=0;k<4;k++)ui_btn(B_GLO,1);ui_btn(B_PLAY,1);go(30200);for(ui_look=9;ui_look<13;ui_look++){char n[20];sprintf(n,"shore-%d",ui_look);shot(n);}ui_look=0;shot("screen-shore");
  ui_btn(B_PLAY,1);go(20);ui_map(0);ui_btn(B_GLO,1);ui_btn(B_GLO,1);ui_goto(2*16);ui_enc(K_3,5);ui_enc(K_4,3);calm();shot("screen-door");
  if(playing){ui_btn(B_PLAY,1);go(20);}ui_map(0);{extern uint8_t ui_test_page(void);static const uint8_t PL[7]={1,2,1,3,2,3,1},BR[7]={2,3,2,3,2,4,1};int k;for(k=1;k<=3;k++)if(!sv_used(k)){ui_map(k-1);sv_put(k,&M,1);}for(k=0;k<9&&ui_test_page()!=6;k++)ui_btn(B_GLO,1);for(k=0;k<7;k++)ch_rows[k]=(uint8_t)(PL[k]|BR[k]<<4);calm();ui_enc(K_4,1);ui_enc(K_1,3);ui_btn(B_PLAY,1);go(24000);calm();shot("screen-chain");ui_btn(B_PLAY,1);go(20);}
+ ui_enc(K_4,-1);ui_btn(B_GLO,1);ui_map(1);calm();ui_goto(3*16+7);M.tide=TD_16;M.deep=2;ui_btn(B_PLAY,1);go(17600);shot("screen-tide");ui_btn(B_PLAY,1);go(20);
+ ui_map(0);calm();ui_goto(2*16+11);cell_cargo_to(&M.c[2*16+11],1);ui_btn(B_ENV,1);ui_btn(B_ENV,1);calm();ui_btn(B_PLAY,1);go(1400);shot("screen-cargo");
  return 0;}
 '''
 (B / "screens.c").write_text(C)

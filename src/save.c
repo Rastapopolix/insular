@@ -21,15 +21,17 @@
 #define SV_TAIL 32u                                            /* the FM-1's own settings, at the end (sv_tail) */
 #define SV_LINKS 64u                                            /* before it: the ports and the faders (sv_links) */
 #define AT(f) (uint8_t)__builtin_offsetof(cell_t, f)
-#define MAT(f) (uint8_t)__builtin_offsetof(map_t, f)
-static const uint8_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail), MAT(swing)};
+#define MAT(f) (uint16_t)__builtin_offsetof(map_t, f)
+static const uint16_t HEAD_[] = {MAT(bpm), MAT(root), MAT(scale), MAT(echo), MAT(home), MAT(ink), MAT(mclk), MAT(cclk), MAT(cin), MAT(verb), MAT(tail), MAT(swing), MAT(tide), MAT(deep)};
+#define NHEAD (sizeof HEAD_ / sizeof *HEAD_)
+#define NHEAD_0 12u                                            /* without a tide the head is as long as it was before there was one, and so is the map */
 #define NOTE8 AT(note), AT(note) + 1, AT(note) + 2, AT(note) + 3, AT(note) + 4, AT(note) + 5, AT(note) + 6, AT(note) + 7
 static const uint8_t USES[T_COUNT][15] = {                     /* what each cell keeps: places in cell_t */
     {0}, {AT(rate), AT(late), AT(net), AT(vel), NOTE8}, {AT(walk)}, {AT(note), AT(vel), AT(out), AT(och), AT(len), AT(late), AT(walk), AT(net)},
     {NOTE8, AT(vel), AT(size), AT(walk), AT(out), AT(och), AT(len), AT(net)}, {AT(net)}, {AT(rate), AT(late)}};
 static const uint8_t NUSE[T_COUNT] = {0, 12, 1, 8, 15, 1, 2};
 static uint32_t keeps(const cell_t *c) { if (c->type == T_BELL) return c->net > 1 ? 8u : c->late || c->walk ? 7u : 5u; if (c->type == T_COURT) return c->net > 1 ? 15u : 14u; if (c->type == T_GATE) return c->walk ? 1u : 0u; return c->type != T_FOUNT || fount_(c) == F_TURING ? NUSE[c->type] : fount_(c) ? 4u : 2u; }   /* (a plain fountain, gate or lantern as ever) */
-#define REC_MAX (1u + sizeof HEAD_ + NCELL * 18u)
+#define REC_MAX (1u + NHEAD + NCELL * 18u)
 _Static_assert(REC_MAX <= SV_ROOM - 32u, "a full map of courts fits, the tail beside it");
 _Static_assert(T_COUNT <= 16, "a type in four bits");
 static uint8_t im[SV_LEN] INS_POOL, rec[REC_MAX] INS_POOL;
@@ -44,15 +46,16 @@ static uint32_t r16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] <
 static void w16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static uint32_t r32(const uint8_t *p) { return r16(p) | r16(p + 2) << 16; }
 static void w32(uint8_t *p, uint32_t v) { w16(p, v); w16(p + 2, v >> 16); }
-static uint32_t crc(void)
+static uint32_t crc_(const uint8_t *b)
 {
     uint32_t c = 0xFFFFFFFFu, i, j;
     for (i = 0; i < SV_LEN; i++) {
-        c ^= i >= 8u && i < 12u ? 0u : im[i];
+        c ^= i >= 8u && i < 12u ? 0u : b[i];
         for (j = 0; j < 8u; j++) c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
     }
     return ~c;
 }
+static uint32_t crc(void) { return crc_(im); }
 static uint32_t len_(int n) { return r16(im + 14 + 2 * n); }   /* place n, 1 .. SV_N */
 static uint32_t at_(int n) { uint32_t a = SV_MAPS; int i; for (i = 1; i < n; i++) a += len_(i); return a; }
 static void none(void) { uint32_t i; for (i = 0; i <= SV_N; i++) ed_n[i] = 0; ed_all = 0; for (i = 0; i < SV_LEN; i++) im[i] = i < SV_MAPS ? 0u : 0xFFu; }
@@ -76,9 +79,10 @@ static uint32_t pack_n;
 static uint32_t pack(const map_t *m)                           /* into rec, pack_n bytes; 0: no cells */
 {
     const uint8_t *b = (const uint8_t *)m;
+    const uint32_t head = m->tide || m->deep ? NHEAD : NHEAD_0;
     uint32_t i, k, n = 0, cells = 0;
-    rec[n++] = (uint8_t)sizeof HEAD_;
-    for (k = 0; k < sizeof HEAD_; k++) rec[n++] = b[HEAD_[k]];
+    rec[n++] = (uint8_t)head;
+    for (k = 0; k < head; k++) rec[n++] = b[HEAD_[k]];
     for (i = 0; i < NCELL; i++) {
         const cell_t *c = &m->c[i];
         if (!c->type || c->type >= T_COUNT) continue;
@@ -98,7 +102,7 @@ static int unpack(const uint8_t *p, uint32_t len, map_t *m)
     for (i = 0; i < NCELL; i++) cell_init(&m->c[i], T_NONE);
     h = *p++;
     if (h > (uint32_t)(e - p)) return 0;
-    for (k = 0; k < h && k < sizeof HEAD_; k++) ((uint8_t *)m)[HEAD_[k]] = p[k];
+    for (k = 0; k < h && k < NHEAD; k++) ((uint8_t *)m)[HEAD_[k]] = p[k];
     for (p += h; e - p >= 3; p += k) {
         uint32_t at = p[0], t = p[1] >> 4, ports = p[1] & 15u;
         k = p[2]; p += 3;
@@ -195,6 +199,16 @@ int sv_links_in(uint8_t *b, uint32_t n)                        /* 1: they are th
     for (i = 0; i < n; i++) b[i] = t[3u + i];
     return 1;
 }
+/* the backup's (link.c): is b, SV_LEN bytes, a sector of Insular's, whole, that this one reads? if not, is there something else in it? */
+int sv_sound(const uint8_t *b)
+{
+    uint32_t n = SV_MAPS; int i;
+    if (r32(b) != SV_MAGIC || b[12] != SV_VER || r32(b + 8) != crc_(b)) return 0;
+    for (i = 1; i <= SV_N; i++) n += r16(b + 14 + 2 * i);
+    return n <= SV_LEN;
+}
+int sv_there(void) { return state == ST_NONE ? -1 : state == ST_OTHER || state == ST_NEWER; }   /* -1: no flash; 1: something in the sector that isn't ours to write over */
+int sv_blank(const uint8_t *b) { uint32_t i; for (i = 1; i < SV_LEN && b[i] == b[0]; i++) {} return i == SV_LEN && (!b[0] || b[0] == 0xFFu); }
 int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
 {
     if (state != ST_OURS) return 0;

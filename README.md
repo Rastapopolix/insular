@@ -42,6 +42,9 @@ ENV on a LANTERN or COURT: where it plays.
 | JF | ANY, 1-6 | `ii.jf.play_voice`, synth mode; let go after LEN |
 | W/ | ANY, 1-4 | `ii.wsyn.play_voice`, AR mode |
 
+ENV again on a LANTERN is CARGO (off): it plays the note the signal carries, and empties it. A COURT loads each signal with the note it played (`sig_t.load`,
+a scale degree). Saved in the lantern's `net`, 8 over its device.
+
 OCT+ held is help (`src/help.c`): the page or cell, then whatever is touched, which does nothing meanwhile. Tapped, it is the octave.
 
 HOME held, the settings (`src/menu.c`): COLOR and DAY OR NIGHT (`src/look.c`), USB HOST (the USB-C port as host, for crow; off at every
@@ -57,7 +60,7 @@ starter maps to them. While PLAY runs, the write waits until 1.5 s after a stop.
 They are at `0xF9000`, with room for 3,808 bytes in all: a usual map takes 60 to 400, a full one of courts 2,186.
 **Other firmwares keep things in that sector too:** Reel its presets 5-7 and settings, Tessera MIDI one of project 4's two
 copies (it can be the newest). So do Achuma, Carpincho and Ferric. Each overwrites the others'. Insular asks before it writes over data it doesn't know.
-There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
+The whole sector goes out and back over SysEx, for the install page (`src/link.c`, commands 04 to 06; the editor's are 01 to 03). There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
 ## Chain
 GLO five times: the saved maps in an order, 16 rows, each a map and its bars (1 to 64); LOOP, ONCE or OFF. White keys 1 to 8 fill the rows, REC adds
@@ -68,7 +71,8 @@ beside the settings, so it takes no room from the maps. An older Insular still r
 ## SHORE
 GLO four times: the same city from the water, to watch. The map's upper half is the far shore, its lower half the
 near one; a signal walks along its shore and crosses between them by boat. Tessera's moon crosses the
-sky in 32 bars, on paper its sun; PLAY starts it again. The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
+sky in 32 bars, on paper its sun; PLAY starts it again. KNOB 1, TIDE: the sea comes in over the map's edges and goes out again in 16 or 32 bars, KNOB 2 how DEEP (`eng_tide`,
+by the step count alone). The pine grows where nothing is built. After 30 seconds without a note, a fish jumps.
 
 ## Files
 `src/engine.c` the map; `src/out.c` the outputs; `src/run.c` PLAY and the clock; `src/save.c` the saved maps and settings; `src/ui.c` panel and screen; `src/chain.c` the chain; `src/shore.c` the
