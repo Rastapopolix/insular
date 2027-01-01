@@ -60,6 +60,7 @@ jobs:
       - run: web/build.sh
       - run: node tests/link_test.mjs
       - run: node tests/midirec_test.mjs
+      - run: node tests/safe_test.mjs
       - run: node tests/street_test.mjs
       - uses: actions/upload-artifact@v4
         with:
