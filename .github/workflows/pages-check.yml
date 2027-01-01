@@ -1,0 +1,49 @@
+name: Pages check
+
+# After each Device build on main: is the live site (its build.json) main's newest commit? If not, and that commit's
+# own pages job was cancelled or failed (merges close together can cancel it in the queue), run it again. Its finish
+# starts this again, which then finds the site up to date and stops (three tries at most). As Rinse's, except that a
+# failed deploy runs the whole build again: on its own the job would leave a second github-pages artifact in the same
+# run, which deploy-pages refuses.
+on:
+  workflow_run:
+    workflows: ["Device build and site"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  pages: read
+
+concurrency: pages-check
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: The site against main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -e
+          head=$(gh api "repos/$R/commits/main" --jq .sha)
+          url=$(gh api "repos/$R/pages" --jq .html_url 2>/dev/null || true)
+          case "$url" in http*) ;; *) url="https://$(echo "${R%%/*}" | tr A-Z a-z).github.io/${R#*/}/" ;; esac
+          live=$(curl -fsSL "${url%/}/build.json?$(date +%s)" | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' || true)
+          echo "main $head, live ${live:-unknown}"
+          [ "$live" = "$head" ] && { echo "up to date"; exit 0; }
+          run=$(gh api "repos/$R/actions/workflows/build.yml/runs?branch=main&head_sha=$head&per_page=1" --jq '.workflow_runs[0].id // empty')
+          [ -n "$run" ] || { echo "no Device build for $head yet"; exit 0; }
+          [ "$(gh api "repos/$R/actions/runs/$run" --jq .status)" = completed ] || { echo "its build is still running: it will deploy"; exit 0; }
+          tries=$(gh api "repos/$R/actions/runs/$run" --jq .run_attempt)
+          [ "$tries" -lt 3 ] || { echo "::warning::the site is behind main, and run $run has been tried $tries times: look at it"; exit 0; }
+          job=$(gh api "repos/$R/actions/runs/$run/jobs?filter=latest" --jq '.jobs[] | select(.name=="pages") | "\(.id) \(.conclusion)"')
+          echo "pages job: $job"
+          case "$job" in
+            *" cancelled") gh api -X POST "repos/$R/actions/jobs/${job%% *}/rerun" && echo "ran the job again" ;;
+            *" failure") gh api -X POST "repos/$R/actions/runs/$run/rerun" && echo "ran the build again" ;;
+            *) echo "nothing to run again: look at run $run" ;;
+          esac
