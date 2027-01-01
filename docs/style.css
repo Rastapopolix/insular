@@ -60,6 +60,8 @@ footer { border-top: 2px dotted var(--dim); padding: 32px 0 64px; font-size: 13p
 :root.day img[src$="/screen-city.png"]:not([data-own]) { content: url("img/screen-city-day.png"); }
 :root.day img[src$="/screen-setup.png"]:not([data-own]) { content: url("img/screen-setup-day.png"); }
 :root.day img[src$="/screen-shore.png"]:not([data-own]) { content: url("img/screen-shore-day.png"); }
+:root.day img[src$="/screen-tide.png"]:not([data-own]) { content: url("img/screen-tide-day.png"); }
+:root.day img[src$="/screen-cargo.png"]:not([data-own]) { content: url("img/screen-cargo-day.png"); }
 :root.day img[src$="/mark.png"] { content: url("img/mark-day.png"); }
 @media (max-width: 600px) { .wrap { padding: 0 16px; } h1 { font-size: 40px; } section { padding: 40px 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
