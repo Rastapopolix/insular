@@ -21,7 +21,8 @@ void syn_off(void), syn_let(void);
 static char cq[CQ] INS_POOL;
 static volatile uint32_t cqw, cqr;
 uint8_t crow_here;
-static struct { int32_t left; uint8_t kind, ch, note; } off_[NOFF];   /* kind O_MIDI: ch, its port << 4, note; O_JF: ch the voice; 0 free */
+static struct { int32_t left; uint8_t kind, ch, note, lv; } off_[NOFF];   /* kind O_MIDI: ch, its port << 4, note; O_JF: ch the voice, lv its level if JF is still to be told; 0 free */
+static int32_t jf_rest;                                        /* JF rings its voices as it goes into mode(1), and crow gives a call up after two tries: 0.3 s to itself, then those still held */
 static uint8_t use_, was_here;                                 /* what crow was set up for: 1 crow, 2 JF, 4 W/ */
 static uint8_t act_kind[4]; static uint16_t act_ms[4]; static uint8_t act_v[4];   /* each output's action, as crow has it */
 static int32_t ii_left; static uint32_t ii_t;
@@ -35,7 +36,7 @@ static int in_mode(int n) { if (as_in[n] == IN_DOOR) { run_crow_door(n); return 
 void out_boot(void)
 {
     int i;
-    cqw = cqr = 0; use_ = was_here = 0; ii_left = II_MAX; ii_t = scan_t = 0; jf_at = ws_at = 0; lnn = 0; glide_at[0] = glide_at[1] = as_in[0] = as_in[1] = 0;
+    jf_rest = 0; cqw = cqr = 0; use_ = was_here = 0; ii_left = II_MAX; ii_t = scan_t = 0; jf_at = ws_at = 0; lnn = 0; glide_at[0] = glide_at[1] = as_in[0] = as_in[1] = 0;
     for (i = 0; i < NOFF; i++) off_[i].kind = 0;
     for (i = 0; i < 4; i++) act_kind[i] = 0;
 }
@@ -81,7 +82,10 @@ static void let_go(int i)
 {
     char b[48];
     if (off_[i].kind == O_MIDI) midi3(0x80u | (off_[i].ch & 15u), off_[i].note, 0, port_(off_[i].ch >> 4));
-    if (off_[i].kind == O_JF && crow_here) (void)line_(b, s_(u_(s_(b, "ii.jf.play_voice("), off_[i].ch), ",0,0)"));
+    if (off_[i].kind == O_JF && crow_here && !off_[i].lv) {     /* (at its own pitch: at 0 V its tail would jump to C3) */
+        char *d = u_(s_(b, "ii.jf.play_voice("), off_[i].ch);
+        *d++ = ','; (void)line_(b, s_(v_(d, volts_(off_[i].note, 48)), ",0)"));
+    }
     off_[i].kind = 0;
 }
 static void hold(int kind, int ch, int note, uint32_t ms)
@@ -92,7 +96,7 @@ static void hold(int kind, int ch, int note, uint32_t ms)
         if (off_[i].left < off_[at].left) at = i;
     }
     if (off_[at].kind) let_go(at);
-    off_[at].kind = (uint8_t)kind; off_[at].ch = (uint8_t)ch; off_[at].note = (uint8_t)note; off_[at].left = (int32_t)(ms * 256u);
+    off_[at].kind = (uint8_t)kind; off_[at].ch = (uint8_t)ch; off_[at].note = (uint8_t)note; off_[at].lv = 0; off_[at].left = (int32_t)(ms * 256u);
 }
 static int held(int kind, int ch, int note)                    /* the place of a note still sounding; -1 */
 {
@@ -145,7 +149,10 @@ static void setup(void)                                        /* crow as the ma
         for (i = 0; i < 4u; i++) act_kind[i] = 0;
         jf_at = ws_at = 0; glide_at[0] = glide_at[1] = as_in[0] = as_in[1] = 0;
     }
-    if ((w ^ use_) & 2u) (void)line_(b, s_(b, w & 2u ? "ii.pullup(true) ii.jf.mode(1)" : "ii.jf.play_voice(0,0,0) ii.jf.mode(0)"));
+    if ((w ^ use_) & 2u) {
+        jf_rest = w & 2u ? 300 * 256 : 0;
+        (void)line_(b, s_(b, w & 2u ? "ii.pullup(true) ii.jf.mode(1)" : "ii.jf.play_voice(0,0,0) ii.jf.mode(0)"));
+    }
     if (w & ~use_ & 4u) (void)line_(b, s_(b, "ii.pullup(true) ii.wsyn.ar_mode(1)"));
     for (i = 0; i < 2u; i++) {
         static const char *const IN[INS_IN] = {"'none')", "'change',1,0.1,'rising')", "'stream',0.05)", "'change',1,0.1,'rising')", "'change',1,0.1,'rising')"};
@@ -209,8 +216,10 @@ void out_note(int cell, int type, int midi, int vel)
             v = (jf_at + (i < 6 ? i : 0)) % 6 + 1; jf_at = (uint8_t)(v % 6);
         }
         if ((i = held(O_JF, v, 0)) >= 0) off_[i].kind = 0;     /* (struck again: no need to let it go) */
-        ii_play("ii.jf", v, midi, lv);
+        const int late = jf_rest > 0 || !(use_ & 2u);
+        if (!late) ii_play("ii.jf", v, midi, lv);
         hold(O_JF, v, midi, ms);
+        if (late && (i = held(O_JF, v, 0)) >= 0) off_[i].lv = (uint8_t)(lv ? lv : 1u);
     } else if (c->out == O_WS) {
         v = c->och;
         if (v < 1 || v > 4) { v = ws_at + 1; ws_at = (uint8_t)((ws_at + 1) & 3); }
@@ -222,6 +231,8 @@ void out_tick(uint32_t ms8)
 {
     int i;
     for (i = 0; i < NOFF; i++) if (off_[i].kind && (off_[i].left -= (int32_t)ms8) <= 0) let_go(i);
+    if (jf_rest > 0 && (jf_rest -= (int32_t)ms8) <= 0)
+        for (i = 0; i < NOFF; i++) if (off_[i].kind == O_JF && off_[i].lv) { if (crow_here) ii_play("ii.jf", off_[i].ch, off_[i].note, off_[i].lv); off_[i].lv = 0; }
     ii_t += ms8; if (ii_t >= 5u * 256u) { ii_t = 0; if (ii_left < II_MAX) ii_left++; }
     scan_t += ms8; if (scan_t >= 20u * 256u || (crow_here && !was_here)) { scan_t = 0; setup(); }
 }
