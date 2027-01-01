@@ -221,6 +221,8 @@ void ui_boot(void)                                             /* power-on: the 
     if (sv_last() && load(sv_last(), 0)) { slot_ = sv_last(); say_map(slot_, ""); }
 }
 
+void ui_restored(void) { ui_boot(); boot_n = 0; say("SAVE RESTORED"); }   /* the sector was put back (link.c): as at power-on, with what is in it now */
+
 /* ---- actions ---- */
 /* the first cell a signal leaving (i) by h would meet; -1 none */
 static int sees(int i, int h)

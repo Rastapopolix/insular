@@ -46,15 +46,16 @@ static uint32_t r16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] <
 static void w16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static uint32_t r32(const uint8_t *p) { return r16(p) | r16(p + 2) << 16; }
 static void w32(uint8_t *p, uint32_t v) { w16(p, v); w16(p + 2, v >> 16); }
-static uint32_t crc(void)
+static uint32_t crc_(const uint8_t *b)
 {
     uint32_t c = 0xFFFFFFFFu, i, j;
     for (i = 0; i < SV_LEN; i++) {
-        c ^= i >= 8u && i < 12u ? 0u : im[i];
+        c ^= i >= 8u && i < 12u ? 0u : b[i];
         for (j = 0; j < 8u; j++) c = c & 1u ? (c >> 1) ^ 0xEDB88320u : c >> 1;
     }
     return ~c;
 }
+static uint32_t crc(void) { return crc_(im); }
 static uint32_t len_(int n) { return r16(im + 14 + 2 * n); }   /* place n, 1 .. SV_N */
 static uint32_t at_(int n) { uint32_t a = SV_MAPS; int i; for (i = 1; i < n; i++) a += len_(i); return a; }
 static void none(void) { uint32_t i; for (i = 0; i <= SV_N; i++) ed_n[i] = 0; ed_all = 0; for (i = 0; i < SV_LEN; i++) im[i] = i < SV_MAPS ? 0u : 0xFFu; }
@@ -198,6 +199,15 @@ int sv_links_in(uint8_t *b, uint32_t n)                        /* 1: they are th
     for (i = 0; i < n; i++) b[i] = t[3u + i];
     return 1;
 }
+/* the backup's (link.c): is b, SV_LEN bytes, a sector of Insular's, whole, that this one reads? if not, is there something else in it? */
+int sv_sound(const uint8_t *b)
+{
+    uint32_t n = SV_MAPS; int i;
+    if (r32(b) != SV_MAGIC || b[12] != SV_VER || r32(b + 8) != crc_(b)) return 0;
+    for (i = 1; i <= SV_N; i++) n += r16(b + 14 + 2 * i);
+    return n <= SV_LEN;
+}
+int sv_blank(const uint8_t *b) { uint32_t i; for (i = 1; i < SV_LEN && b[i] == b[0]; i++) {} return i == SV_LEN && (!b[0] || b[0] == 0xFFu); }
 int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
 {
     if (state != ST_OURS) return 0;

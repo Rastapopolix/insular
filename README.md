@@ -60,7 +60,7 @@ starter maps to them. While PLAY runs, the write waits until 1.5 s after a stop.
 They are at `0xF9000`, with room for 3,808 bytes in all: a usual map takes 60 to 400, a full one of courts 2,186.
 **Other firmwares keep things in that sector too:** Reel its presets 5-7 and settings, Tessera MIDI one of project 4's two
 copies (it can be the newest). So do Achuma, Carpincho and Ferric. Each overwrites the others'. Insular asks before it writes over data it doesn't know.
-There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
+The whole sector goes out and back over SysEx, for the install page (`src/link.c`, commands 04 to 06; the editor's are 01 to 03). There is no second copy, so a power cut during a save can lose all eight. Format: `src/save.c`.
 
 ## Chain
 GLO five times: the saved maps in an order, 16 rows, each a map and its bars (1 to 64); LOOP, ONCE or OFF. White keys 1 to 8 fill the rows, REC adds

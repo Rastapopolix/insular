@@ -213,6 +213,27 @@ static void cargo_test(void)
   cur=2*16+6;ui_btn(B_ENV,1);ui_btn(B_ENV,1);yes("  a court has none: ENV, ENV is back",ui_test_page()==0);
   map_clear();memset(chip_,255,SV_LEN);cur=0;ui_boot();for(k=0;k<1600;k++)ui_draw();run_block(32);
 }
+/* the whole save, out and back over SysEx (link.c 04 to 06) */
+static uint8_t file_[69][72];static int file_n;
+static int sx_find(int cmd,int nth){int i,k=0;for(i=0;i+5<sxn;i++)if(sx[i]==0xF0&&sx[i+4]==cmd&&k++==nth)return i;return -1;}
+static void ask_(int cmd,int a){uint8_t q[7]={0xF0,0x7D,'I','N',(uint8_t)cmd,(uint8_t)a,0xF7};sxn=0;if(a<0){q[5]=0xF7;tell(q,6);}else tell(q,7);}
+static int put_back(int over){int i;for(i=0;i<file_n;i++){sxn=0;tell(file_[i],72);if(sx[4]!=0x16||sx[6]!=i)return -1;}ask_(6,over?1:-1);return sx[4]==0x17?sx[5]:-1;}
+static void whole_test(void)
+{
+  int i,k,ok;static uint8_t was[SV_LEN];map_t g;
+  for(k=0;k<4;k++)run_block(32);memset(chip_,255,SV_LEN);ui_boot();for(k=0;k<1600;k++)ui_draw();ask_(4,-1);yes("the whole save: an empty FM-1 has none",sx[4]==0x14&&!sx[6]&&!sx[7]&&sxn==9);
+  for(k=1;k<=5;k++){map_clear();M.bpm=60+k;for(i=0;i<20;i++)any(&M.c[rand()%128],1+rand()%(T_COUNT-1));M.tide=k%3;M.deep=k%4;sv_put(k,&M,1);}ch_rows[0]=0x21;ch_rows[1]=0x32;Own.glide=7;held();ui_btn(B_SAVE,1);ui_btn(B_SAVE,0);for(k=0;k<90;k++)ui_draw();memcpy(was,chip_,SV_LEN);
+  ask_(4,-1);ok=sx[4]==0x14&&sx[6]==69;for(i=0,file_n=0;i<69;i++){k=sx_find(0x15,i);if(k<0||sx[k+6]!=i){ok=0;break;}memcpy(file_[file_n],sx+k,72);file_[file_n++][4]=5;}yes("  read, in 69 messages",ok&&file_n==69);
+  memset(chip_,255,SV_LEN);ui_boot();Own.glide=0;yes("  put back in an empty FM-1, byte for byte",put_back(0)==0&&!memcmp(chip_,was,SV_LEN));
+  for(k=1,ok=1;k<=5;k++)ok&=sv_get(k,&g)&&g.bpm==60+k&&g.tide==k%3;yes("    its maps, chain and settings there at once",ok&&Own.glide==7&&ch_rows[0]==0x21&&ch_rows[1]==0x32);
+  file_[3][20]^=1;wr=0;yes("  a damaged one: refused, nothing written",put_back(0)==1&&!wr);file_[3][20]^=1;file_n=68;yes("  not all of it: refused",put_back(0)==1&&!wr);file_n=69;
+  run_cmd(C_PLAY);run_block(32);yes("  while it plays: refused",put_back(0)==5&&!wr);run_cmd(C_PLAY);run_block(32);ask_(6,-1);yes("    stopped, asked again: taken",sx[4]==0x17&&!sx[5]);
+  memset(chip_,0,SV_LEN);memcpy(chip_,"CAR1",4);chip_[99]=9;ui_boot();wr=0;ask_(4,-1);yes("  another firmware's save there: it says so",sx[4]==0x14&&!sx[6]&&sx[7]==1);yes("    and asks before it writes over it",put_back(0)==4&&!wr);ask_(6,1);yes("    with a yes, written",!sx[5]&&!memcmp(chip_,was,SV_LEN));
+  /* the editor's beside it: neither takes the other's chunks */
+  sxn=0;tell(file_[0],72);ask_(3,-1);yes("  its parts are never a map",sx[4]==0x13&&sx[5]==1);ask_(1,-1);yes("  and the editor's GET works after it",sx[4]==0x10&&sx[5]==49&&sx_find(0x11,48)>=0&&sx_find(0x11,49)<0);ask_(6,-1);yes("    its parts never a save",sx[5]==1);
+  {static uint8_t q[80];int c;for(c=0;c<100;c++){for(i=0;i<20000;i++){}q[0]=0xF0;q[1]=0x7D;q[2]='I';q[3]='N';q[4]=(uint8_t)(4+rand()%3);for(i=5;i<71;i++)q[i]=rand()&127;q[71]=0xF7;sxn=0;tell(q,72);}yes("  noise writes nothing",!memcmp(chip_,was,SV_LEN));}
+  own_boot();memset(chip_,255,SV_LEN);ch_rows[0]=ch_rows[1]=0;map_clear();cur=0;ui_boot();for(k=0;k<1600;k++)ui_draw();crow_here=0;ms(60);crow();
+}
 /* DOOR: a fountain that waits. Opened by a key on SHORE, a MIDI note, crow, or HEAR; it goes on the next of its RATE steps */
 extern uint8_t led_key[];static void doors_(void)
 {
@@ -411,7 +432,7 @@ int main(void){
    for(k=0;k<90;k++)ui_draw();ui_btn(B_GLO,1);M.bpm=100;ui_spin=5;ui_enc(K_1,2);ok=M.bpm==110;M.root=3;ui_enc(K_2,1);yes("KNOB ACCEL: BPM goes further, ROOT a step",ok&&M.root==4);ui_spin=1;for(k=0;k<5;k++)ui_btn(B_GLO,1);
    Own.idle=1;for(k=0;k<1900;k++)ui_draw();yes("IDLE: SHORE after a minute",fb[58*120+60]==1);p=(uint8_t)cur;ui_enc(K_PRESETS,3);ui_draw();yes("  a knob only takes it away",cur==p&&fb[109*120]==1);for(k=0;k<1900;k++)ui_draw();ui_btn(B_REC,1);ui_draw();yes("  and a button",M.c[cur].type!=T_NONE||cur==p);Own.idle=0;
    memset(chip_,255,SV_LEN);ui_boot();ui_map(0);}
-  saves();old_test();tide_test();cargo_test();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
+  saves();old_test();tide_test();cargo_test();whole_test();gates();modes();doors_();sounds();chains();fuzz=1;ui_boot();srand(1);
   {extern uint8_t fb[];int k,ok,n0=0,n1=0;map_t m;   /* PRESETS and ALGORITHM are the map's two axes; SELECT picks */
    ui_map(0);cur=2*16+3;m=M;ui_enc(K_PRESETS,2);ok=cur==2*16+5;ui_enc(K_ALGO,3);ok=ok&&cur==5*16+5;ui_enc(K_PRESETS,99);ui_enc(K_ALGO,99);ok=ok&&cur==127&&!memcmp(&m,&M,sizeof m);
    cur=2*16+3;ui_enc(K_SELECT,1);ok=ok&&cur==2*16+3&&M.c[cur].type==T_COURT;ui_enc(K_SELECT,-1);ok=ok&&M.c[cur].type==T_BELL;

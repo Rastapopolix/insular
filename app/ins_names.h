@@ -237,3 +237,12 @@
 #define eng_sea ins_eng_sea
 #define map_deep ins_map_deep
 #define from_edge ins_from_edge
+#define ui_restored ins_ui_restored
+#define sv_sound ins_sv_sound
+#define sv_blank ins_sv_blank
+#define chunk_in ins_chunk_in
+#define got_none ins_got_none
+#define got_all ins_got_all
+#define kept_ ins_kept_
+#define restore ins_restore
+#define end_ ins_end_

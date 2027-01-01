@@ -18,6 +18,7 @@ void sv_tail(const uint8_t *b, uint32_t n);                    /* the FM-1's own
 int sv_tail_in(uint8_t *b, uint32_t n), sv_tail_there(void);
 void sv_links(const uint8_t *b, uint32_t n); int sv_links_in(uint8_t *b, uint32_t n);   /* the ports and the faders' links */
 int sv_write(void);
+int sv_sound(const uint8_t *b), sv_blank(const uint8_t *b);    /* a whole sector, from or for a backup */
 int sv_host_read(uint8_t *b);                                  /* the host's: SV_LEN bytes; 0: no flash */
 int sv_host_write(const uint8_t *b);                           /* erased, written and read back; 0: it isn't right */
 #endif

@@ -240,3 +240,12 @@
 #undef eng_sea
 #undef map_deep
 #undef from_edge
+#undef ui_restored
+#undef sv_sound
+#undef sv_blank
+#undef chunk_in
+#undef got_none
+#undef got_all
+#undef kept_
+#undef restore
+#undef end_
