@@ -46,11 +46,10 @@ static void chunk_in(uint32_t c, const uint8_t *d)
 /* the sector put back: r */
 static uint32_t restore(int over)
 {
-    static uint8_t now[SV_LEN] INS_POOL;
     if (!kept_ || !got_all(SK_N) || !sv_sound(im_.b)) return 1;
     if (playing) return 5;
-    if (!sv_host_read(now)) return 3;
-    if (!over && !sv_blank(now) && !sv_sound(now)) return 4;
+    if (sv_there() < 0) return 3;
+    if (!over && sv_there()) return 4;
     if (!sv_host_write(im_.b)) return 2;
     ch_hands++; ui_restored(); ch_hands--;
     return 0;

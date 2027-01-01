@@ -249,3 +249,4 @@
 #undef kept_
 #undef restore
 #undef end_
+#undef sv_there

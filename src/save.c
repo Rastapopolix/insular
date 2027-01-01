@@ -207,6 +207,7 @@ int sv_sound(const uint8_t *b)
     for (i = 1; i <= SV_N; i++) n += r16(b + 14 + 2 * i);
     return n <= SV_LEN;
 }
+int sv_there(void) { return state == ST_NONE ? -1 : state == ST_OTHER || state == ST_NEWER; }   /* -1: no flash; 1: something in the sector that isn't ours to write over */
 int sv_blank(const uint8_t *b) { uint32_t i; for (i = 1; i < SV_LEN && b[i] == b[0]; i++) {} return i == SV_LEN && (!b[0] || b[0] == 0xFFu); }
 int sv_write(void)                                             /* im into the flash, read back (the host); 1: right */
 {
