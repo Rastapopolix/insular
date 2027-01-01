@@ -320,7 +320,7 @@ static void chains(void)
  /* notes that are held, at the change: MIDI, Just Friends */
  chain_begin();ui_enc(K_4,-2);cm(1,O_MIDI);M.c[1].len=64;sv_put(1,&M,1);cm(2,O_JF);sv_put(2,&M,1);cm(1,O_MIDI);sv_get(1,&M);row_(0,1,0);row_(1,2,0);row_(2,0,0);look(700);
  crow_here=1;to_chain();ui_enc(K_4,1);look(700);crow();yes("Just Friends is set up before its map comes",strstr(log_,"ii.jf.mode(1)")!=0);log_[0]=0;nowp();for(int z_=0;z_<400000&&(mapn()==1);z_++)look(1);{char*p=log_,*q;int on=0,off=0;while((q=strstr(p,"90."))){on++;p=q+3;}p=log_;while((q=strstr(p,"80."))){off++;p=q+3;}yes("  the MIDI notes held are let go at the change",on>0&&off==on);}
- look(200);crow();yes("  its first note is there",strstr(log_,"ii.jf.play_voice(")!=0);{static char all[60000];int held=0;char*q;all[0]=0;strcpy(all,log_);for(int z_=0;z_<400000&&(mapn()==2);z_++){look(32);crow();strcat(all,log_);}look(64);crow();strcat(all,log_);for(k=1;k<=6;k++){char b[40],o[40],*l=0,*z=0;sprintf(b,"ii.jf.play_voice(%d,",k);sprintf(o,"ii.jf.play_voice(%d,0,0)",k);for(q=all;(q=strstr(q,b));q++)l=q;for(q=all;(q=strstr(q,o));q++)z=q;if(l&&l!=z)held++;}yes("  and every voice of it is let go",!held);}
+ look(200);crow();yes("  its first note is there",strstr(log_,"ii.jf.play_voice(")!=0);{static char all[60000];int held=0;char*q;all[0]=0;strcpy(all,log_);for(int z_=0;z_<400000&&(mapn()==2);z_++){look(32);crow();strcat(all,log_);}look(64);crow();strcat(all,log_);for(k=1;k<=6;k++){char b[40],o[40],*l=0,*z=0;(void)o;(void)z;sprintf(b,"ii.jf.play_voice(%d,",k);for(q=all;(q=strstr(q,b));q++)l=q;if(l&&strncmp(strchr(l+strlen(b),','),",0)",3))held++;}yes("  and every voice of it is let go",!held);}
  nowp();crow_here=0;
  /* the editor: refused once the map has changed under it */
  {const uint8_t ask[]={0xF0,0x7D,'I','N',1,0xF7};sxn=0;tell(ask,6);m=M;ok=ui_take(&m)==1;nowp();n=ch_row;for(int z_=0;z_<400000&&(ch_row==n);z_++)look(1);look(64);g=M;m.bpm=77;ok&=ui_take(&m)==-1&&!memcmp(&g,&M,13);yes("the editor's old map is refused once the chain has moved on",ok);tell(ask,6);yes("  read again: taken",ui_take(&M)==1);nowp();}
@@ -366,7 +366,7 @@ int main(void){
   c->och=CR_34E;run_cmd(C_PLAY);ms(20);crow();is("crow 3/4E: an envelope as long as LEN","output[3].volts=0 output[4].action=ar(0.002,0.5,5) output[4]()\n");run_cmd(C_PLAY);ms(5);
   c->och=CR_T1;run_cmd(C_PLAY);ms(20);crow();is("crow TR1","output[1].action=pulse(0.01,5) output[1]()\n");run_cmd(C_PLAY);ms(5);
   c->out=O_JF;c->och=0;ms(30);crow();is("Just Friends: synth mode","ii.pullup(true) ii.jf.mode(1)\n");
-  c->note[0]=7;run_cmd(C_PLAY);ms(20);crow();is("JF note","ii.jf.play_voice(1,0.417,5)\n");ms(600);crow();is("JF let go after LEN","ii.jf.play_voice(1,0,0)\n");run_cmd(C_PLAY);ms(5);
+  c->note[0]=7;run_cmd(C_PLAY);ms(200);crow();is("JF note: not while it wakes, 0.3 s","");ms(100);crow();is("  then, still held","ii.jf.play_voice(1,0.417,5)\n");ms(600);crow();is("JF let go after LEN, at its pitch","ii.jf.play_voice(1,0.417,0)\n");run_cmd(C_PLAY);ms(5);run_cmd(C_PLAY);ms(20);crow();is("  and awake: at once","ii.jf.play_voice(2,0.417,5)\n");ms(600);crow();run_cmd(C_PLAY);ms(5);
   c->out=O_WS;c->och=2;ms(30);crow();is("W/: JF back to its jacks, W/ plucked","ii.jf.play_voice(0,0,0) ii.jf.mode(0)\nii.pullup(true) ii.wsyn.ar_mode(1)\n");
   run_cmd(C_PLAY);ms(20);crow();is("W/ note","ii.wsyn.play_voice(2,0.417,5)\n");run_cmd(C_PLAY);ms(5);
   c->out=O_MIDI;c->och=1;M.mclk=0;M.cin=1;ms(30);crow();is("IN 1 on CLK","input[1].mode('change',1,0.1,'rising')\n");

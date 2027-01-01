@@ -160,7 +160,7 @@ int main(void)
     hold(8); for (i = 0; i < 14; i++) app_frame(fm1_ms += 34); let(8); ok("HOME held: the settings", ins_menu_ == 1); for (i = 0; i < 7; i++) enc(2, 1); enc(3, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
     btn(0); enc(2, 1); enc(2, 1); enc(2, 1); btn(1); enc(2, 1); enc(2, 1); { unsigned k, off = 0, on = 0; for (i = 20; i < 120; i++) for (k = 0; k < 120; k++) { unsigned v = MARK[(i * 120 + k) >> 2] >> 2 * (k & 3) & 3; on += v != 0; off += swap16(scr[2 * i * 240 + 2 * k]) != ui_pal(v); } ok("  ABOUT, the mark cell for cell", !off && on > 2000); }
     { int b0 = ins_M.bpm; ok("  after the build and the code", ins_words_ == 2); enc(2, -1); ok("  KNOB 1 left: the manual's code", ins_words_ == 1); enc(3, 2); enc(4, 2); enc(5, 2); enc(2, -1); ok("  nothing else moves", !ins_words_ && ins_M.bpm == b0 && uh.want == 1); }
-    btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(60); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
+    btn(8); btn(4); uh_crow = 1; enc(2, 2); audio(500); crow_read(); btn(12); audio(60); crow_read(); printf("     %s", got);
     ok("lantern to Just Friends through crow", got[0] == 'i' && got[6] == 'p');
     audio(20); btn(12); audio(20);
     { static const char EG[] = "^^change(1,1)\n\r"; crow_in((const uint8_t *)EG, 15); ok("crow's input: nothing, unless asked", ins_edges == 0); ins_M.cin = 1; audio(60); crow_in((const uint8_t *)EG, 15); ok("  then read", ins_edges == 1); ins_M.cin = 0; audio(60); crow_read(); }
