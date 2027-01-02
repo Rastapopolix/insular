@@ -7,6 +7,8 @@ Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instrume
 **Inspired by** [arcologies](https://norns.community/arcologies/) for monome norns and grid, by Tyler Etters / Northern
 Information (GPL-3.0): the map of cells and signals, and the order of a beat, come from it.
 
+By Theo Dainis. Coded by Claude; designed with love and an obsessive attention to detail.
+
 GPL-3.0-only. On Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments).
 
